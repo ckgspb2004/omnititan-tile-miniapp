@@ -32,7 +32,7 @@ jobs:
             await page.locator('#products .product').first().click();
             if(!(await page.locator('#tileDetail').evaluate(el=>el.open)))throw Error('Card did not open detail');
             console.log('DETAIL_OPEN_OK',await page.locator('#tileDetailTitle').innerText());
-            await page.locator('#tileDetailTry').click();
+            await page.locator('#tileDetailFloor').click();
             await page.waitForFunction(()=>document.querySelector('#preview').width>0);
             await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0);
             const floorBefore=await page.locator('#preview').evaluate(el=>el.toDataURL());
