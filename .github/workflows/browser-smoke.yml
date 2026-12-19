@@ -47,8 +47,8 @@ jobs:
             if(!brand.includes('AGE ART'))throw Error('Wrong brand in material selector');
             console.log('CANVAS_CHANGES_ON_BRAND_SWITCH_OK',a.length,b.length);
             const loaded=await page.evaluate(()=>({width:selectedTileTexture.naturalWidth,src:selectedTileTexture.src}));
-            if(!loaded.src.includes('/assets/catalog/'))throw Error('Selected tile texture is not self-hosted');
-            console.log('LOCAL_TEXTURE_LOADED',loaded.width);
+            if(!loaded.src.includes('/assets/tile-'))throw Error('Selected preview texture is not a self-hosted sample swatch');
+            console.log('LOCAL_SAMPLE_TEXTURE_LOADED',loaded.width);
             await page.locator('#stageMaterials .material').nth(1).click();
             await page.waitForFunction(()=>selectedTileTexture&&selectedTileTexture.naturalWidth>0,null,{timeout:15000});
             const c=await page.locator('#preview').evaluate(el=>el.toDataURL());
@@ -58,6 +58,9 @@ jobs:
             if(!(await page.locator('#stageMaterials .material').first().innerText()).includes('BOBO'))throw Error('BOBO switch failed');
             console.log('BOBO_BRAND_OK');
             if(errors.length)throw Error('JS errors: '+errors.join(' | '));
+            await page.locator('#tileDetail').evaluate(el=>el.close());
+            await page.locator('a.order').click();
+            await page.waitForTimeout(100);
             console.log('BROWSER_FUNCTIONAL_QA_PASS');
             await browser.close();
           })().catch(e=>{console.error(e);process.exit(1)});
