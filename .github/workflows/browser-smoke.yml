@@ -46,6 +46,18 @@ jobs:
             const states=await page.evaluate(()=>({floor:regionStates.floor.key,wall:regionStates.wall.key}));
             if(!states.floor||!states.wall||states.floor===states.wall)throw Error('Floor and wall must retain different SKU choices');
             console.log('DUAL_SURFACE_PREVIEW_PASS',states);
+            await page.locator('#surfaceFloor').click();
+            const beforeSwitch=await page.locator('#preview').evaluate(el=>el.toDataURL());
+            await page.evaluate(()=>{
+              selectedProductKey='AXIMA|Bari Белый';
+              loadSelectedTileTexture();
+            });
+            await page.waitForFunction(()=>regionStates.floor.key==='AXIMA|Bari Белый'&&regionStates.floor.image?.naturalWidth>0);
+            const afterSwitch=await page.locator('#preview').evaluate(el=>el.toDataURL());
+            if(beforeSwitch===afterSwitch)throw Error('Changing SKU did not change floor preview');
+            console.log('SKU_CHANGE_CHANGES_FLOOR_PREVIEW_PASS');
+            await page.locator('#surfaceWall').click();
+
             await page.locator('#tileSurfaceUpload').setInputFiles('assets/tile-beige.webp');
             await page.waitForFunction(()=>regionStates.wall.src.startsWith('data:image/')&&regionStates.wall.image?.naturalWidth>0);
             console.log('USER_TEXTURE_UPLOAD_PASS');
