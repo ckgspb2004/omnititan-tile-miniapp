@@ -163,7 +163,7 @@ canvas.addEventListener("pointerdown",e=>{
 });
 /* Built-in local demonstration room: no external images or network requests. */
 $("demoRoom").addEventListener("click",async ()=>{
- const svg = \`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="563" viewBox="0 0 1000 563">
+ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="563" viewBox="0 0 1000 563">
  <defs>
  <linearGradient id="wall" x2="1" y2="1"><stop stop-color="#e8e4db"/><stop offset="1" stop-color="#c9c4ba"/></linearGradient>
  <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#bca994"/><stop offset="1" stop-color="#8e7b6b"/></linearGradient>
@@ -190,7 +190,7 @@ $("demoRoom").addEventListener("click",async ()=>{
  <rect x="128" y="235" width="14" height="60" fill="#746d59"/>
  <rect x="91" y="303" width="95" height="15" fill="#aa9987"/>
  <path d="M0 380L170 350H1000" stroke="#9c8c7b" stroke-width="2" fill="none"/>
- </svg>\`;
+ </svg>`;
  const url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));
  try{
   const image=new Image();image.src=url;await image.decode();
