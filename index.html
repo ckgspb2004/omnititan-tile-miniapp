@@ -94,8 +94,8 @@ button,.file-label{min-height:44px}
   <div class="preview-footer"><div class="privacy">Предварительная примерка: цвет, масштаб и раскладка на экране условные. Перед покупкой необходимо проверить реальный образец, тон, калибр и наличие.</div><button type="button" id="reselect">Выделить заново</button></div>
  </section>
  <aside class="card right">
-  <section><div class="step"><span class="step-num">1</span><strong>Фотография помещения</strong></div><button type="button" id="demoRoom" class="gold" style="width:100%;margin-bottom:10px;padding:15px">🏠 Открыть интерьер с настоящей фотографии</button><label for="photo" class="file-label">📷 Выбрать фотографию комнаты<small>JPG, PNG, WebP · до 12 МБ</small></label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">После загрузки нажмите четыре угла поверхности на фотографии. Обрабатывается только локально.</p></section>
-  <section><div class="step"><span class="step-num">2</span><strong>Выберите фактуру</strong></div><div class="tiles" id="tiles"></div><div class="control"><label for="scale">Размер рисунка плитки</label><strong id="scaleLabel">110 px</strong></div><input id="scale" type="range" min="40" max="260" value="110" step="10"><div class="control"><label for="opacity">Выраженность покрытия</label><strong id="opacityLabel">72%</strong></div><input id="opacity" type="range" min="20" max="100" value="72"><p class="hint">Коллекции демонстрационные. Это не реальные товары или цены.</p></section>
+  <section><div class="step"><span class="step-num">1</span><strong>Фотография помещения</strong></div><button type="button" id="demoRoom" class="gold" style="width:100%;margin-bottom:10px;padding:15px">🏠 Открыть интерьер с настоящей фотографии</button><label for="photo" class="file-label">📷 Выбрать фотографию комнаты<small>JPG, PNG, WebP · до 12 МБ</small></label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">После загрузки отметьте четыре угла по часовой стрелке, начиная с дальнего левого. Обрабатывается только локально.</p></section>
+  <section><div class="step"><span class="step-num">2</span><strong>Выберите фактуру</strong></div><div class="tiles" id="tiles"></div><div class="control"><label for="scale">Размер плитки в предпросмотре</label><strong id="scaleLabel">110 px</strong></div><input id="scale" type="range" min="40" max="260" value="110" step="10"><div class="control"><label for="opacity">Выраженность покрытия</label><strong id="opacityLabel">72%</strong></div><input id="opacity" type="range" min="20" max="100" value="72"><p class="hint">Коллекции демонстрационные. Это не реальные товары или цены.</p></section>
   <section><div class="step"><span class="step-num">3</span><strong>Рассчитайте материалы</strong></div><div class="calc"><label>Ширина, м<input id="widthM" type="number" min=".1" max="100" step=".1" value="3.2"></label><label>Длина, м<input id="lengthM" type="number" min=".1" max="100" step=".1" value="4.4"></label><label>Запас на резку, %<input id="waste" type="number" min="0" max="30" step="1" value="10"></label><label>Площадь упаковки, м²<input id="pack" type="number" min=".01" max="50" step=".01" value="1.44"></label></div><div class="result" id="result"></div><p class="hint">Расчёт предварительный, без стоимости и учёта сложной подрезки. Фактическую кратность упаковок уточняем по конкретному артикулу.</p></section>
   <section class="cta"><div class="step"><span class="step-num">4</span><strong>Обсудите покупку</strong></div><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer" class="gold">Открыть AGE ART в Telegram</a><button type="button" id="copy">Скопировать параметры подбора</button><div class="status" id="status" role="status" aria-live="polite"></div><p class="hint">Оформление заказа, оплаты и отправки фото менеджеру пока не подключено. Для консультации используйте существующего бота.</p></section>
  </aside>
@@ -141,16 +141,45 @@ function pathPolygon(points){
  ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
  points.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();
 }
-function drawPattern(){
- const s=state.scale,points=state.points;
- ctx.save();pathPolygon(points);ctx.clip();ctx.globalAlpha=state.opacity;
- // Approximate 2D texture only; no false perspective/metric precision claim.
- const src=state.texture||textureFor(tiles[state.selected]);
- for(let y=0;y<canvas.height+s;y+=s)for(let x=0;x<canvas.width+s;x+=s){
-   ctx.drawImage(src,x,y,s-2,s-2);
- }
- ctx.restore();ctx.save();ctx.strokeStyle="#e6c281";ctx.lineWidth=3;pathPolygon(points);ctx.stroke();ctx.restore();
+// Perspective-aware preview: bilinear quadrilateral mapping with triangle texture warps.
+function interpolateFloor(u,v){
+ const p=state.points;
+ const a=(1-u)*(1-v),b=u*(1-v),c=u*v,d=(1-u)*v;
+ return {x:p[0].x*a+p[1].x*b+p[2].x*c+p[3].x*d,
+         y:p[0].y*a+p[1].y*b+p[2].y*c+p[3].y*d};
 }
+function warpTriangle(src,uv,xy){
+ const [a,b,c]=xy,[ta,tb,tc]=uv;
+ const det=(tb.x-ta.x)*(tc.y-ta.y)-(tb.y-ta.y)*(tc.x-ta.x);
+ if(Math.abs(det)<0.001)return;
+ const m11=((b.x-a.x)*(tc.y-ta.y)-(c.x-a.x)*(tb.y-ta.y))/det;
+ const m12=((b.y-a.y)*(tc.y-ta.y)-(c.y-a.y)*(tb.y-ta.y))/det;
+ const m21=((c.x-a.x)*(tb.x-ta.x)-(b.x-a.x)*(tc.x-ta.x))/det;
+ const m22=((c.y-a.y)*(tb.x-ta.x)-(b.y-a.y)*(tc.x-ta.x))/det;
+ const dx=a.x-m11*ta.x-m21*ta.y,dy=a.y-m12*ta.x-m22*ta.y;
+ ctx.save();ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.closePath();ctx.clip();
+ ctx.setTransform(m11,m12,m21,m22,dx,dy);ctx.drawImage(src,0,0);ctx.restore();
+}
+function drawPattern(){
+ const src=state.texture||textureFor(tiles[state.selected]);
+ const cols=Math.max(3,Math.min(26,Math.round(1150/state.scale)));
+ const rows=Math.max(3,Math.min(24,Math.round(850/state.scale)));
+ ctx.save();pathPolygon(state.points);ctx.clip();ctx.globalAlpha=state.opacity;
+ // Each tile is subdivided for smoothly varying perspective across the floor.
+ for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+  const u=col/cols,v=row/rows,du=1/cols,dv=1/rows;
+  const p00=interpolateFloor(u,v),p10=interpolateFloor(u+du,v);
+  const p11=interpolateFloor(u+du,v+dv),p01=interpolateFloor(u,v+dv);
+  const t00={x:0,y:0},t10={x:260,y:0},t11={x:260,y:260},t01={x:0,y:260};
+  warpTriangle(src,[t00,t10,t11],[p00,p10,p11]);
+  warpTriangle(src,[t00,t11,t01],[p00,p11,p01]);
+  ctx.strokeStyle="rgba(40,35,30,.23)";ctx.lineWidth=1.25;
+  ctx.beginPath();ctx.moveTo(p00.x,p00.y);ctx.lineTo(p10.x,p10.y);ctx.lineTo(p11.x,p11.y);ctx.lineTo(p01.x,p01.y);ctx.closePath();ctx.stroke();
+ }
+ ctx.restore();
+ ctx.save();ctx.strokeStyle="rgba(245,214,163,.85)";ctx.lineWidth=2;pathPolygon(state.points);ctx.stroke();ctx.restore();
+}
+
 function render(){
  ctx.clearRect(0,0,canvas.width,canvas.height);
  if(!state.image)return;
@@ -164,7 +193,7 @@ function render(){
   ctx.save();ctx.fillStyle="#f4d6a3";ctx.strokeStyle="#24211b";ctx.lineWidth=2;
   state.points.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle="#211d1a";ctx.font="12px sans-serif";ctx.fillText(String(i+1),p.x+12,p.y-8);ctx.fillStyle="#f4d6a3";});ctx.restore();
  }
- $("tip").textContent=state.points.length===4?"Поверхность выделена · можно поменять фактуру":"Нажмите четыре угла поверхности: "+state.points.length+" / 4";
+ $("tip").textContent=state.points.length===4?"Поверхность выделена · можно поменять фактуру":"Выберите углы по порядку: дальний левый → дальний правый → ближний правый → ближний левый. Точек: "+state.points.length+" / 4";
 }
 function resetPoints(){state.points=[];state.before=false;$("before").textContent="Показать оригинал";render();}
 canvas.addEventListener("pointerdown",e=>{
@@ -182,10 +211,10 @@ $("demoRoom").addEventListener("click",async ()=>{
   await photo.decode();
   state.image=photo;state.before=false;
   // Approximate quadrilateral for the visible lower-floor region. Not automatic segmentation.
-  state.points=[{x:0,y:660},{x:1000,y:660},{x:1000,y:1000},{x:0,y:1000}];
+  state.points=[{x:canvas.width*.26,y:canvas.height*.68},{x:canvas.width*.74,y:canvas.height*.68},{x:canvas.width*.98,y:canvas.height*.98},{x:canvas.width*.02,y:canvas.height*.98}];
   $("empty").classList.add("hidden");$("tip").classList.remove("hidden");
   $("before").textContent="Показать оригинал";
-  $("status").textContent="Фотореалистичная демо-комната загружена. При необходимости выделите пол точнее четырьмя точками.";
+  $("status").textContent="Фотография комнаты загружена. Подстройте границы пола через «Выделить заново» для правильной перспективы.";
   render();
   $("visualizer").scrollIntoView({behavior:"smooth",block:"start"});
  }catch{
