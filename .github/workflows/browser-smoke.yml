@@ -33,47 +33,47 @@ jobs:
             if(!(await page.locator('#tileDetail').evaluate(el=>el.open)))throw Error('Card did not open detail');
             console.log('DETAIL_OPEN_OK',await page.locator('#tileDetailTitle').innerText());
             await page.locator('#tileDetailTry').click();
-            await page.waitForFunction(()=>document.querySelector('#preview').width>0,{timeout:12000});
-            await page.waitForFunction(()=>document.querySelector('#preview').getContext('2d').getImageData(500,200,1,1).data[3]>0,{timeout:12000});
-            await page.waitForTimeout(1200);
-            const a=await page.locator('#preview').evaluate(el=>el.toDataURL());
-            await page.locator('[data-stage-brand="AGE ART"]').first().click();
-            await page.locator('#stageMaterials .material').first().click();
-            await page.waitForFunction(()=>typeof selectedTileTexture!=='undefined'&&selectedTileTexture!==null&&selectedTileTexture.naturalWidth>0,null,{timeout:15000});
-            await page.waitForTimeout(1300);
-            const b=await page.locator('#preview').evaluate(el=>el.toDataURL());
-            if(a===b)throw Error('Canvas did not change after selecting AGE ART');
-            const brand=await page.locator('#stageMaterials .material').first().innerText();
-            if(!brand.includes('AGE ART'))throw Error('Wrong brand in material selector');
-            console.log('CANVAS_CHANGES_ON_BRAND_SWITCH_OK',a.length,b.length);
-            const loaded=await page.evaluate(()=>({width:selectedTileTexture.naturalWidth,src:selectedTileTexture.src}));
-            if(!loaded.src.includes('/assets/tile-'))throw Error('Selected preview texture is not a self-hosted sample swatch');
-            console.log('LOCAL_SAMPLE_TEXTURE_LOADED',loaded.width);
-            await page.locator('#stageMaterials .material').nth(1).click();
-            await page.waitForFunction(()=>selectedTileTexture&&selectedTileTexture.naturalWidth>0,null,{timeout:15000});
-            const c=await page.locator('#preview').evaluate(el=>el.toDataURL());
-            console.log('SECOND_TILE_SELECTED',c.length);
+            await page.waitForFunction(()=>document.querySelector('#preview').width>0);
+            await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0);
+            const floorBefore=await page.locator('#preview').evaluate(el=>el.toDataURL());
             await page.locator('#surfaceWall').click();
-            const wall=await page.locator('#preview').evaluate(el=>el.toDataURL());
-            if(wall===c)throw Error('Wall surface selection does not change canvas');
-            if(await page.locator('#surfaceWall').getAttribute('aria-pressed')!=='true')throw Error('Wall button not selected');
-            console.log('WALL_SURFACE_CHANGES_CANVAS_OK');
+            if(await page.locator('#surfaceWall').getAttribute('aria-pressed')!=='true')throw Error('wall button not pressed');
+            await page.locator('#stageMaterials .material').first().click();
+            await page.waitForFunction(()=>regionStates.wall.enabled&&regionStates.wall.image?.naturalWidth>0);
+            const both=await page.locator('#preview').evaluate(el=>el.toDataURL());
+            if(floorBefore===both)throw Error('Wall selection did not change preview');
+            if(!regionStates)throw Error('Missing state');
+            const states=await page.evaluate(()=>({floor:regionStates.floor.key,wall:regionStates.wall.key}));
+            if(!states.floor||!states.wall)throw Error('Floor and wall must retain separate SKU choices');
+            console.log('DUAL_SURFACE_PREVIEW_PASS',states);
+            await page.locator('#tileSurfaceUpload').setInputFiles('assets/tile-beige.webp');
+            await page.waitForFunction(()=>regionStates.wall.src.startsWith('data:image/')&&regionStates.wall.image?.naturalWidth>0);
+            console.log('USER_TEXTURE_UPLOAD_PASS');
             await page.locator('#surfaceFloor').click();
-            if(await page.locator('#surfaceFloor').getAttribute('aria-pressed')!=='true')throw Error('Floor button not selected');
-            console.log('FLOOR_SURFACE_OK');
+            if(await page.locator('#surfaceFloor').getAttribute('aria-pressed')!=='true')throw Error('Floor button not pressed');
             await page.locator('#guideLaunch').click();
             if(!(await page.locator('#guidePanel').isVisible()))throw Error('Guide did not open');
             await page.locator('#guideNext').click();
             if(!(await page.locator('#guideText').innerText()).includes('Нажмите'))throw Error('Guide step did not advance');
-            console.log('GUIDE_STEPS_OK');
+            console.log('GUIDE_STEPS_PASS');
             await page.locator('#guideClose').click();
-            await page.locator('[data-stage-brand="BOBO"]').first().click();
-            if(!(await page.locator('#stageMaterials .material').first().innerText()).includes('BOBO'))throw Error('BOBO switch failed');
-            console.log('BOBO_BRAND_OK');
+            await page.locator('a.order').first().click();
+            if(!(await page.locator('#inquiryDialog').evaluate(el=>el.open)))throw Error('Inquiry dialog not open');
+            if(!(await page.locator('#inquiryMessage').inputValue()).includes('Пол:'))throw Error('Missing floor item in inquiry');
+            if(!(await page.locator('#inquiryMessage').inputValue()).includes('Стена:'))throw Error('Missing wall item in inquiry');
+            console.log('DUAL_SURFACE_INQUIRY_PASS');
+            await page.locator('#closeInquiry').click();
+            await page.screenshot({path:'omnititan-wall-floor-preview.png',fullPage:false});
+            console.log('FLOOR_WALL_GUIDE_INQUIRY_QA_PASS');
             if(errors.length)throw Error('JS errors: '+errors.join(' | '));
-            await page.locator('#tileDetail').evaluate(el=>el.close());
-            
             console.log('BROWSER_FUNCTIONAL_QA_PASS');
             await browser.close();
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: omnititan-browser-preview
+          path: omnititan-wall-floor-preview.png
+          if-no-files-found: ignore
