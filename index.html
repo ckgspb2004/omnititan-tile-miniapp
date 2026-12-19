@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
@@ -383,24 +383,33 @@ header .wrap{height:76px}.logo{display:flex;align-items:center;gap:8px;color:#ff
  .catalogue-bottom{display:block}.catalogue-links{margin-top:12px}.catalogue-links a{flex:1;text-align:center}
  .tech-note{padding:12px}.tech-note a{display:none}
 }
+</style><style>
+.hero-material{position:absolute;bottom:65px;right:22px;width:min(290px,62%);background:linear-gradient(145deg,#0a1726ed,#0b2a46db);border:1px solid #64a6e76b;box-shadow:0 16px 55px #0008,0 0 25px #087cff26;backdrop-filter:blur(16px);border-radius:14px;padding:19px;display:flex;flex-direction:column;gap:8px}
+.hero-material>span{font-size:9px;color:#83c7ff;letter-spacing:.16em;font-weight:750}
+.hero-material strong{font-size:clamp(18px,2vw,26px);color:white;letter-spacing:-.04em}
+.hero-material i{font-size:14px;font-style:normal;color:#42a6ff}
+.hero-material small{font-size:11px;color:#a7c6e5}
+.hero-material a{margin-top:6px;background:#137de9;border:1px solid #4cb0ff;color:#fff;text-align:center;border-radius:8px;padding:11px;font-size:12px;font-weight:750}
+.preview-sub{color:#80bfff;font-size:10px;font-weight:450}
+@media(max-width:640px){.hero-material{bottom:42px;right:10px;width:180px;padding:10px;gap:5px;border-radius:9px}.hero-material strong{font-size:16px}.hero-material small{font-size:9px}.hero-material>span{font-size:7px}.hero-material a{font-size:9px;padding:7px;margin-top:2px}.preview-sub{display:none}}
 </style></head>
 <body>
 <header><div class="wrap"><div class="logo"><span class="logo-cube">◇</span> OMNITITANALEX <span class="slash">╱</span><small>КЕРАМОГРАНИТ · ПРОЕКТЫ · ТЕХНОЛОГИИ</small></div><div class="header-right"><a href="#catalogue">Каталог</a><a href="#visualizer">Примерка</a><a href="#calc-title">Расчёт</a><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer" class="nav-order">Заявка ↗</a></div></div></header>
 <div class="wrap">
 <section class="hero">
 <div class="hero-copy"><div class="eyebrow">OMNITITANALEX · ЦИФРОВОЙ ШОУРУМ</div><h1>Керамогранит<br>для пространств<br><em>будущего.</em></h1><p>Российские и китайские коллекции. Смотрите материалы в интерьере, подбирайте формат и рассчитывайте заказ.</p><div class="hero-actions"><a class="hero-primary" href="#catalogue">Выбрать плитку <span>↗</span></a><label for="photo" class="hero-upload">Примерить в своей комнате</label></div><div class="hero-brands"><span>AXIMA</span><i></i><span>AGE ART</span><small>Плитка — в центре. Технологии — в помощь.</small></div></div>
-<div class="hero-image" aria-hidden="true"><div class="hero-image-label"><span class="live-dot"></span> ИНТЕРЬЕР · МАТЕРИАЛЫ · ПРОЕКТ</div><div class="hero-image-bottom">Откройте пространство по-новому <b>↗</b></div></div>
+<div class="hero-image" aria-hidden="true"><div class="hero-image-label"><span class="live-dot"></span> ИНТЕРЬЕР · МАТЕРИАЛЫ · ПРОЕКТ</div><div class="hero-material"><span>ПОДБОР КЕРАМОГРАНИТА</span><strong>AXIMA <i>×</i> AGE ART</strong><small>Коллекции · фактуры · форматы</small><a href="#catalogue">Выбрать материал ↗</a></div><div class="hero-image-bottom">Откройте пространство по-новому <b>↗</b></div></div>
 </section>
 <nav class="feature-rail" aria-label="Инструменты магазина"><a href="#catalogue"><b>▦</b> Коллекции AXIMA и AGE ART</a><a href="#visualizer"><b>◈</b> Примерка в интерьере</a><a href="#calc-title"><b>▤</b> Расчёт материалов</a><a href="#ai-info"><b>✧</b> AI и 3D <small>в разработке</small></a></nav>
 <div class="layout" id="visualizer">
  <section class="card">
-  <div class="preview-head"><strong><span class="section-marker">01 /</span> Примерка плитки в интерьере</strong><div class="preview-tools"><button type="button" id="before">Показать оригинал</button><button type="button" id="reset">Сбросить область</button><button type="button" id="download" class="primary">Сохранить PNG</button></div></div>
+  <div class="preview-head"><strong><span class="section-marker">01 /</span> Примерка плитки в интерьере <span class="preview-sub">· визуальный эскиз</span></strong><div class="preview-tools"><button type="button" id="before">Показать оригинал</button><button type="button" id="reset">Сбросить область</button><button type="button" id="download" class="primary">Сохранить PNG</button></div></div>
   <div class="visual"><canvas id="room" width="1000" height="563" aria-label="Ваша фотография. Выберите четыре угла поверхности."></canvas><div class="empty" id="empty"><div class="big">Ваш интерьер — ваша плитка</div><small>Начните с фотографии комнаты. Данные не отправляются на сервер. Доступна предварительная плоская визуализация, а не точная 3D-модель.</small></div><div class="label-over hidden" id="tip">Нажмите четыре угла пола или стены: 0 / 4</div></div>
   <div class="preview-footer"><div class="privacy">Предварительная примерка: цвет, масштаб и раскладка на экране условные. Перед покупкой необходимо проверить реальный образец, тон, калибр и наличие.</div><button type="button" id="reselect">Выделить заново</button></div>
  </section>
  <aside class="card right">
   <section><div class="step"><span class="step-num">1</span><strong>Начните с интерьера</strong></div><button type="button" id="demoRoom" class="gold" style="width:100%;margin-bottom:10px;padding:15px">Показать интерьер</button><label for="photo" class="file-label">Загрузить своё фото<small>JPG, PNG, WebP · до 12 МБ</small></label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">После загрузки отметьте четыре угла по часовой стрелке, начиная с дальнего левого. Обрабатывается только локально.</p></section>
-  <section><div class="step"><span class="step-num">2</span><strong>Выберите фактуру</strong></div><div class="tiles" id="tiles"></div><div class="control"><label for="scale">Размер плитки в предпросмотре</label><strong id="scaleLabel">110 px</strong></div><input id="scale" type="range" min="40" max="260" value="110" step="10"><div class="control"><label for="opacity">Выраженность покрытия</label><strong id="opacityLabel">72%</strong></div><input id="opacity" type="range" min="20" max="100" value="72"><p class="hint">Коллекции демонстрационные. Это не реальные товары или цены.</p></section>
+  <section><div class="step"><span class="step-num">2</span><strong>Примерка фактуры</strong></div><p class="hint">Это демонстрационные текстуры, не фотографии коллекций. Реальный материал выбирайте в каталоге ниже.</p><div class="tiles" id="tiles"></div><div class="control"><label for="scale">Размер плитки в предпросмотре</label><strong id="scaleLabel">110 px</strong></div><input id="scale" type="range" min="40" max="260" value="110" step="10"><div class="control"><label for="opacity">Выраженность покрытия</label><strong id="opacityLabel">72%</strong></div><input id="opacity" type="range" min="20" max="100" value="72"><p class="hint">Коллекции демонстрационные. Это не реальные товары или цены.</p></section>
   <section><div class="step" id="calc-title"><span class="step-num">3</span><strong>Рассчитайте материалы</strong></div><div class="calc"><label>Ширина, м<input id="widthM" type="number" min=".1" max="100" step=".1" value="3.2"></label><label>Длина, м<input id="lengthM" type="number" min=".1" max="100" step=".1" value="4.4"></label><label>Запас на резку, %<input id="waste" type="number" min="0" max="30" step="1" value="10"></label><label>Площадь упаковки, м²<input id="pack" type="number" min=".01" max="50" step=".01" value="1.44"></label></div><div class="result" id="result"></div><p class="hint">Расчёт предварительный, без стоимости и учёта сложной подрезки. Фактическую кратность упаковок уточняем по конкретному артикулу.</p></section>
   <section class="cta"><div class="step"><span class="step-num">4</span><strong>Обсудите покупку</strong></div><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer" class="gold">Открыть AGE ART в Telegram</a><button type="button" id="copy">Скопировать параметры подбора</button><div class="status" id="status" role="status" aria-live="polite"></div><p class="hint">Оформление заказа, оплаты и отправки фото менеджеру пока не подключено. Для консультации используйте существующего бота.</p></section>
  </aside>
