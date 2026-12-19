@@ -356,6 +356,8 @@ $("copy").addEventListener("click",()=>{
 });
 $("startDemo").addEventListener("click",()=>{$("demoRoom").click();});
 state.texture=textureFor(tiles[0]);refreshTiles();calculation();render();
+// Show the interior immediately instead of requiring a first click.
+$("demoRoom").click();
 </script>
 <script>
 /* Optional Telegram SDK: all existing visualizer features also work in a browser. */
