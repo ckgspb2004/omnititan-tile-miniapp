@@ -82,7 +82,7 @@ button,.file-label{min-height:44px}
   <div class="preview-footer"><div class="privacy">Предварительная примерка: цвет, масштаб и раскладка на экране условные. Перед покупкой необходимо проверить реальный образец, тон, калибр и наличие.</div><button type="button" id="reselect">Выделить заново</button></div>
  </section>
  <aside class="card right">
-  <section><div class="step"><span class="step-num">1</span><strong>Фотография помещения</strong></div><label for="photo" class="file-label">📷 Выбрать фотографию комнаты<small>JPG, PNG, WebP · до 12 МБ</small></label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">После загрузки нажмите четыре угла поверхности на фотографии. Обрабатывается только локально.</p></section>
+  <section><div class="step"><span class="step-num">1</span><strong>Фотография помещения</strong></div><button type="button" id="demoRoom" class="gold" style="width:100%;margin-bottom:10px;padding:15px">🏠 Попробовать на демо-комнате</button><label for="photo" class="file-label">📷 Выбрать фотографию комнаты<small>JPG, PNG, WebP · до 12 МБ</small></label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">После загрузки нажмите четыре угла поверхности на фотографии. Обрабатывается только локально.</p></section>
   <section><div class="step"><span class="step-num">2</span><strong>Выберите фактуру</strong></div><div class="tiles" id="tiles"></div><div class="control"><label for="scale">Размер рисунка плитки</label><strong id="scaleLabel">110 px</strong></div><input id="scale" type="range" min="40" max="260" value="110" step="10"><div class="control"><label for="opacity">Выраженность покрытия</label><strong id="opacityLabel">72%</strong></div><input id="opacity" type="range" min="20" max="100" value="72"><p class="hint">Коллекции демонстрационные. Это не реальные товары или цены.</p></section>
   <section><div class="step"><span class="step-num">3</span><strong>Рассчитайте материалы</strong></div><div class="calc"><label>Ширина, м<input id="widthM" type="number" min=".1" max="100" step=".1" value="3.2"></label><label>Длина, м<input id="lengthM" type="number" min=".1" max="100" step=".1" value="4.4"></label><label>Запас на резку, %<input id="waste" type="number" min="0" max="30" step="1" value="10"></label><label>Площадь упаковки, м²<input id="pack" type="number" min=".01" max="50" step=".01" value="1.44"></label></div><div class="result" id="result"></div><p class="hint">Расчёт предварительный, без стоимости и учёта сложной подрезки. Фактическую кратность упаковок уточняем по конкретному артикулу.</p></section>
   <section class="cta"><div class="step"><span class="step-num">4</span><strong>Обсудите покупку</strong></div><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer" class="gold">Открыть AGE ART в Telegram</a><button type="button" id="copy">Скопировать параметры подбора</button><div class="status" id="status" role="status" aria-live="polite"></div><p class="hint">Оформление заказа, оплаты и отправки фото менеджеру пока не подключено. Для консультации используйте существующего бота.</p></section>
@@ -161,6 +161,51 @@ canvas.addEventListener("pointerdown",e=>{
  if(x<view.x||y<view.y||x>view.x+view.w||y>view.y+view.h)return;
  state.points.push({x,y});render();
 });
+/* Built-in local demonstration room: no external images or network requests. */
+$("demoRoom").addEventListener("click",async ()=>{
+ const svg = \`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="563" viewBox="0 0 1000 563">
+ <defs>
+ <linearGradient id="wall" x2="1" y2="1"><stop stop-color="#e8e4db"/><stop offset="1" stop-color="#c9c4ba"/></linearGradient>
+ <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#bca994"/><stop offset="1" stop-color="#8e7b6b"/></linearGradient>
+ <linearGradient id="light" x2="1" y2="1"><stop stop-color="#f8f8ed"/><stop offset="1" stop-color="#b8cad0"/></linearGradient>
+ </defs>
+ <rect width="1000" height="563" fill="#e8e4db"/>
+ <path d="M0 0H1000V350H0Z" fill="url(#wall)"/>
+ <path d="M0 0L170 0V350L0 380Z" fill="#c5bfb3"/>
+ <path d="M0 380L170 350H1000V563H0Z" fill="url(#floor)"/>
+ <path d="M0 378L170 349H1000" fill="none" stroke="#e6dfd3" stroke-width="12"/>
+ <rect x="655" y="48" width="270" height="245" rx="3" fill="#fffaf0"/>
+ <rect x="668" y="60" width="244" height="219" fill="url(#light)"/>
+ <path d="M790 60V279M668 167H912" stroke="#faf9f5" stroke-width="12"/>
+ <path d="M678 262L724 220L756 239L806 197L856 237L902 190V279H678Z" fill="#a8b6a9" opacity=".6"/>
+ <rect x="245" y="232" width="270" height="102" rx="19" fill="#c9b9a5"/>
+ <rect x="230" y="267" width="300" height="74" rx="19" fill="#b2a18e"/>
+ <rect x="240" y="332" width="18" height="18" fill="#5b5048"/>
+ <rect x="500" y="332" width="18" height="18" fill="#5b5048"/>
+ <rect x="259" y="245" width="110" height="45" rx="12" fill="#d9c9b7"/>
+ <rect x="382" y="245" width="110" height="45" rx="12" fill="#d5c4b0"/>
+ <rect x="87" y="145" width="100" height="165" rx="4" fill="#e9e0d3"/>
+ <rect x="97" y="155" width="80" height="145" fill="#d0c5b5"/>
+ <circle cx="135" cy="213" r="30" fill="#9ba58c"/>
+ <rect x="128" y="235" width="14" height="60" fill="#746d59"/>
+ <rect x="91" y="303" width="95" height="15" fill="#aa9987"/>
+ <path d="M0 380L170 350H1000" stroke="#9c8c7b" stroke-width="2" fill="none"/>
+ </svg>\`;
+ const url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));
+ try{
+  const image=new Image();image.src=url;await image.decode();
+  state.image=image;state.before=false;
+  state.points=[{x:0,y:380},{x:170,y:350},{x:1000,y:350},{x:1000,y:563}];
+  // Four-point preview covers the right-side floor. User may reselect the full floor.
+  $("empty").classList.add("hidden");$("tip").classList.remove("hidden");
+  $("before").textContent="Показать оригинал";
+  $("status").textContent="Демо-комната загружена. Плитка уже показана на полу. Меняйте фактуру или выделите поверхность заново.";
+  render();
+  $("visualizer").scrollIntoView({behavior:"smooth",block:"start"});
+ }catch{ $("status").textContent="Не удалось загрузить демо-комнату."; }
+ finally{URL.revokeObjectURL(url);}
+});
+
 $("photo").addEventListener("change",async e=>{
  const file=e.target.files[0];if(!file)return;
  if(file.size>12*1024*1024){$("status").textContent="Файл больше 12 МБ.";return;}
