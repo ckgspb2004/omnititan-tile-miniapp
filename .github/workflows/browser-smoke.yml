@@ -34,7 +34,7 @@ jobs:
             console.log('DETAIL_OPEN_OK',await page.locator('#tileDetailTitle').innerText());
             await page.locator('#tileDetailTry').click();
             await page.waitForFunction(()=>document.querySelector('#preview').width>0,{timeout:12000});
-            await page.waitForFunction(()=>document.querySelector('#preview').getContext('2d').getImageData(500,450,1,1).data[3]>0,{timeout:12000});
+            await page.waitForFunction(()=>document.querySelector('#preview').getContext('2d').getImageData(500,200,1,1).data[3]>0,{timeout:12000});
             await page.waitForTimeout(1200);
             const a=await page.locator('#preview').evaluate(el=>el.toDataURL());
             await page.locator('[data-stage-brand="AGE ART"]').first().click();
