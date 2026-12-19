@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<title>OMNITITANALEX TILE — визуализация плитки</title>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#232323;background:#f5f1ec;--ink:#211e1b;--muted:#706963;--gold:#ba9155;--border:#e3dcd2}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}
+.wrap{max-width:1460px;margin:auto;padding:0 26px}header{background:#24221f;color:white}header .wrap{height:76px;display:flex;justify-content:space-between;align-items:center;gap:22px}
+.logo{font:600 23px Georgia,serif;white-space:nowrap;letter-spacing:.025em}.logo span{color:#d7b073}.header-right{display:flex;align-items:center;gap:18px;font-size:14px}
+.header-right a{color:#eee}.mini{font-size:12px;color:#c2b8ac}.hero{padding:47px 0 30px;display:flex;justify-content:space-between;align-items:end;gap:20px}
+.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.2em;color:#9c7b4c;font-weight:700}.hero h1{font:500 clamp(30px,3.8vw,51px)/1.12 Georgia,serif;letter-spacing:-.025em;margin:12px 0}
+.hero p{max-width:630px;color:var(--muted);font-size:15px;line-height:1.6;margin:0}.pill{background:#eee1cd;border:1px solid #dbbf99;border-radius:100px;padding:9px 14px;color:#6a4d24;font-size:12px;font-weight:650}
+.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(330px,.72fr);gap:22px;padding-bottom:70px}
+.card{background:white;border:1px solid var(--border);border-radius:20px;box-shadow:0 12px 45px #4333190b;overflow:hidden}
+.preview-head{padding:18px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.preview-head strong{font-size:15px}.preview-tools{display:flex;gap:8px;flex-wrap:wrap}button{border:1px solid var(--border);background:#fff;border-radius:10px;padding:10px 14px;color:var(--ink);font-weight:650;font-size:13px}button:hover{border-color:#ba9155}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #d8b278;outline-offset:2px}
+button.primary{background:var(--ink);color:white;border-color:var(--ink)}button.gold{background:var(--gold);border-color:var(--gold);color:white}
+canvas{width:100%;height:auto;display:block;background:linear-gradient(135deg,#e7e1d9,#d5c8bc);touch-action:manipulation}
+.visual{position:relative;aspect-ratio:16/9;overflow:hidden;display:flex;align-items:center;justify-content:center;background:linear-gradient(130deg,#d1c8bd,#e9e3d7)}
+.visual canvas{width:100%;height:100%;object-fit:contain;cursor:crosshair}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:30px;background:radial-gradient(circle at 50% 25%,#fdfaf3,#d6cdc3);pointer-events:none}
+.empty.hidden{display:none}.empty .big{font:500 33px Georgia,serif}.empty small{max-width:380px;color:#68615a;line-height:1.5}.label-over{position:absolute;top:18px;left:18px;background:#24221fdc;color:white;padding:10px 13px;border-radius:9px;font-size:12px;pointer-events:none}
+.label-over.hidden{display:none}.preview-footer{padding:16px 22px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;background:#fdfbf8}
+.privacy{color:#736a60;font-size:12px;line-height:1.55;max-width:570px}.right{padding:23px;display:grid;align-content:start;gap:22px}
+.step-num{background:#f2e3ce;color:#6a4f28;border-radius:50%;width:29px;height:29px;display:grid;place-items:center;font-size:13px;font-weight:750;flex-shrink:0}.step{display:flex;align-items:center;gap:11px;margin-bottom:12px}.step strong{font-size:15px}
+.file-label{border:1px dashed #ba9155;background:#fbf7f0;color:#624921;display:block;border-radius:13px;padding:17px;text-align:center;font-size:14px;font-weight:700;cursor:pointer}.file-label small{display:block;font-weight:400;font-size:12px;margin-top:6px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.hint{margin:10px 0 0;color:#81776c;font-size:12px;line-height:1.5}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.tile{padding:7px;text-align:left;border:2px solid transparent;background:#f9f7f4}.tile.active{border-color:var(--gold);background:#fcf5eb}.swatch{height:60px;border-radius:7px;border:1px solid #ddd;display:block;margin-bottom:9px;position:relative;overflow:hidden}
+.swatch:after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,transparent 45%,#ffffff5e 51%,transparent 54%),repeating-linear-gradient(25deg,#ffffff0a 0 12px,#00000008 13px 14px)}
+.tile-name{display:block;font-size:11px;font-weight:700;line-height:1.3}.tile-meta{display:block;color:#8b8174;font-size:10px;margin-top:4px}
+.control{display:flex;justify-content:space-between;align-items:center;gap:12px;color:#4c4640;font-size:13px;margin:12px 0 4px}
+input[type=range]{width:100%;accent-color:#ba9155}.options{display:flex;gap:8px;flex-wrap:wrap}.options button.active{border-color:#ba9155;background:#f3e7d5}
+.details{border-top:1px solid var(--border);padding-top:20px}.details h3{margin:0 0 12px;font-size:14px}.calc{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.calc label{font-size:12px;color:#6f675c}.calc input{display:block;margin-top:7px;width:100%;border:1px solid var(--border);border-radius:9px;padding:11px}
+.result{margin-top:14px;background:#f7f1e8;border-radius:12px;padding:15px;font-size:13px;line-height:1.8}
+.cta{display:grid;gap:10px}.cta a,.cta button{text-align:center;width:100%;padding:14px 17px;border-radius:11px;display:block;font-weight:700;font-size:13px}.cta a{border:1px solid var(--border)}
+.status{color:#785832;font-size:12px;min-height:18px}.footer{padding:22px 0 40px;color:#897e72;font-size:12px}
+@media(max-width:980px){.layout{grid-template-columns:1fr}.hero{display:block}.right{grid-template-columns:repeat(2,minmax(0,1fr))}.details,.cta{grid-column:1/-1}}
+@media(max-width:640px){.wrap{padding:0 14px}header .wrap{height:66px}.logo{font-size:17px}.header-right{gap:9px;font-size:11px}.mini{display:none}.hero{padding:31px 0 22px}.hero h1{font-size:32px}.layout{gap:12px}.right{display:block;padding:18px}.right section{margin-bottom:23px}.visual{aspect-ratio:4/3}.preview-head{padding:14px}.preview-footer{padding:14px}.tiles{gap:6px}.tile{padding:5px}.swatch{height:49px}}
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+/* Telegram Mini App: safe-area support and mobile touch targets */
+html{scroll-padding-top:16px}
+body{padding-bottom:env(safe-area-inset-bottom,0px)}
+button,.file-label{min-height:44px}
+@media(max-width:700px){
+ .wrap{padding-left:14px;padding-right:14px}
+ header .wrap{height:auto;min-height:58px}
+ .logo{font-size:18px}
+ .hero{padding-top:24px}
+ .right{padding:16px}
+ .preview-head{padding:14px}
+ .preview-footer{padding:12px}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="logo">OMNITITANALEX <span>TILE</span></div><div class="header-right"><a href="#visualizer">Примерка плитки</a><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer">AGE ART в Telegram</a><span class="mini">Демо без оплаты</span></div></div></header>
+<div class="wrap">
+<section class="hero">
+ <div><div class="eyebrow">Магазин плитки · проектный прототип</div><h1>Увидьте плитку<br>в своей квартире</h1><p>Загрузите фотографию пола или стены, выделите поверхность и попробуйте разные фактуры. Затем рассчитайте примерную площадь и обсудите материал с менеджером.</p></div>
+ <div class="pill">Фотография остаётся в вашем браузере</div>
+</section>
+<section aria-label="Проверенные позиции из каталога AGE ART" style="margin:0 0 22px">
+ <div style="display:flex;justify-content:space-between;align-items:end;gap:15px;margin-bottom:12px;flex-wrap:wrap"><div><div class="eyebrow">Связь с действующим магазином</div><h2 style="font:500 28px Georgia,serif;margin:8px 0 0">Реальные коллекции AGE ART</h2></div><a href="https://ageart.ru/katalog" target="_blank" rel="noopener noreferrer" style="font-size:13px;text-decoration:underline">Открыть весь каталог</a></div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:12px">
+  <article class="card" style="padding:18px"><div class="eyebrow">Classic Stone · мрамор</div><h3 style="font-size:15px;margin:8px 0">Carrara AA60902P</h3><p class="hint">AGE ART · 600×600 мм · 1,44 м²/уп. · полированная</p><a href="https://ageart.ru/katalog/carrara-aa60902p" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:13px;font-size:13px;text-decoration:underline">Характеристики на ageart.ru</a></article>
+  <article class="card" style="padding:18px"><div class="eyebrow">Classic Stone · бежевый</div><h3 style="font-size:15px;margin:8px 0">Light Beige Marble AA60912P</h3><p class="hint">AGE ART · 600×600 мм · 1,44 м²/уп. · полированная</p><a href="https://ageart.ru/katalog/light-beige-marble-aa60912p" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:13px;font-size:13px;text-decoration:underline">Характеристики на ageart.ru</a></article>
+  <article class="card" style="padding:18px"><div class="eyebrow">Loft · тёмно-серый бетон</div><h3 style="font-size:15px;margin:8px 0">Concrete Dark Grey AA60772L</h3><p class="hint">AGE ART · 600×600 мм · 1,44 м²/уп. · матовая, рельефная</p><a href="https://ageart.ru/katalog/concrete-dark-grey-aa60772l" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:13px;font-size:13px;text-decoration:underline">Характеристики на ageart.ru</a></article>
+ </div>
+ <p class="hint">Артикулы и характеристики сверены с опубликованными карточками AGE ART. Цены, складские остатки, тон и калибр уточняются перед заказом. Фактуры ниже пока демонстрационные и не являются точной визуализацией этих артикулов.</p>
+</section>
+<div class="layout" id="visualizer">
+ <section class="card">
+  <div class="preview-head"><strong>Визуализация · до / после</strong><div class="preview-tools"><button type="button" id="before">Показать оригинал</button><button type="button" id="reset">Сбросить область</button><button type="button" id="download" class="primary">Сохранить PNG</button></div></div>
+  <div class="visual"><canvas id="room" width="1000" height="563" aria-label="Ваша фотография. Выберите четыре угла поверхности."></canvas><div class="empty" id="empty"><div class="big">Ваш интерьер — ваша плитка</div><small>Начните с фотографии комнаты. Данные не отправляются на сервер. Доступна предварительная плоская визуализация, а не точная 3D-модель.</small></div><div class="label-over hidden" id="tip">Нажмите четыре угла пола или стены: 0 / 4</div></div>
+  <div class="preview-footer"><div class="privacy">Предварительная примерка: цвет, масштаб и раскладка на экране условные. Перед покупкой необходимо проверить реальный образец, тон, калибр и наличие.</div><button type="button" id="reselect">Выделить заново</button></div>
+ </section>
+ <aside class="card right">
+  <section><div class="step"><span class="step-num">1</span><strong>Фотография помещения</strong></div><label for="photo" class="file-label">📷 Выбрать фотографию комнаты<small>JPG, PNG, WebP · до 12 МБ</small></label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">После загрузки нажмите четыре угла поверхности на фотографии. Обрабатывается только локально.</p></section>
+  <section><div class="step"><span class="step-num">2</span><strong>Выберите фактуру</strong></div><div class="tiles" id="tiles"></div><div class="control"><label for="scale">Размер рисунка плитки</label><strong id="scaleLabel">110 px</strong></div><input id="scale" type="range" min="40" max="260" value="110" step="10"><div class="control"><label for="opacity">Выраженность покрытия</label><strong id="opacityLabel">72%</strong></div><input id="opacity" type="range" min="20" max="100" value="72"><p class="hint">Коллекции демонстрационные. Это не реальные товары или цены.</p></section>
+  <section><div class="step"><span class="step-num">3</span><strong>Рассчитайте материалы</strong></div><div class="calc"><label>Ширина, м<input id="widthM" type="number" min=".1" max="100" step=".1" value="3.2"></label><label>Длина, м<input id="lengthM" type="number" min=".1" max="100" step=".1" value="4.4"></label><label>Запас на резку, %<input id="waste" type="number" min="0" max="30" step="1" value="10"></label><label>Площадь упаковки, м²<input id="pack" type="number" min=".01" max="50" step=".01" value="1.44"></label></div><div class="result" id="result"></div><p class="hint">Расчёт предварительный, без стоимости и учёта сложной подрезки. Фактическую кратность упаковок уточняем по конкретному артикулу.</p></section>
+  <section class="cta"><div class="step"><span class="step-num">4</span><strong>Обсудите покупку</strong></div><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer" class="gold">Открыть AGE ART в Telegram</a><button type="button" id="copy">Скопировать параметры подбора</button><div class="status" id="status" role="status" aria-live="polite"></div><p class="hint">Оформление заказа, оплаты и отправки фото менеджеру пока не подключено. Для консультации используйте существующего бота.</p></section>
+ </aside>
+</div>
+<div class="footer">OMNITITANALEX TILE · Локальный прототип визуализации · Без аналитических скриптов и передачи фотографии · Не является публичной офертой.</div>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("room"), ctx = canvas.getContext("2d", {willReadFrequently:false});
+const tiles = [
+ {name:"Светлый камень",type:0,c:"#e6e0d6",vein:"#b7a99a"},
+ {name:"Серый бетон",type:1,c:"#9a9895",vein:"#767472"},
+ {name:"Тёплый травертин",type:2,c:"#c8b49b",vein:"#a18d78"},
+ {name:"Тёмный мрамор",type:0,c:"#303033",vein:"#b8a888"},
+ {name:"Бежевый песок",type:1,c:"#d4c2ac",vein:"#ae9e86"},
+ {name:"Белый мрамор",type:0,c:"#f4efe6",vein:"#bdad9e"}
+];
+const state={image:null,points:[],selected:0,before:false,scale:110,opacity:.72,texture:null};
+let view={x:0,y:0,w:1000,h:563};
+function textureFor(t){
+  const a=document.createElement("canvas");a.width=a.height=260;const x=a.getContext("2d");
+  x.fillStyle=t.c;x.fillRect(0,0,260,260);
+  if(t.type===1){
+    for(let i=0;i<1100;i++){const px=(i*73)%260,py=(i*137)%260;x.fillStyle=i%3===0?"#ffffff16":"#0000000b";x.fillRect(px,py,2+(i%4),1+(i%3));}
+  }else if(t.type===2){
+    for(let i=0;i<34;i++){x.beginPath();x.moveTo(0,(i*19)%260);x.bezierCurveTo(90,((i*19)+i%7*7)%260,180,((i*19)-10)%260,260,((i*19)+4)%260);x.strokeStyle=i%2?t.vein+"55":"#ffffff55";x.lineWidth=1+(i%3)*.6;x.stroke();}
+  }else{
+    for(let i=0;i<14;i++){const sy=(i*51+12)%260;x.beginPath();x.moveTo(-10,sy);x.bezierCurveTo(60,sy-25,110,sy+45,160,sy+8);x.bezierCurveTo(205,sy-18,225,sy+15,270,sy-11);x.strokeStyle=i%3===0?"#ffffff75":t.vein+"66";x.lineWidth=i%3===0?1.8:.75;x.stroke();}
+  }
+  return a;
+}
+function refreshTiles(){
+ $("tiles").replaceChildren(...tiles.map((t,i)=>{
+   const b=document.createElement("button");b.type="button";b.className="tile"+(i===state.selected?" active":"");
+   const sw=document.createElement("span");sw.className="swatch";sw.style.background=t.c;
+   const nm=document.createElement("span");nm.className="tile-name";nm.textContent=t.name;
+   const md=document.createElement("span");md.className="tile-meta";md.textContent="Демо-фактура";
+   b.append(sw,nm,md);b.addEventListener("click",()=>{state.selected=i;state.texture=textureFor(t);refreshTiles();render();});return b;
+ }));
+}
+function pathPolygon(points){
+ ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
+ points.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();
+}
+function drawPattern(){
+ const s=state.scale,points=state.points;
+ ctx.save();pathPolygon(points);ctx.clip();ctx.globalAlpha=state.opacity;
+ // Approximate 2D texture only; no false perspective/metric precision claim.
+ const src=state.texture||textureFor(tiles[state.selected]);
+ for(let y=0;y<canvas.height+s;y+=s)for(let x=0;x<canvas.width+s;x+=s){
+   ctx.drawImage(src,x,y,s-2,s-2);
+ }
+ ctx.restore();ctx.save();ctx.strokeStyle="#e6c281";ctx.lineWidth=3;pathPolygon(points);ctx.stroke();ctx.restore();
+}
+function render(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ if(!state.image)return;
+ const im=state.image;
+ const fit=Math.min(canvas.width/im.width,canvas.height/im.height);
+ view={x:(canvas.width-im.width*fit)/2,y:(canvas.height-im.height*fit)/2,w:im.width*fit,h:im.height*fit};
+ ctx.fillStyle="#e6e0d8";ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.drawImage(im,view.x,view.y,view.w,view.h);
+ if(state.points.length===4&&!state.before)drawPattern();
+ if(state.points.length>0&&!state.before){
+  ctx.save();ctx.fillStyle="#f4d6a3";ctx.strokeStyle="#24211b";ctx.lineWidth=2;
+  state.points.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle="#211d1a";ctx.font="12px sans-serif";ctx.fillText(String(i+1),p.x+12,p.y-8);ctx.fillStyle="#f4d6a3";});ctx.restore();
+ }
+ $("tip").textContent=state.points.length===4?"Поверхность выделена · можно поменять фактуру":"Нажмите четыре угла поверхности: "+state.points.length+" / 4";
+}
+function resetPoints(){state.points=[];state.before=false;$("before").textContent="Показать оригинал";render();}
+canvas.addEventListener("pointerdown",e=>{
+ if(!state.image||state.points.length===4)return;
+ const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*canvas.width/rect.width,y=(e.clientY-rect.top)*canvas.height/rect.height;
+ if(x<view.x||y<view.y||x>view.x+view.w||y>view.y+view.h)return;
+ state.points.push({x,y});render();
+});
+$("photo").addEventListener("change",async e=>{
+ const file=e.target.files[0];if(!file)return;
+ if(file.size>12*1024*1024){$("status").textContent="Файл больше 12 МБ.";return;}
+ if(!["image/png","image/jpeg","image/webp"].includes(file.type)){$("status").textContent="Нужен JPG, PNG или WebP.";return;}
+ let url=URL.createObjectURL(file);
+ try{
+  const image=new Image();image.src=url;await image.decode();
+  if(image.width*image.height>24e6){$("status").textContent="Изображение слишком большое — максимум 24 Мп.";return;}
+  state.image=image;state.points=[];state.before=false;
+  $("before").textContent="Показать оригинал";$("empty").classList.add("hidden");$("tip").classList.remove("hidden");
+  $("status").textContent="Фото загружено локально. Выделите четыре угла.";render();
+ }catch{$("status").textContent="Не удалось прочитать изображение.";}finally{URL.revokeObjectURL(url);}
+});
+$("before").addEventListener("click",()=>{if(!state.image)return;state.before=!state.before;$("before").textContent=state.before?"Показать плитку":"Показать оригинал";render();});
+$("reset").addEventListener("click",resetPoints);$("reselect").addEventListener("click",resetPoints);
+$("scale").addEventListener("input",e=>{state.scale=Number(e.target.value);$("scaleLabel").textContent=state.scale+" px";render();});
+$("opacity").addEventListener("input",e=>{state.opacity=Number(e.target.value)/100;$("opacityLabel").textContent=e.target.value+"%";render();});
+$("download").addEventListener("click",()=>{
+ if(!state.image){$("status").textContent="Сначала загрузите фото.";return;}
+ const a=document.createElement("a");a.download="omnititanalex-tile-preview.png";a.href=canvas.toDataURL("image/png");a.click();
+});
+function calculation(){
+ const w=Number($("widthM").value),l=Number($("lengthM").value),z=Number($("waste").value),pack=Number($("pack").value);
+ const output=$("result");
+ if(!Number.isFinite(w)||!Number.isFinite(l)||!Number.isFinite(z)||!Number.isFinite(pack)||w<=0||l<=0||pack<=0||w>100||l>100||z<0||z>30||pack>50){output.textContent="Введите допустимые размеры, упаковку и запас.";return null;}
+ const square=w*l,withReserve=square*(1+z/100),boxes=Math.ceil(withReserve/pack);
+ output.textContent="Площадь: "+square.toFixed(2)+" м² · С запасом: "+withReserve.toFixed(2)+" м² · Ориентир: "+boxes+" уп. ("+(boxes*pack).toFixed(2)+" м²)";
+ return {square,withReserve,boxes,pack};
+}
+["widthM","lengthM","waste","pack"].forEach(id=>$(id).addEventListener("input",calculation));
+$("copy").addEventListener("click",()=>{
+ const c=calculation();if(!c)return;
+ const text="Запрос на подбор плитки AGE ART\nДемо-фактура: "+tiles[state.selected].name+"\nПлощадь: "+c.square.toFixed(2)+" м²\nС запасом: "+c.withReserve.toFixed(2)+" м²\nОриентир упаковок: "+c.boxes+"\nПрошу уточнить реальные коллекции, цены, наличие и доставку.";
+ if(!navigator.clipboard?.writeText){$("status").textContent="Копирование недоступно в этом браузере.";return;}
+ navigator.clipboard.writeText(text).then(()=>$("status").textContent="Параметры скопированы — можно вставить в сообщение менеджеру.",()=>$("status").textContent="Браузер запретил копирование.");
+});
+state.texture=textureFor(tiles[0]);refreshTiles();calculation();render();
+</script>
+<script>
+/* Optional Telegram SDK: all existing visualizer features also work in a browser. */
+(function(){
+  "use strict";
+  const tg=window.Telegram&&window.Telegram.WebApp;
+  if(!tg||!tg.initData)return;
+  try{
+    tg.ready();
+    tg.expand();
+    if(typeof tg.disableVerticalSwipes==="function")tg.disableVerticalSwipes();
+    const scheme=tg.colorScheme==="dark"?"dark":"light";
+    document.documentElement.dataset.telegramTheme=scheme;
+    if(typeof tg.setHeaderColor==="function")tg.setHeaderColor("#24221f");
+    if(typeof tg.setBackgroundColor==="function")tg.setBackgroundColor("#f5f1ec");
+  }catch(_){/* Mini App remains usable without Telegram UI extensions. */}
+})();
+</script>
+</body></html>
