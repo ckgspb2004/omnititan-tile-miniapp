@@ -59,48 +59,124 @@ button,.file-label{min-height:44px}
  .preview-footer{padding:12px}
 }
 </style>
-</head>
+<style>
+/* Storefront redesign: visual-first, responsive Telegram WebView. */
+:root{--ink:#14191b;--gold:#b99153;--border:#e7e5e1}
+body{background:#f3f3f0;color:#161a1c}
+header{background:#151a1d}
+header .wrap{height:62px}
+.logo{font:800 16px/1.2 Inter,system-ui,sans-serif;letter-spacing:-.045em}
+.logo span{color:#e6b970}
+.header-right{gap:12px;font-size:12px}
+.hero{padding:24px 0 20px;align-items:center}
+.hero h1{font:750 clamp(29px,3.6vw,47px)/1.06 Inter,system-ui,sans-serif;letter-spacing:-.055em;margin:9px 0}
+.hero p{font-size:14px;line-height:1.45;max-width:670px}
+.eyebrow{font-size:10px;letter-spacing:.13em}
+.hero-actions{display:flex;gap:9px;margin-top:15px;flex-wrap:wrap}
+.hero-actions button,.hero-upload{display:inline-flex;align-items:center;justify-content:center;padding:12px 15px;border-radius:11px;font-size:13px;font-weight:750;cursor:pointer;min-height:44px}
+.hero-upload{background:#fff;border:1px solid #d5d2cb}
+.pill{background:#e8e6e0;border-color:#ddd9d1;color:#555a59}
+.layout{grid-template-columns:minmax(0,1.7fr) minmax(305px,.7fr);gap:14px;padding-bottom:22px}
+.card{border-radius:17px;box-shadow:0 6px 22px #1820240b}
+.preview-head{padding:12px 16px}
+.preview-tools button{padding:9px 10px;font-size:11px}
+.visual{aspect-ratio:16/9}
+.right{padding:15px;gap:13px}
+.right section{margin:0}
+.right .step{margin-bottom:8px}
+.right .step strong{font-size:13px}
+.step-num{width:24px;height:24px;font-size:11px}
+.right .file-label{padding:10px;font-size:12px}
+.right .file-label small{font-size:10px}
+.right .hint{font-size:11px;margin-top:6px}
+.tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.swatch{height:43px}
+.tile-name{font-size:10px}
+.tile-meta{font-size:9px}
+.preview-footer{padding:10px 14px}
+.privacy{font-size:10px}
+.catalogue{margin:6px 0 28px;padding:21px;background:#fff;border:1px solid #e7e5e1;border-radius:18px}
+.catalogue h2{font-size:clamp(21px,2.4vw,30px);letter-spacing:-.04em;margin:5px 0}
+.catalogue-top p{font-size:12px;color:#676c6b;line-height:1.5;margin:0 0 14px}
+.catalogue-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.catalogue-brand{border:1px solid #e2e1dd;border-radius:13px;padding:17px;display:flex;gap:14px;align-items:center;background:#f9f9f7}
+.catalogue-brand:hover{border-color:#b99153;background:#fffaf1}
+.brand-mark{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:12px;background:#20272b;color:#e9bf7b;font-size:21px;font-weight:850}
+.catalogue-brand strong{display:block;font-size:19px}
+.catalogue-brand small{display:block;color:#68706e;font-size:11px;margin:3px 0 7px}
+.catalogue-brand em{font-size:12px;color:#8b622b;font-style:normal;font-weight:750}
+.catalogue-examples{padding-top:15px;font-size:12px}
+.chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.chip-row span{border:1px solid #e2dfd9;border-radius:30px;padding:7px 10px;font-size:11px;color:#5a5d5a}
+#room{touch-action:none}
+@media(max-width:980px){.layout{grid-template-columns:1fr}.right{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.right section{margin:0}.right .cta{grid-column:1/-1}}
+@media(max-width:640px){
+ .wrap{padding:0 12px}
+ header .wrap{height:54px;min-height:54px;gap:7px}
+ .logo{font-size:14px}
+ .header-right{gap:8px;font-size:10px}
+ .header-right a:last-of-type{display:none}
+ .hero{padding:17px 0 12px;display:block}
+ .hero h1{font-size:29px;margin:6px 0}
+ .hero p{font-size:12px;line-height:1.4}
+ .hero .pill{display:none}
+ .hero-actions{margin-top:10px}
+ .hero-actions button,.hero-upload{flex:1;padding:10px 9px;font-size:11px}
+ .layout{gap:9px;padding-bottom:12px}
+ .preview-head{padding:9px 10px;gap:7px}
+ .preview-head strong{font-size:12px}
+ .preview-tools{gap:4px}
+ .preview-tools button{font-size:10px;padding:8px 7px;min-height:36px}
+ .visual{aspect-ratio:4/3}
+ .preview-footer{padding:8px 10px}
+ .privacy{font-size:9px;line-height:1.35}
+ .right{display:block;padding:12px}
+ .right section{margin:0 0 12px}
+ .right .step{margin-bottom:7px}
+ .right section:first-child{display:grid;grid-template-columns:1fr 1fr;column-gap:8px;align-items:center}
+ .right section:first-child .step{grid-column:1/-1}
+ .right section:first-child .gold{margin:0!important;padding:10px!important;font-size:11px}
+ .right section:first-child .file-label{padding:9px;font-size:11px}
+ .right section:first-child .hint{grid-column:1/-1}
+ .right .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .catalogue{padding:13px;margin-bottom:15px}
+ .catalogue-grid{gap:7px}
+ .catalogue-brand{padding:9px;gap:7px}
+ .brand-mark{width:33px;height:33px;font-size:14px}
+ .catalogue-brand strong{font-size:14px}
+ .catalogue-brand small{font-size:9px}
+ .catalogue-brand em{font-size:10px}
+}
+</style></head>
 <body>
-<header><div class="wrap"><div class="logo">OMNITITANALEX <span>TILE</span></div><div class="header-right"><a href="#visualizer">Примерка плитки</a><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer">AGE ART в Telegram</a><span class="mini">Демо без оплаты</span></div></div></header>
+<header><div class="wrap"><div class="logo">OMNITITANALEX <span>TILE</span></div><div class="header-right"><a href="#visualizer">Примерка плитки</a><a href="#catalogue">Каталоги</a><span class="mini">Демо без оплаты</span></div></div></header>
 <div class="wrap">
 <section class="hero">
- <div><div class="eyebrow">Магазин плитки · проектный прототип</div><h1>Увидьте плитку<br>в своей квартире</h1><p>Загрузите фотографию пола или стены, выделите поверхность и попробуйте разные фактуры. Затем рассчитайте примерную площадь и обсудите материал с менеджером.</p></div>
- <div class="pill">Фотография остаётся в вашем браузере</div>
-</section>
-<section aria-label="Проверенные позиции из каталога AGE ART" style="margin:0 0 22px">
- <div style="display:flex;justify-content:space-between;align-items:end;gap:15px;margin-bottom:12px;flex-wrap:wrap"><div><div class="eyebrow">Связь с действующим магазином</div><h2 style="font:500 28px Georgia,serif;margin:8px 0 0">Реальные коллекции AGE ART</h2></div><a href="https://ageart.ru/katalog" target="_blank" rel="noopener noreferrer" style="font-size:13px;text-decoration:underline">Открыть весь каталог</a></div>
- <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:12px">
-  <article class="card" style="padding:18px"><div class="eyebrow">Classic Stone · мрамор</div><h3 style="font-size:15px;margin:8px 0">Carrara AA60902P</h3><p class="hint">AGE ART · 600×600 мм · 1,44 м²/уп. · полированная</p><a href="https://ageart.ru/katalog/carrara-aa60902p" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:13px;font-size:13px;text-decoration:underline">Характеристики на ageart.ru</a></article>
-  <article class="card" style="padding:18px"><div class="eyebrow">Classic Stone · бежевый</div><h3 style="font-size:15px;margin:8px 0">Light Beige Marble AA60912P</h3><p class="hint">AGE ART · 600×600 мм · 1,44 м²/уп. · полированная</p><a href="https://ageart.ru/katalog/light-beige-marble-aa60912p" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:13px;font-size:13px;text-decoration:underline">Характеристики на ageart.ru</a></article>
-  <article class="card" style="padding:18px"><div class="eyebrow">Loft · тёмно-серый бетон</div><h3 style="font-size:15px;margin:8px 0">Concrete Dark Grey AA60772L</h3><p class="hint">AGE ART · 600×600 мм · 1,44 м²/уп. · матовая, рельефная</p><a href="https://ageart.ru/katalog/concrete-dark-grey-aa60772l" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:13px;font-size:13px;text-decoration:underline">Характеристики на ageart.ru</a></article>
- </div>
- <p class="hint">Артикулы и характеристики сверены с опубликованными карточками AGE ART. Цены, складские остатки, тон и калибр уточняются перед заказом. Фактуры ниже пока демонстрационные и не являются точной визуализацией этих артикулов.</p>
-</section>
-<section class="card" id="axima-collections" style="padding:20px;margin:18px 0">
- <div class="eyebrow">РОССИЙСКОЕ ПРОИЗВОДСТВО · AXIMA</div>
- <h2 style="margin:8px 0 12px">Коллекции AXIMA</h2>
- <p class="hint">Российский керамогранит. Подбор по коллекциям; цены, наличие и фактический тон уточняются перед заказом. Для визуализации необходимы фотографии конкретных артикулов.</p>
- <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px">
- <a class="card" style="padding:14px;text-decoration:none" href="https://axima-ceramica.com/" target="_blank" rel="noopener noreferrer"><strong>Медан</strong><p class="hint">1200×600 · бетон</p><small>AXIMA · официальный сайт</small></a>
- <a class="card" style="padding:14px;text-decoration:none" href="https://axima-ceramica.com/" target="_blank" rel="noopener noreferrer"><strong>Берн</strong><p class="hint">1200×600 · бетон</p><small>AXIMA · официальный сайт</small></a>
- <a class="card" style="padding:14px;text-decoration:none" href="https://axima-ceramica.com/" target="_blank" rel="noopener noreferrer"><strong>Берлин</strong><p class="hint">1200×600 · бетон</p><small>AXIMA · официальный сайт</small></a>
- <a class="card" style="padding:14px;text-decoration:none" href="https://axima-ceramica.com/" target="_blank" rel="noopener noreferrer"><strong>Мадрид</strong><p class="hint">600×600 · камень</p><small>AXIMA · официальный сайт</small></a>
- </div>
+ <div><div class="eyebrow">OMNITITANALEX · AXIMA + AGE ART</div><h1>Примерьте плитку<br>в своём интерьере</h1><p>Выберите фактуру, загрузите фото комнаты и оцените результат. Каталоги российского и китайского керамогранита — ниже.</p><div class="hero-actions"><button type="button" id="startDemo" class="gold">Смотреть примерку</button><label for="photo" class="hero-upload">Загрузить свою комнату</label></div></div>
+ <div class="pill">Фото обрабатывается на вашем устройстве</div>
 </section>
 <div class="layout" id="visualizer">
  <section class="card">
-  <div class="preview-head"><strong>Визуализация · до / после</strong><div class="preview-tools"><button type="button" id="before">Показать оригинал</button><button type="button" id="reset">Сбросить область</button><button type="button" id="download" class="primary">Сохранить PNG</button></div></div>
+  <div class="preview-head"><strong>Примерка в интерьере</strong><div class="preview-tools"><button type="button" id="before">Показать оригинал</button><button type="button" id="reset">Сбросить область</button><button type="button" id="download" class="primary">Сохранить PNG</button></div></div>
   <div class="visual"><canvas id="room" width="1000" height="563" aria-label="Ваша фотография. Выберите четыре угла поверхности."></canvas><div class="empty" id="empty"><div class="big">Ваш интерьер — ваша плитка</div><small>Начните с фотографии комнаты. Данные не отправляются на сервер. Доступна предварительная плоская визуализация, а не точная 3D-модель.</small></div><div class="label-over hidden" id="tip">Нажмите четыре угла пола или стены: 0 / 4</div></div>
   <div class="preview-footer"><div class="privacy">Предварительная примерка: цвет, масштаб и раскладка на экране условные. Перед покупкой необходимо проверить реальный образец, тон, калибр и наличие.</div><button type="button" id="reselect">Выделить заново</button></div>
  </section>
  <aside class="card right">
-  <section><div class="step"><span class="step-num">1</span><strong>Фотография помещения</strong></div><button type="button" id="demoRoom" class="gold" style="width:100%;margin-bottom:10px;padding:15px">🏠 Открыть интерьер с настоящей фотографии</button><label for="photo" class="file-label">📷 Выбрать фотографию комнаты<small>JPG, PNG, WebP · до 12 МБ</small></label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">После загрузки отметьте четыре угла по часовой стрелке, начиная с дальнего левого. Обрабатывается только локально.</p></section>
+  <section><div class="step"><span class="step-num">1</span><strong>Начните с интерьера</strong></div><button type="button" id="demoRoom" class="gold" style="width:100%;margin-bottom:10px;padding:15px">Показать интерьер</button><label for="photo" class="file-label">Загрузить своё фото<small>JPG, PNG, WebP · до 12 МБ</small></label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">После загрузки отметьте четыре угла по часовой стрелке, начиная с дальнего левого. Обрабатывается только локально.</p></section>
   <section><div class="step"><span class="step-num">2</span><strong>Выберите фактуру</strong></div><div class="tiles" id="tiles"></div><div class="control"><label for="scale">Размер плитки в предпросмотре</label><strong id="scaleLabel">110 px</strong></div><input id="scale" type="range" min="40" max="260" value="110" step="10"><div class="control"><label for="opacity">Выраженность покрытия</label><strong id="opacityLabel">72%</strong></div><input id="opacity" type="range" min="20" max="100" value="72"><p class="hint">Коллекции демонстрационные. Это не реальные товары или цены.</p></section>
   <section><div class="step"><span class="step-num">3</span><strong>Рассчитайте материалы</strong></div><div class="calc"><label>Ширина, м<input id="widthM" type="number" min=".1" max="100" step=".1" value="3.2"></label><label>Длина, м<input id="lengthM" type="number" min=".1" max="100" step=".1" value="4.4"></label><label>Запас на резку, %<input id="waste" type="number" min="0" max="30" step="1" value="10"></label><label>Площадь упаковки, м²<input id="pack" type="number" min=".01" max="50" step=".01" value="1.44"></label></div><div class="result" id="result"></div><p class="hint">Расчёт предварительный, без стоимости и учёта сложной подрезки. Фактическую кратность упаковок уточняем по конкретному артикулу.</p></section>
   <section class="cta"><div class="step"><span class="step-num">4</span><strong>Обсудите покупку</strong></div><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer" class="gold">Открыть AGE ART в Telegram</a><button type="button" id="copy">Скопировать параметры подбора</button><div class="status" id="status" role="status" aria-live="polite"></div><p class="hint">Оформление заказа, оплаты и отправки фото менеджеру пока не подключено. Для консультации используйте существующего бота.</p></section>
  </aside>
 </div>
-<div class="footer">OMNITITANALEX TILE · Локальный прототип визуализации · Без аналитических скриптов и передачи фотографии · Не является публичной офертой.</div>
+<section class="catalogue" id="catalogue">
+ <div class="catalogue-top"><div><div class="eyebrow">Подбор материалов</div><h2>Каталоги AXIMA и AGE ART</h2><p>Российский и китайский керамогранит. Полный ассортимент открывается в каталогах производителей и магазина; в примерке пока доступны демонстрационные фактуры.</p></div></div>
+ <div class="catalogue-grid">
+ <a class="catalogue-brand" href="https://axima-ceramica.com/" target="_blank" rel="noopener noreferrer"><span class="brand-mark">A</span><span><strong>AXIMA</strong><small>Россия · все коллекции производителя</small><em>Открыть каталог ↗</em></span></a>
+ <a class="catalogue-brand" href="https://ageart.ru/katalog" target="_blank" rel="noopener noreferrer"><span class="brand-mark">AG</span><span><strong>AGE ART</strong><small>Китай · полный каталог магазина</small><em>Открыть каталог ↗</em></span></a>
+ </div>
+ <div class="catalogue-examples"><strong>Популярные направления</strong><div class="chip-row"><span>AXIMA · Медан</span><span>AXIMA · Берн</span><span>AXIMA · Берлин</span><span>AXIMA · Мадрид</span><span>AGE ART · Carrara AA60902P</span><span>AGE ART · AA60912P</span><span>AGE ART · AA60772L</span></div></div>
+ <p class="hint">Ссылки ведут к полным внешним каталогам. Внутренний каталог всех артикулов, реальные текстуры, цены и остатки подключим после загрузки проверенных данных. Тон и калибр подтверждаются перед заказом.</p>
+</section><div class="footer">OMNITITANALEX TILE · Локальный прототип визуализации · Без аналитических скриптов и передачи фотографии · Не является публичной офертой.</div>
 </div>
 <script>
 "use strict";
@@ -278,6 +354,7 @@ $("copy").addEventListener("click",()=>{
  if(!navigator.clipboard?.writeText){$("status").textContent="Копирование недоступно в этом браузере.";return;}
  navigator.clipboard.writeText(text).then(()=>$("status").textContent="Параметры скопированы — можно вставить в сообщение менеджеру.",()=>$("status").textContent="Браузер запретил копирование.");
 });
+$("startDemo").addEventListener("click",()=>{$("demoRoom").click();});
 state.texture=textureFor(tiles[0]);refreshTiles();calculation();render();
 </script>
 <script>
