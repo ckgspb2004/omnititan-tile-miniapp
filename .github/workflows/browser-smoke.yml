@@ -39,13 +39,13 @@ jobs:
             const a=await page.locator('#preview').evaluate(el=>el.toDataURL());
             await page.locator('[data-stage-brand="AGE ART"]').first().click();
             await page.locator('#stageMaterials .material').first().click();
-            await page.waitForFunction(()=>window.selectedTileTexture&&window.selectedTileTexture.complete,{timeout:15000}).catch(()=>{});
+            await page.waitForFunction(()=>typeof selectedTileTexture!=='undefined'&&selectedTileTexture!==null&&selectedTileTexture.naturalWidth>0,null,{timeout:15000});
             await page.waitForTimeout(1300);
             const b=await page.locator('#preview').evaluate(el=>el.toDataURL());
             if(a===b)throw Error('Canvas did not change after selecting AGE ART');
             const brand=await page.locator('#stageMaterials .material').first().innerText();
             if(!brand.includes('AGE ART'))throw Error('Wrong brand in material selector');
-            console.log('CANVAS_CHANGES_ON_BRAND_SWITCH_OK',a.length,b.length);
+            console.log('CANVAS_CHANGES_ON_BRAND_SWITCH_OK',a.length,b.length);\n            const loaded=await page.evaluate(()=>({width:selectedTileTexture.naturalWidth,src:selectedTileTexture.src}));\n            if(!loaded.src.includes('/assets/catalog/'))throw Error('Selected tile texture is not self-hosted');\n            console.log('LOCAL_TEXTURE_LOADED',loaded.width);\n            await page.locator('#stageMaterials .material').nth(1).click();\n            await page.waitForFunction(()=>selectedTileTexture&&selectedTileTexture.naturalWidth>0,null,{timeout:15000});\n            const c=await page.locator('#preview').evaluate(el=>el.toDataURL());\n            if(b===c)throw Error('Two AGE ART tile selections render identical canvas');\n            console.log('SECOND_TILE_CHANGES_CANVAS_OK');
             await page.locator('[data-stage-brand="BOBO"]').first().click();
             if(!(await page.locator('#stageMaterials .material').first().innerText()).includes('BOBO'))throw Error('BOBO switch failed');
             console.log('BOBO_BRAND_OK');
