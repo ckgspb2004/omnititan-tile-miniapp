@@ -42,7 +42,6 @@ jobs:
             await page.waitForFunction(()=>regionStates.wall.enabled&&regionStates.wall.image?.naturalWidth>0);
             const both=await page.locator('#preview').evaluate(el=>el.toDataURL());
             if(floorBefore===both)throw Error('Wall selection did not change preview');
-            if(!regionStates)throw Error('Missing state');
             const states=await page.evaluate(()=>({floor:regionStates.floor.key,wall:regionStates.wall.key}));
             if(!states.floor||!states.wall)throw Error('Floor and wall must retain separate SKU choices');
             console.log('DUAL_SURFACE_PREVIEW_PASS',states);
