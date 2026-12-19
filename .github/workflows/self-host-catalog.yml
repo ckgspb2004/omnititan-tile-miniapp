@@ -1,0 +1,51 @@
+name: Self-host catalogue photos
+on:
+  push:
+    paths:
+      - '.github/workflows/self-host-catalog.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Download and publish local product images
+        run: |
+          python3 - <<'PY'
+          import requests,json,hashlib,pathlib,concurrent.futures
+          root=pathlib.Path('assets/catalog')
+          root.mkdir(parents=True,exist_ok=True)
+          files=['data/official-axima-catalog.json','data/official-china-catalog.json']
+          catalogs=[json.loads(pathlib.Path(p).read_text()) for p in files]
+          items=[item for catalog in catalogs for item in catalog['products']]
+          def download(item):
+              url=item.get('image','')
+              if url.startswith('assets/catalog/'):return True
+              if not url.startswith('https://'):return False
+              ext='.png' if url.lower().endswith('.png') else '.jpg'
+              name=hashlib.sha256(url.encode()).hexdigest()[:20]+ext
+              path=root/name
+              try:
+                  response=requests.get(url,timeout=20,headers={'User-Agent':'Mozilla/5.0','Referer':'https://ageart.ru/'})
+                  response.raise_for_status()
+                  if not response.headers.get('content-type','').startswith('image/') or len(response.content)<1000:return False
+                  path.write_bytes(response.content)
+                  item['image']=str(path)
+                  return True
+              except Exception:return False
+          with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
+              ok=list(pool.map(download,items))
+          print('LOCAL_PRODUCT_IMAGES',sum(ok),'OF',len(ok))
+          if not all(ok):raise SystemExit('Image download incomplete; not publishing partial catalog')
+          for path,catalog in zip(files,catalogs):
+              pathlib.Path(path).write_text(json.dumps(catalog,ensure_ascii=False,indent=2)+'\n')
+          PY
+          git config user.name "OmniTitan catalogue automation"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/catalog data/official-axima-catalog.json data/official-china-catalog.json
+          git diff --cached --quiet || (git commit -m "Self-host all 193 product images for canvas previews" && git push)
