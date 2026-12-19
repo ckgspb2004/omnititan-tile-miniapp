@@ -56,6 +56,19 @@ jobs:
             const afterSwitch=await page.locator('#preview').evaluate(el=>el.toDataURL());
             if(beforeSwitch===afterSwitch)throw Error('Changing SKU did not change floor preview');
             console.log('SKU_CHANGE_CHANGES_FLOOR_PREVIEW_PASS');
+            const beforeMask=await page.locator('#preview').evaluate(el=>el.toDataURL());
+            await page.locator('#maskBrush').click();
+            if(await page.locator('#maskBrush').getAttribute('aria-pressed')!=='true')throw Error('Furniture brush did not activate');
+            const box=await page.locator('#preview').boundingBox();
+            await page.mouse.move(box.x+box.width*.45,box.y+box.height*.88);
+            await page.mouse.down();
+            await page.mouse.move(box.x+box.width*.53,box.y+box.height*.88,{steps:8});
+            await page.mouse.up();
+            const afterMask=await page.locator('#preview').evaluate(el=>el.toDataURL());
+            if(beforeMask===afterMask)throw Error('Furniture brush did not preserve photo pixels');
+            console.log('FURNITURE_PROTECTION_BRUSH_PASS');
+            await page.locator('#maskBrush').click();
+
             await page.locator('#surfaceWall').click();
 
             await page.locator('#tileSurfaceUpload').setInputFiles('assets/tile-beige.webp');
