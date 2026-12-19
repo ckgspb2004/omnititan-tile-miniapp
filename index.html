@@ -230,7 +230,7 @@ function filteredProducts(){const q=($("catalogueSearch")?.value||"").trim().toL
 function renderProducts(){const cards=filteredProducts();$("products").replaceChildren(...cards.slice(0,catalogueLimit).map(makeProductCard));const empty=$("catalogueEmpty");if(empty){empty.hidden=cards.length>0;empty.textContent="В этом разделе товары ещё не загружены. Каталог пополняется."}const count=$("catalogueCount");if(count)count.textContent="Показано "+Math.min(cards.length,catalogueLimit)+" из "+cards.length+" позиций";const more=$("catalogueMore");if(more)more.hidden=cards.length<=catalogueLimit}
 function openInquiry(){const dlg=$("inquiryDialog");updateInquiry();if(dlg&&typeof dlg.showModal==="function")dlg.showModal();else $("catalogue").scrollIntoView({behavior:"smooth"})}
 function initFilters(){document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.filter;catalogueLimit=24;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderProducts()}));document.querySelectorAll("[data-stage-brand]").forEach(b=>b.addEventListener("click",()=>{brand=b.dataset.stageBrand;selectedProductKey="";selectedTileTexture=null;textureButtons($("stageMaterials"));textureButtons($("studioMaterials"));document.querySelectorAll("[data-stage-brand]").forEach(x=>x.classList.toggle("active",x===b));filter=brand;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x.dataset.filter===filter));renderProducts()}))}
-const canvas=$("preview"),ctx=canvas.getContext("2d");let selectedTileTexture=null;let selectedTileRequest=0;function loadSelectedTileTexture(){const textureSamples=["assets/tile-grey.webp","assets/tile-beige.webp","assets/tile-graphite.webp","assets/tile-warm.webp"];const src=selectedProductKey?textureSamples[Math.abs(Array.from(selectedProductKey).reduce((h,c)=>((h*31+c.charCodeAt(0))|0),0))%textureSamples.length]:null;const request=++selectedTileRequest;selectedTileTexture=null;if(!src){draw();return}const tile=new Image();tile.crossOrigin="anonymous";tile.onload=()=>{if(request!==selectedTileRequest)return;selectedTileTexture=tile;draw()};tile.onerror=()=>{if(request===selectedTileRequest){selectedTileTexture=null;draw()}};tile.src=src;draw()}
+const canvas=$("preview"),ctx=canvas.getContext("2d");let selectedTileTexture=null;let selectedTileRequest=0;function loadSelectedTileTexture(){const textureSamples=["assets/tile-grey.webp","assets/tile-beige.webp","assets/tile-graphite.webp","assets/tile-warm.webp"];const src=null; // No arbitrary texture assignment: a product must have a verified seamless surface texture.const request=++selectedTileRequest;selectedTileTexture=null;if(!src){draw();return}const tile=new Image();tile.crossOrigin="anonymous";tile.onload=()=>{if(request!==selectedTileRequest)return;selectedTileTexture=tile;draw()};tile.onerror=()=>{if(request===selectedTileRequest){selectedTileTexture=null;draw()}};tile.src=src;draw()}
 function bilinear(u,v){const [a,b,c,d]=points;return{x:(1-u)*(1-v)*a.x+u*(1-v)*b.x+u*v*c.x+(1-u)*v*d.x,y:(1-u)*(1-v)*a.y+u*(1-v)*b.y+u*v*c.y+(1-u)*v*d.y}}
 function draw(){
  if(!image)return;
@@ -238,7 +238,7 @@ function draw(){
  ctx.clearRect(0,0,w,h);ctx.drawImage(image,0,0,w,h);
  if(!original){
   const m=materials[selected],alpha=Number($("opacity").value)/100;
-  const tileCount=Math.max(3,Math.round(850/Number($("scale").value)));
+  const tileCount=Math.max(2,Math.min(12,Math.round(450/Number($("scale").value))));
   const texture=selectedTileTexture&&selectedTileTexture.complete&&selectedTileTexture.naturalWidth>0?selectedTileTexture:null;
   ctx.save();ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x*w,p.y*h):ctx.moveTo(p.x*w,p.y*h));ctx.closePath();ctx.clip();
   // Paint every tile in its own perspective-mapped quadrilateral. Do not repeat an entire interior photo.
@@ -260,12 +260,12 @@ function draw(){
      ctx.save();ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.lineTo(C.x,C.y);ctx.closePath();ctx.clip();ctx.transform(aa,bb,cc,dd,ee,ff);ctx.drawImage(texture,0,0);ctx.restore();
     }
    }else{ctx.fillStyle="rgb("+m.rgb.join(",")+")";ctx.fill()}
-   ctx.restore();ctx.beginPath();ctx.moveTo(P.x,P.y);ctx.lineTo(Q.x,Q.y);ctx.lineTo(R.x,R.y);ctx.lineTo(T.x,T.y);ctx.closePath();ctx.strokeStyle="rgba(24,35,47,.36)";ctx.lineWidth=1.1;ctx.stroke();
+   ctx.restore();ctx.beginPath();ctx.moveTo(P.x,P.y);ctx.lineTo(Q.x,Q.y);ctx.lineTo(R.x,R.y);ctx.lineTo(T.x,T.y);ctx.closePath();ctx.strokeStyle="rgba(24,35,47,.15)";ctx.lineWidth=.65;ctx.stroke();
   }
   ctx.restore();
  }
  points.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,9,0,Math.PI*2);ctx.fillStyle="#8fd0ff";ctx.fill();ctx.lineWidth=3;ctx.strokeStyle="#071b2c";ctx.stroke()});
- $("viewStatus").textContent=original?"Исходное фото":"Эскиз · "+(selectedProductKey||materials[selected].name)+" · "+(guideSurface==="wall"?"стена":"пол");
+ $("viewStatus").textContent=original?"Исходное фото":"ДЕМОНСТРАЦИОННЫЙ ЦВЕТ (не фактура товара) · "+(selectedProductKey||materials[selected].name)+" · "+(guideSurface==="wall"?"стена":"пол");
 }
 function setImage(src){const im=new Image();im.crossOrigin="anonymous";im.onload=()=>{image=im;canvas.width=1100;canvas.height=Math.round(1100*im.naturalHeight/im.naturalWidth);$("empty").classList.add("hidden");points=guideSurface==="wall"?[{x:.06,y:.12},{x:.45,y:.12},{x:.45,y:.68},{x:.06,y:.68}]:[{x:.17,y:.68},{x:.77,y:.68},{x:.98,y:.98},{x:.02,y:.98}];original=false;draw();$("studio").scrollIntoView({behavior:"smooth",block:"start"})};im.onerror=()=>{$("viewStatus").textContent="Не удалось открыть фото";$("empty").classList.remove("hidden")};im.src=src}
 $("demoButton").addEventListener("click",()=>setImage("assets/hero-interior.webp"));
