@@ -5,8 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="color-scheme" content="light">
-<title>OMNITITANALEX — керамогранит для вашего интерьера</title>
+<meta name="color-scheme" content="dark">
+<title>OMNITITANALEX — керамогранит, коллекции и примерка</title>
 <style>
 :root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#232323;background:#f5f1ec;--ink:#211e1b;--muted:#706963;--gold:#ba9155;--border:#e3dcd2}
 *{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}
@@ -284,36 +284,133 @@ header .wrap{height:62px}
  .swatch{height:40px}
  .catalogue{padding:12px}
 }
+</style><style>
+/* TILE FIRST / FUTURE TECH — approved showroom design */
+:root{--ink:#f2f6ff;--gold:#158bff;--border:#263b54}
+html{scroll-behavior:smooth}body{background:#090f1a;color:#e9f0fc;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1540px;padding:0 24px}
+header{position:sticky;top:0;z-index:20;background:#0a111ef5;border-bottom:1px solid #223047;backdrop-filter:blur(18px)}
+header .wrap{height:76px}.logo{display:flex;align-items:center;gap:8px;color:#fff;font:850 clamp(15px,1.8vw,23px)/1 Inter,system-ui,sans-serif;letter-spacing:-.05em}
+.logo .logo-cube{font-size:27px;color:#00b9ff}.logo .slash{color:#168aff}.logo small{font-size:9px;font-weight:500;letter-spacing:.13em;display:block;max-width:100px;line-height:1.35;margin-left:9px;color:#9ab3ce}
+.header-right{gap:20px;font-size:13px}.header-right a{color:#dbe7f9}.header-right .nav-order{border:1px solid #248dff;border-radius:9px;padding:11px 16px;box-shadow:0 0 18px #0977ed36;background:#1062d82b}
+.hero{position:relative;min-height:470px;padding:0;display:grid;grid-template-columns:minmax(300px,.77fr) minmax(0,1.23fr);gap:0;overflow:hidden;background:#0c1625;border:1px solid #263a55;border-radius:0 0 19px 19px;margin:0 0 13px}
+.hero-copy{position:relative;z-index:2;padding:56px 18px 36px 45px;background:linear-gradient(90deg,#0b1423 73%,#0b1423dd)}
+.hero .eyebrow{font-size:10px;letter-spacing:.2em;color:#67b9ff}
+.hero h1{font:800 clamp(36px,4.5vw,67px)/1.03 Inter,system-ui,sans-serif;letter-spacing:-.06em;color:#fff;margin:20px 0 16px}
+.hero h1 em{font-style:normal;color:#54aaff}
+.hero p{color:#b9c8db;font-size:14px;line-height:1.55;max-width:440px}
+.hero-actions{margin:25px 0;display:flex;flex-wrap:wrap;gap:10px}
+.hero-primary,.hero-upload{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:12px 16px;border-radius:9px;font-size:12px;font-weight:750}
+.hero-primary{background:linear-gradient(120deg,#1168e8,#009df5);color:#fff;box-shadow:0 8px 25px #006cff55}
+.hero-primary span{margin-left:16px}.hero-upload{background:#1b2a3c;color:#edf4ff;border:1px solid #4d6582}
+.hero-brands{display:flex;align-items:center;gap:12px;color:#fff;font-weight:850;letter-spacing:.04em}
+.hero-brands i{width:1px;height:17px;background:#6a8098}.hero-brands small{color:#91a6bd;font-size:10px;font-weight:450;letter-spacing:0;margin-left:10px}
+.hero-image{position:relative;background:linear-gradient(90deg,#0b1423 0%,transparent 30%),linear-gradient(0deg,#08101c99,transparent 45%),url("https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1400&q=85") center/cover;min-height:440px}
+.hero-image-label{position:absolute;right:20px;top:19px;border:1px solid #7db4e077;border-radius:20px;background:#0a1725bc;color:#d8e9ff;font-size:10px;letter-spacing:.07em;padding:9px 12px}
+.live-dot{display:inline-block;width:7px;height:7px;background:#2bbaff;border-radius:50%;box-shadow:0 0 10px #2bbaff;margin-right:5px}
+.hero-image-bottom{position:absolute;bottom:22px;right:22px;left:22px;display:flex;justify-content:space-between;font-size:13px;text-shadow:0 2px 8px #000}
+.hero-image-bottom b{color:#67b9ff}
+.feature-rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 20px}
+.feature-rail a{border:1px solid #29415b;background:#111f30;border-radius:12px;padding:15px 12px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:10px}
+.feature-rail b{font-size:22px;color:#4faaff}.feature-rail small{font-size:9px;color:#8ca5c2}
+.layout{grid-template-columns:minmax(0,1.75fr) minmax(300px,.65fr);gap:14px;padding-bottom:24px}
+.card{background:#111c2b;border:1px solid #2b405a;border-radius:16px;box-shadow:0 16px 35px #0003}
+.preview-head,.preview-footer{background:#111c2b}.preview-head strong{color:#fff}
+.section-marker{color:#4ca8ff;margin-right:7px}.preview-tools button{background:#1a2b40;color:#dcecff;border-color:#3a516e}
+.preview-tools button.primary{background:#086ce1;color:white;border-color:#086ce1}
+.privacy,.hint,.right .hint{color:#9aacc4}
+.right .step strong,.right .control,.right .details h3{color:#f3f7ff}
+.step-num{background:#163d66;color:#78c4ff}
+.right button:not(.gold),.right .file-label{background:#1a2b3f;color:#e6f2ff;border-color:#47627f}
+.right .gold,.cta a.gold{background:linear-gradient(120deg,#126de8,#079df6);color:white;border-color:#188eff}
+.right .tile{background:#1b2a3a;border-color:#30465e;color:#fff}
+.right .tile.active{background:#163f65;border-color:#269cff}
+.tile-name{color:#fff}.tile-meta{color:#9baec4}
+.right .calc label{color:#c0d3e9}.right .calc input{background:#0d1928;border-color:#3d5672;color:#fff}
+.result{background:#1a3048;color:#e3f1ff}.right input[type=range]{accent-color:#198bff}
+.catalogue{background:#101b2a;border-color:#2b405a;border-radius:17px;padding:25px;margin-bottom:17px}
+.catalogue-heading{display:flex;align-items:end;justify-content:space-between;gap:18px;margin-bottom:19px}
+.catalogue-heading h2{color:#fff;font-size:clamp(24px,3.1vw,38px);font-weight:850;letter-spacing:-.05em;margin:7px 0}
+.catalogue-heading p{color:#9db1c8;font-size:12px;max-width:700px;line-height:1.5}
+.blue-dot{color:#178dff}
+.catalogue-tabs{display:flex;gap:5px;border:1px solid #344861;padding:4px;border-radius:11px;background:#0a1421}
+.catalogue-tab{background:transparent;border:0;color:#afc2d8;font-size:12px;padding:9px 13px;white-space:nowrap}
+.catalogue-tab.active{background:#086ce1;color:white}
+.product-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.product-card{min-width:0;background:#172638;border:1px solid #314861;border-radius:13px;overflow:hidden;display:flex;flex-direction:column}
+.product-art{height:155px;background:#c8cbd0;position:relative;overflow:hidden}
+.product-art:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(153deg,transparent 0 27px,#ffffff23 28px,#5b687b22 30px,transparent 32px 60px)}
+.product-art.stone-dark{background:linear-gradient(130deg,#283644,#687785,#303e4c)}
+.product-art.stone-light{background:linear-gradient(135deg,#d9d8d3,#f3efe7,#aaaeb5)}
+.product-art.stone-beige{background:linear-gradient(135deg,#b8a996,#eee2d2,#b8a08b)}
+.product-art.stone-grey{background:linear-gradient(135deg,#7f8990,#c5c6c4,#656e75)}
+.product-art span{position:absolute;top:11px;left:11px;z-index:1;background:#0c1924c9;color:#fff;border:1px solid #9ac5e344;border-radius:20px;padding:5px 9px;font-size:10px}
+.product-info{padding:13px;display:flex;flex:1;flex-direction:column;gap:6px}
+.product-info strong{font-size:15px;color:#fff}
+.product-info small{font-size:11px;color:#a7b8cc}
+.product-info .product-notice{font-size:10px;color:#83b4e4;line-height:1.4;margin-top:auto}
+.product-info a{display:block;text-align:center;background:#183e6d;border:1px solid #2777c3;border-radius:8px;color:#f4f9ff;padding:10px;font-size:11px;font-weight:750;margin-top:7px}
+.catalogue-bottom{display:flex;justify-content:space-between;gap:20px;align-items:center;border-top:1px solid #31425b;padding-top:20px;margin-top:20px}
+.catalogue-bottom strong{color:#fff}.catalogue-bottom p{color:#9db1c8;font-size:11px;max-width:640px;line-height:1.5}
+.catalogue-links{display:flex;gap:8px;flex-wrap:wrap}
+.catalogue-links a{border:1px solid #286ba7;background:#102c4a;padding:10px 12px;border-radius:9px;color:#bfe1ff;font-size:11px;font-weight:750}
+.tech-note{display:flex;gap:15px;align-items:center;border:1px solid #29415c;background:#101c2c;border-radius:14px;padding:18px;margin-bottom:25px}
+.tech-note .tech-icon{font-size:26px;color:#53adff}.tech-note strong{color:#fff}
+.tech-note p{font-size:11px;color:#98abc2;margin:5px 0}.tech-note a{margin-left:auto;color:#72bbff;font-size:11px;white-space:nowrap}
+.footer{color:#8da0b7}.visual{background:#111c2a}
+@media(max-width:980px){.hero{grid-template-columns:1fr 1fr;min-height:380px}.hero-copy{padding:32px 15px 25px 24px}.hero-image{min-height:380px}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.layout{grid-template-columns:1fr}.right{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.right section{margin:0}.right .cta{grid-column:1/-1}}
+@media(max-width:640px){
+ .wrap{padding:0 10px}header .wrap{height:54px;min-height:54px}.logo{font-size:13px;gap:4px}.logo .logo-cube{font-size:21px}.logo small{display:none}
+ .header-right{gap:9px}.header-right a{font-size:10px}.header-right a:nth-child(2),.header-right a:nth-child(3){display:none}.header-right .nav-order{padding:8px}
+ .hero{display:flex;flex-direction:column-reverse;border-radius:0 0 12px 12px;min-height:0;margin-bottom:8px}
+ .hero-image{width:100%;min-height:230px;background-position:center}
+ .hero-image-label{top:10px;right:10px;font-size:8px}
+ .hero-image-bottom{bottom:10px;font-size:11px}
+ .hero-copy{padding:13px 13px 16px;background:#0b1727;width:100%}
+ .hero h1{font-size:28px;line-height:1.02;margin:6px 0}.hero h1 br:nth-child(2){display:none}
+ .hero p{display:none}.hero .eyebrow{font-size:9px}.hero-actions{display:flex;gap:7px;margin:11px 0 8px}
+ .hero-primary,.hero-upload{flex:1;font-size:10px;padding:10px 7px;min-height:40px}
+ .hero-brands{font-size:11px;gap:9px}.hero-brands small{font-size:9px;margin-left:auto}
+ .feature-rail{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:11px}
+ .feature-rail a{padding:9px 7px;font-size:10px;gap:6px}.feature-rail b{font-size:18px}.feature-rail small{display:none}
+ .layout{display:block;padding-bottom:12px}.card{margin-bottom:9px}
+ .visual{aspect-ratio:4/3}.preview-head{padding:9px}.preview-head strong{font-size:11px}.preview-tools button{padding:7px;font-size:9px}
+ .right{display:block;padding:12px}.right section{margin-bottom:13px}
+ .catalogue{padding:12px}.catalogue-heading{display:block}.catalogue-heading h2{font-size:24px}
+ .catalogue-tabs{margin-top:11px;width:max-content}.catalogue-tab{padding:8px 14px}
+ .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .product-art{height:108px}.product-info{padding:9px}.product-info strong{font-size:12px}.product-info small{font-size:10px}
+ .catalogue-bottom{display:block}.catalogue-links{margin-top:12px}.catalogue-links a{flex:1;text-align:center}
+ .tech-note{padding:12px}.tech-note a{display:none}
+}
 </style></head>
 <body>
-<header><div class="wrap"><div class="logo">OMNITITANALEX <span>TILE</span></div><div class="header-right"><a href="#visualizer">Примерка плитки</a><a href="#catalogue">Каталоги</a><span class="mini">Подбор плитки</span></div></div></header>
+<header><div class="wrap"><div class="logo"><span class="logo-cube">◇</span> OMNITITANALEX <span class="slash">╱</span><small>КЕРАМОГРАНИТ · ПРОЕКТЫ · ТЕХНОЛОГИИ</small></div><div class="header-right"><a href="#catalogue">Каталог</a><a href="#visualizer">Примерка</a><a href="#calc-title">Расчёт</a><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer" class="nav-order">Заявка ↗</a></div></div></header>
 <div class="wrap">
 <section class="hero">
- <div><div class="eyebrow">Плитка, которая меняет пространство</div><h1>Создайте интерьер,<br>в который влюбитесь.</h1><p>Меняйте покрытия прямо на фотографии комнаты. Сравнивайте фактуры, рассчитывайте площадь и выбирайте керамогранит AXIMA и AGE ART.</p><div class="hero-actions"><button type="button" id="startDemo" class="gold">Смотреть интерьер</button><label for="photo" class="hero-upload">Загрузить свою комнату</label></div></div>
- <div class="pill">Фото обрабатывается на вашем устройстве</div>
+<div class="hero-copy"><div class="eyebrow">OMNITITANALEX · ЦИФРОВОЙ ШОУРУМ</div><h1>Керамогранит<br>для пространств<br><em>будущего.</em></h1><p>Российские и китайские коллекции. Смотрите материалы в интерьере, подбирайте формат и рассчитывайте заказ.</p><div class="hero-actions"><a class="hero-primary" href="#catalogue">Выбрать плитку <span>↗</span></a><label for="photo" class="hero-upload">Примерить в своей комнате</label></div><div class="hero-brands"><span>AXIMA</span><i></i><span>AGE ART</span><small>Плитка — в центре. Технологии — в помощь.</small></div></div>
+<div class="hero-image" aria-hidden="true"><div class="hero-image-label"><span class="live-dot"></span> ИНТЕРЬЕР · МАТЕРИАЛЫ · ПРОЕКТ</div><div class="hero-image-bottom">Откройте пространство по-новому <b>↗</b></div></div>
 </section>
+<nav class="feature-rail" aria-label="Инструменты магазина"><a href="#catalogue"><b>▦</b> Коллекции AXIMA и AGE ART</a><a href="#visualizer"><b>◈</b> Примерка в интерьере</a><a href="#calc-title"><b>▤</b> Расчёт материалов</a><a href="#ai-info"><b>✧</b> AI и 3D <small>в разработке</small></a></nav>
 <div class="layout" id="visualizer">
  <section class="card">
-  <div class="preview-head"><strong>Примерка в интерьере</strong><div class="preview-tools"><button type="button" id="before">Показать оригинал</button><button type="button" id="reset">Сбросить область</button><button type="button" id="download" class="primary">Сохранить PNG</button></div></div>
+  <div class="preview-head"><strong><span class="section-marker">01 /</span> Примерка плитки в интерьере</strong><div class="preview-tools"><button type="button" id="before">Показать оригинал</button><button type="button" id="reset">Сбросить область</button><button type="button" id="download" class="primary">Сохранить PNG</button></div></div>
   <div class="visual"><canvas id="room" width="1000" height="563" aria-label="Ваша фотография. Выберите четыре угла поверхности."></canvas><div class="empty" id="empty"><div class="big">Ваш интерьер — ваша плитка</div><small>Начните с фотографии комнаты. Данные не отправляются на сервер. Доступна предварительная плоская визуализация, а не точная 3D-модель.</small></div><div class="label-over hidden" id="tip">Нажмите четыре угла пола или стены: 0 / 4</div></div>
   <div class="preview-footer"><div class="privacy">Предварительная примерка: цвет, масштаб и раскладка на экране условные. Перед покупкой необходимо проверить реальный образец, тон, калибр и наличие.</div><button type="button" id="reselect">Выделить заново</button></div>
  </section>
  <aside class="card right">
   <section><div class="step"><span class="step-num">1</span><strong>Начните с интерьера</strong></div><button type="button" id="demoRoom" class="gold" style="width:100%;margin-bottom:10px;padding:15px">Показать интерьер</button><label for="photo" class="file-label">Загрузить своё фото<small>JPG, PNG, WebP · до 12 МБ</small></label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">После загрузки отметьте четыре угла по часовой стрелке, начиная с дальнего левого. Обрабатывается только локально.</p></section>
   <section><div class="step"><span class="step-num">2</span><strong>Выберите фактуру</strong></div><div class="tiles" id="tiles"></div><div class="control"><label for="scale">Размер плитки в предпросмотре</label><strong id="scaleLabel">110 px</strong></div><input id="scale" type="range" min="40" max="260" value="110" step="10"><div class="control"><label for="opacity">Выраженность покрытия</label><strong id="opacityLabel">72%</strong></div><input id="opacity" type="range" min="20" max="100" value="72"><p class="hint">Коллекции демонстрационные. Это не реальные товары или цены.</p></section>
-  <section><div class="step"><span class="step-num">3</span><strong>Рассчитайте материалы</strong></div><div class="calc"><label>Ширина, м<input id="widthM" type="number" min=".1" max="100" step=".1" value="3.2"></label><label>Длина, м<input id="lengthM" type="number" min=".1" max="100" step=".1" value="4.4"></label><label>Запас на резку, %<input id="waste" type="number" min="0" max="30" step="1" value="10"></label><label>Площадь упаковки, м²<input id="pack" type="number" min=".01" max="50" step=".01" value="1.44"></label></div><div class="result" id="result"></div><p class="hint">Расчёт предварительный, без стоимости и учёта сложной подрезки. Фактическую кратность упаковок уточняем по конкретному артикулу.</p></section>
+  <section><div class="step" id="calc-title"><span class="step-num">3</span><strong>Рассчитайте материалы</strong></div><div class="calc"><label>Ширина, м<input id="widthM" type="number" min=".1" max="100" step=".1" value="3.2"></label><label>Длина, м<input id="lengthM" type="number" min=".1" max="100" step=".1" value="4.4"></label><label>Запас на резку, %<input id="waste" type="number" min="0" max="30" step="1" value="10"></label><label>Площадь упаковки, м²<input id="pack" type="number" min=".01" max="50" step=".01" value="1.44"></label></div><div class="result" id="result"></div><p class="hint">Расчёт предварительный, без стоимости и учёта сложной подрезки. Фактическую кратность упаковок уточняем по конкретному артикулу.</p></section>
   <section class="cta"><div class="step"><span class="step-num">4</span><strong>Обсудите покупку</strong></div><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer" class="gold">Открыть AGE ART в Telegram</a><button type="button" id="copy">Скопировать параметры подбора</button><div class="status" id="status" role="status" aria-live="polite"></div><p class="hint">Оформление заказа, оплаты и отправки фото менеджеру пока не подключено. Для консультации используйте существующего бота.</p></section>
  </aside>
 </div>
 <section class="catalogue" id="catalogue">
- <div class="catalogue-top"><div><div class="eyebrow">Подбор материалов</div><h2>Коллекции для вашего проекта</h2><p>Российский и китайский керамогранит. Полный ассортимент открывается в каталогах производителей и магазина; в примерке пока доступны демонстрационные фактуры.</p></div></div>
- <div class="catalogue-grid">
- <a class="catalogue-brand" href="https://axima-ceramica.com/" target="_blank" rel="noopener noreferrer"><span class="brand-mark">A</span><span><strong>AXIMA</strong><small>Россия · все коллекции производителя</small><em>Открыть каталог ↗</em></span></a>
- <a class="catalogue-brand" href="https://ageart.ru/katalog" target="_blank" rel="noopener noreferrer"><span class="brand-mark">AG</span><span><strong>AGE ART</strong><small>Китай · полный каталог магазина</small><em>Открыть каталог ↗</em></span></a>
- </div>
- <div class="catalogue-examples"><strong>Популярные направления</strong><div class="chip-row"><span>AXIMA · Медан</span><span>AXIMA · Берн</span><span>AXIMA · Берлин</span><span>AXIMA · Мадрид</span><span>AGE ART · Carrara AA60902P</span><span>AGE ART · AA60912P</span><span>AGE ART · AA60772L</span></div></div>
- <p class="hint">Ссылки ведут к полным внешним каталогам. Внутренний каталог всех артикулов, реальные текстуры, цены и остатки подключим после загрузки проверенных данных. Тон и калибр подтверждаются перед заказом.</p>
-</section><div class="footer">OMNITITANALEX TILE · Локальный прототип визуализации · Без аналитических скриптов и передачи фотографии · Не является публичной офертой.</div>
+<div class="catalogue-heading"><div><div class="eyebrow">02 / КАТАЛОГ МАТЕРИАЛОВ</div><h2>Выберите свою плитку<span class="blue-dot">.</span></h2><p>AXIMA — российский керамогранит. AGE ART — китайский керамогранит. Подбор по коллекциям и формату.</p></div><div class="catalogue-tabs" role="group" aria-label="Производитель"><button type="button" class="catalogue-tab active" data-brand="all">Все</button><button type="button" class="catalogue-tab" data-brand="AXIMA">AXIMA</button><button type="button" class="catalogue-tab" data-brand="AGE ART">AGE ART</button></div></div>
+<div class="product-grid" id="productGrid" aria-live="polite"></div>
+<div class="catalogue-bottom"><div><strong>Нужен весь ассортимент?</strong><p>Полные каталоги производителей доступны по ссылкам. Данные о ценах, наличии, оттенке и калибре подтверждаем перед заказом.</p></div><div class="catalogue-links"><a href="https://axima-ceramica.com/" target="_blank" rel="noopener noreferrer">Все коллекции AXIMA ↗</a><a href="https://ageart.ru/katalog" target="_blank" rel="noopener noreferrer">Все коллекции AGE ART ↗</a></div></div>
+</section>
+<section class="tech-note" id="ai-info"><span class="tech-icon">✧</span><div><strong>AI-дизайн и 3D-проектирование</strong><p>Следующий этап: подбор сочетаний, цифровая модель помещения и раскладка. Сейчас доступны примерка по фотографии и расчёт площади.</p></div><a href="#visualizer">Открыть примерку ↗</a></section><div class="footer">OMNITITANALEX TILE · Локальный прототип визуализации · Без аналитических скриптов и передачи фотографии · Не является публичной офертой.</div>
 </div>
 <script>
 "use strict";
@@ -508,9 +605,48 @@ $("demoRoom").click();
     if(typeof tg.disableVerticalSwipes==="function")tg.disableVerticalSwipes();
     const scheme=tg.colorScheme==="dark"?"dark":"light";
     document.documentElement.dataset.telegramTheme=scheme;
-    if(typeof tg.setHeaderColor==="function")tg.setHeaderColor("#24221f");
-    if(typeof tg.setBackgroundColor==="function")tg.setBackgroundColor("#f5f1ec");
+    if(typeof tg.setHeaderColor==="function")tg.setHeaderColor("#0a111e");
+    if(typeof tg.setBackgroundColor==="function")tg.setBackgroundColor("#090f1a");
   }catch(_){/* Mini App remains usable without Telegram UI extensions. */}
 })();
 </script>
-</body></html>
+<script>
+/* Verified collection names / known codes only. Artwork is illustrative, not a product photo. */
+(function(){
+"use strict";
+const items=[
+ {brand:"AXIMA",name:"Медан",size:"1200 × 600 мм",look:"stone-grey"},
+ {brand:"AXIMA",name:"Мадрид",size:"600 × 600 мм",look:"stone-light"},
+ {brand:"AXIMA",name:"Берн",size:"1200 × 600 мм",look:"stone-beige"},
+ {brand:"AXIMA",name:"Берлин",size:"1200 × 600 мм",look:"stone-grey"},
+ {brand:"AXIMA",name:"Брисбен",size:"1200 × 600 мм",look:"stone-dark"},
+ {brand:"AXIMA",name:"Сидней",size:"Размер уточняется",look:"stone-light"},
+ {brand:"AXIMA",name:"Хьюстон",size:"Размер уточняется",look:"stone-grey"},
+ {brand:"AGE ART",name:"Carrara",size:"AA60902P · 600 × 600 мм",look:"stone-light"},
+ {brand:"AGE ART",name:"Light Beige Marble",size:"AA60912P · 600 × 600 мм",look:"stone-beige"},
+ {brand:"AGE ART",name:"Concrete Dark Grey",size:"AA60772L · 600 × 600 мм",look:"stone-dark"},
+ {brand:"AGE ART",name:"PW60486S",size:"Формат уточняется",look:"stone-dark"},
+ {brand:"AGE ART",name:"PW60648",size:"Формат уточняется",look:"stone-grey"}
+];
+const grid=document.getElementById("productGrid");
+function draw(brand){
+ const visible=items.filter(item=>brand==="all"||item.brand===brand);
+ grid.replaceChildren(...visible.map(item=>{
+  const card=document.createElement("article");card.className="product-card";
+  const art=document.createElement("div");art.className="product-art "+item.look;
+  const badge=document.createElement("span");badge.textContent=item.brand;art.append(badge);
+  const info=document.createElement("div");info.className="product-info";
+  const title=document.createElement("strong");title.textContent=item.name;
+  const size=document.createElement("small");size.textContent=item.size;
+  const notice=document.createElement("div");notice.className="product-notice";notice.textContent="Иллюстрация · фото, цена и наличие уточняются";
+  const link=document.createElement("a");link.href=item.brand==="AXIMA"?"https://axima-ceramica.com/":"https://ageart.ru/katalog";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Смотреть каталог ↗";
+  info.append(title,size,notice,link);card.append(art,info);return card;
+ }));
+}
+document.querySelectorAll(".catalogue-tab").forEach(btn=>btn.addEventListener("click",()=>{
+ document.querySelectorAll(".catalogue-tab").forEach(b=>b.classList.toggle("active",b===btn));
+ draw(btn.dataset.brand);
+}));
+draw("all");
+})();
+</script></body></html>
