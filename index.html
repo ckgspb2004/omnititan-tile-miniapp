@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light">
-<title>OMNITITANALEX TILE — визуализация плитки</title>
+<title>OMNITITANALEX — керамогранит для вашего интерьера</title>
 <style>
 :root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#232323;background:#f5f1ec;--ink:#211e1b;--muted:#706963;--gold:#ba9155;--border:#e3dcd2}
 *{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}
@@ -210,12 +210,86 @@ header .wrap{height:58px}
  .visual{aspect-ratio:4/3}
  .catalogue{margin-top:3px}
 }
+</style><style>
+/* 2026 boutique showroom: warm ivory, deep forest, copper. Mobile hero is the product. */
+:root{--ink:#18352e;--gold:#bb7b4b;--border:#e8dfd1}
+body{background:#f7f4ee;color:#24342e}
+header{background:#17372f;border-bottom:0}
+header .wrap{height:62px}
+.logo{color:#fff;font:750 18px/1.1 Inter,system-ui,sans-serif;letter-spacing:-.035em}
+.logo span{color:#edbd86}
+.header-right a{color:#f6f2e9}
+.hero{padding:22px 0 17px}
+.hero h1{color:#17372f;font:750 clamp(30px,4.4vw,55px)/1.03 Inter,system-ui,sans-serif;letter-spacing:-.05em}
+.hero p{color:#62746b}
+.eyebrow{color:#a96d40}
+.hero .pill{background:#eae5d8;color:#596d61;border:1px solid #ddd4c4}
+.hero-actions button.gold,.right .gold,.cta a.gold{background:#b77948;border-color:#b77948;color:white}
+.hero-upload{background:#fff;color:#17372f;border-color:#e4d8c6}
+.layout{gap:14px}
+.card{background:#fff;border-color:#e9e1d5;box-shadow:0 13px 32px #374d3510}
+.preview-head{background:#fff}
+.preview-head strong{color:#18352e}
+.preview-tools button{background:#f6f5f0;color:#234238;border-color:#e7e4db}
+.preview-tools button.primary{background:#183c32;color:#fff;border-color:#183c32}
+.preview-footer{background:#fff}
+.privacy,.hint,.right .hint{color:#78867d}
+.right .step strong,.right .control,.right .details h3{color:#243e33}
+.step-num{background:#eee4d6;color:#98633e}
+.right button:not(.gold),.right .file-label{background:#f7f5ef;color:#284238;border-color:#d9d0c0}
+.right .tile{background:#faf9f5;border-color:#e9e4db;color:#253b31}
+.right .tile.active{background:#fff7ed;border-color:#b77948}
+.tile-name{color:#263d32}
+.tile-meta{color:#899189}
+.right .calc label{color:#4c6659}
+.right .calc input{background:#fff;border-color:#dedbd2;color:#1e3a2f}
+.result{background:#f3efe6;color:#284235}
+.right input[type=range]{accent-color:#b77948}
+.catalogue{background:#fff;border-color:#e8e1d5}
+.catalogue h2,.catalogue-examples strong{color:#193b30}
+.catalogue-top p{color:#718077}
+.catalogue-brand{background:#f8f7f2;border-color:#e9e3d8}
+.catalogue-brand:hover{background:#f2e9d9;border-color:#bd885b}
+.catalogue-brand strong{color:#1e3c31}
+.catalogue-brand small{color:#758279}
+.catalogue-brand em{color:#a16b40}
+.brand-mark{background:#183b31;color:#f4cf9c}
+.chip-row span{border-color:#e4dfd5;color:#6b766d}
+.footer{color:#8b958b}
+.visual{background:#dedbd3}
+@media(max-width:640px){
+ header .wrap{height:51px;min-height:51px}
+ .logo{font-size:14px}
+ .header-right{gap:7px}
+ .header-right a{font-size:10px}
+ .hero{padding:10px 0 8px}
+ .hero .eyebrow{font-size:9px}
+ .hero h1{font-size:27px;line-height:1.02;margin:5px 0}
+ .hero p{display:none}
+ .hero-actions{display:none}
+ .layout{gap:8px}
+ .visual{aspect-ratio:4/3}
+ .preview-head{padding:8px 9px}
+ .preview-head strong{font-size:12px}
+ .preview-tools button{padding:7px;font-size:9px}
+ .preview-footer{padding:7px 9px}
+ .privacy{font-size:9px}
+ .right{padding:10px}
+ .right section:first-child{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+ .right section:first-child .step{grid-column:1/-1}
+ .right section:first-child .gold{margin:0!important}
+ .right section:first-child .hint{display:none}
+ .right .step{margin-bottom:5px}
+ .right .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .swatch{height:40px}
+ .catalogue{padding:12px}
+}
 </style></head>
 <body>
-<header><div class="wrap"><div class="logo">OMNITITANALEX <span>TILE</span></div><div class="header-right"><a href="#visualizer">Примерка плитки</a><a href="#catalogue">Каталоги</a><span class="mini">Демо без оплаты</span></div></div></header>
+<header><div class="wrap"><div class="logo">OMNITITANALEX <span>TILE</span></div><div class="header-right"><a href="#visualizer">Примерка плитки</a><a href="#catalogue">Каталоги</a><span class="mini">Подбор плитки</span></div></div></header>
 <div class="wrap">
 <section class="hero">
- <div><div class="eyebrow">Цифровой шоурум · AXIMA / AGE ART</div><h1>Ваш интерьер.<br>Ваша плитка.</h1><p>Меняйте покрытия прямо на фотографии комнаты. Сравнивайте фактуры, рассчитывайте площадь и выбирайте керамогранит AXIMA и AGE ART.</p><div class="hero-actions"><button type="button" id="startDemo" class="gold">Смотреть интерьер</button><label for="photo" class="hero-upload">Загрузить свою комнату</label></div></div>
+ <div><div class="eyebrow">Плитка, которая меняет пространство</div><h1>Создайте интерьер,<br>в который влюбитесь.</h1><p>Меняйте покрытия прямо на фотографии комнаты. Сравнивайте фактуры, рассчитывайте площадь и выбирайте керамогранит AXIMA и AGE ART.</p><div class="hero-actions"><button type="button" id="startDemo" class="gold">Смотреть интерьер</button><label for="photo" class="hero-upload">Загрузить свою комнату</label></div></div>
  <div class="pill">Фото обрабатывается на вашем устройстве</div>
 </section>
 <div class="layout" id="visualizer">
