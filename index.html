@@ -232,6 +232,7 @@ function filteredProducts(){const q=($("catalogueSearch")?.value||"").trim().toL
 function renderProducts(){const cards=filteredProducts();$("products").replaceChildren(...cards.slice(0,catalogueLimit).map(makeProductCard));const empty=$("catalogueEmpty");if(empty){empty.hidden=cards.length>0;empty.textContent="В этом разделе товары ещё не загружены. Каталог пополняется."}const count=$("catalogueCount");if(count)count.textContent="Показано "+Math.min(cards.length,catalogueLimit)+" из "+cards.length+" позиций";const more=$("catalogueMore");if(more)more.hidden=cards.length<=catalogueLimit}
 function openInquiry(){const dlg=$("inquiryDialog");updateInquiry();if(dlg&&typeof dlg.showModal==="function")dlg.showModal();else $("catalogue").scrollIntoView({behavior:"smooth"})}
 function initFilters(){document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.filter;catalogueLimit=24;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderProducts()}));document.querySelectorAll("[data-stage-brand]").forEach(b=>b.addEventListener("click",()=>{brand=b.dataset.stageBrand;selectedProductKey="";selectedTileTexture=null;textureButtons($("stageMaterials"));textureButtons($("studioMaterials"));document.querySelectorAll("[data-stage-brand]").forEach(x=>x.classList.toggle("active",x===b));filter=brand;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x.dataset.filter===filter));renderProducts()}))}
+let guideSurface="floor";
 const canvas=$("preview"),ctx=canvas.getContext("2d");
 const sampleTextures=[["Серый камень","assets/tile-grey.webp"],["Светлый камень","assets/tile-beige.webp"],["Графит","assets/tile-graphite.webp"],["Тёплый бежевый","assets/tile-warm.webp"]];
 const regionStates={floor:{points:[{x:.17,y:.68},{x:.77,y:.68},{x:.98,y:.98},{x:.02,y:.98}],key:"",image:null,src:"",enabled:false},wall:{points:[{x:.07,y:.12},{x:.42,y:.12},{x:.42,y:.64},{x:.07,y:.64}],key:"",image:null,src:"",enabled:false}};
@@ -327,7 +328,7 @@ $("catalogueMore").addEventListener("click",()=>{catalogueLimit+=24;renderProduc
 textureButtons($("stageMaterials"));textureButtons($("studioMaterials"));initFilters();renderProducts();calc();loadOfficialCatalogs();
 
 // Guided consultation: no remote AI, no recording and no external expenses.
-let guideStep=0,guideSpeaking=false,guideSurface="floor";
+let guideStep=0,guideSpeaking=false;
 const guideSteps=[
 "Здравствуйте! Я Мария. Помогу подобрать плитку. Сначала откроем каталог AXIMA и AGE ART.",
 "Нажмите на понравившуюся плитку, чтобы открыть её карточку. Затем выберите «Примерить в интерьере».",
