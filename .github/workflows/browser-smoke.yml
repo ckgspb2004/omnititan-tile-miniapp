@@ -1,0 +1,56 @@
+name: Browser functional smoke test
+on:
+  push:
+    paths:
+      - '.github/workflows/browser-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Exercise catalog and tile preview in Chromium
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/omnititan-http.log 2>&1 &
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+            const page=await browser.newPage({viewport:{width:1440,height:900}});
+            const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+            await page.goto('http://127.0.0.1:8765/',{waitUntil:'networkidle'});
+            await page.waitForFunction(()=>document.querySelectorAll('#products .product').length>0,{timeout:20000});
+            console.log('CATALOG_CARDS',await page.locator('#products .product').count());
+            await page.locator('#products .product').first().click();
+            if(!(await page.locator('#tileDetail').evaluate(el=>el.open)))throw Error('Card did not open detail');
+            console.log('DETAIL_OPEN_OK',await page.locator('#tileDetailTitle').innerText());
+            await page.locator('#tileDetailTry').click();
+            await page.waitForFunction(()=>document.querySelector('#preview').width>0,{timeout:12000});
+            await page.waitForFunction(()=>document.querySelector('#preview').getContext('2d').getImageData(500,450,1,1).data[3]>0,{timeout:12000});
+            await page.waitForTimeout(1200);
+            const a=await page.locator('#preview').evaluate(el=>el.toDataURL());
+            await page.locator('[data-stage-brand="AGE ART"]').first().click();
+            await page.locator('#stageMaterials .material').first().click();
+            await page.waitForFunction(()=>window.selectedTileTexture&&window.selectedTileTexture.complete,{timeout:15000}).catch(()=>{});
+            await page.waitForTimeout(1300);
+            const b=await page.locator('#preview').evaluate(el=>el.toDataURL());
+            if(a===b)throw Error('Canvas did not change after selecting AGE ART');
+            const brand=await page.locator('#stageMaterials .material').first().innerText();
+            if(!brand.includes('AGE ART'))throw Error('Wrong brand in material selector');
+            console.log('CANVAS_CHANGES_ON_BRAND_SWITCH_OK',a.length,b.length);
+            await page.locator('[data-stage-brand="BOBO"]').first().click();
+            if(!(await page.locator('#stageMaterials .material').first().innerText()).includes('BOBO'))throw Error('BOBO switch failed');
+            console.log('BOBO_BRAND_OK');
+            if(errors.length)throw Error('JS errors: '+errors.join(' | '));
+            console.log('BROWSER_FUNCTIONAL_QA_PASS');
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
