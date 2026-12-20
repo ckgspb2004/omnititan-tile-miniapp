@@ -682,7 +682,7 @@ function mariaStopServerAudio(){
 }
 async function mariaTryServerSpeech(spoken,id){
  if(!mariaSpeechEndpoint)return false;
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
  try{
   const response=await fetch(mariaSpeechEndpoint+"/api/maria/speech",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:spoken.slice(0,500)}),signal:controller.signal});
   if(!response.ok)throw Error("Speech server unavailable");
