@@ -15,12 +15,19 @@ concurrency:
   cancel-in-progress: false
 jobs:
   develop:
-    runs-on: [self-hosted, Linux, X64, vps-operator]
+    runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check AI developer prerequisites on available runner
+        shell: bash
+        run: |
+          python3 --version
+          node --version
+          python3 -m py_compile scripts/ai_developer.py
+          echo RUNNER_READY_LOCAL_MODEL_NOT_ASSUMED
       - name: Execute isolated locally hosted AI development
         shell: bash
         env:
