@@ -12,7 +12,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "ckgspb2004/omnititan-tile-miniapp"
 TASKS = [
-    "Improve accessibility of the tile showroom by adding meaningful accessible labels to existing unlabeled controls. Preserve all IDs, functionality and Russian copy.",
+    "Improve accessibility by adding one meaningful aria-label to an existing unlabeled button. Preserve all IDs, functionality and Russian copy.",
     "Improve mobile usability of the tile showroom with minimal CSS adjustments. Preserve all IDs, functionality and existing behavior.",
     "Improve the tile quotation dialog's keyboard navigation and accessible status announcements. Preserve the existing data model and sharing behavior.",
 ]
@@ -30,11 +30,11 @@ def request_local_model(prompt):
     body = json.dumps({
         "model": "qwen2.5-coder:7b",
         "messages": [
-            {"role": "system", "content": "Return only a valid minimal unified diff. Never include markdown."},
+            {"role": "system", "content": "Return ONLY a unified diff starting with --- a/index.html and +++ b/index.html. No explanation, no markdown fences. Change exactly one existing HTML button attribute."},
             {"role": "user", "content": prompt}
         ],
         "stream": False,
-        "options": {"temperature": 0.1, "num_predict": 2200, "num_ctx": 8192}
+        "options": {"temperature": 0, "num_predict": 700, "num_ctx": 4096}
     }).encode()
     req = urllib.request.Request(endpoint, data=body, method="POST",
         headers={"Content-Type": "application/json"})
@@ -44,7 +44,7 @@ def request_local_model(prompt):
     content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, str) or not content.strip():
         raise RuntimeError("LOCAL_MODEL_EMPTY_RESPONSE")
-    return content
+    return content.strip().removeprefix("```diff").removeprefix("```patch").removeprefix("```").removesuffix("```").strip()
 
 def validate():
     catalog = []
@@ -76,12 +76,20 @@ def main():
     validate()
     task = TASKS[0]  # One deterministic task per manual run; never rotate randomly.
     original = (ROOT/"index.html").read_text()
+    import re
+    candidates = re.findall(r"<button\\b[^>]{0,500}>", original, re.I)
+    candidates = [item for item in candidates if "aria-label=" not in item.lower()]
+    if not candidates:
+        raise RuntimeError("NO_UNLABELED_BUTTON_FOUND")
+    target = candidates[0]
     prompt = (
         "You are editing a single-file Russian tile showroom. Return ONLY a unified diff "
         "against index.html, with standard --- a/index.html and +++ b/index.html headers. "
         "No markdown. Make one small, correct change. Never modify scripts, external URLs, "
         "API keys, payment handling, or sales calculation formulas. Do not remove functionality.\n"
-        "TASK: " + task + "\nSOURCE:\n" + original[:24000])
+        "TASK: " + task + "\nChange ONLY this exact existing button tag, preserving all other attributes. "
+        "Include a correct @@ hunk with context. Return no extra text.\n"
+        "BUTTON TAG:\n" + target + "\nSURROUNDING SOURCE:\n" + original[max(0,original.find(target)-400):original.find(target)+len(target)+400])
     answer = request_local_model(prompt)
     if not answer.startswith("--- a/index.html\n+++ b/index.html\n"):
         raise RuntimeError("MODEL_OUTPUT_NOT_UNIFIED_DIFF")
