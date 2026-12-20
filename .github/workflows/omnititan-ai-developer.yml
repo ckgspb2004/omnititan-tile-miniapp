@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  models: read
 concurrency:
   group: omnititan-ai-developer-v2
   cancel-in-progress: false
@@ -26,19 +27,7 @@ jobs:
           node --version
           python3 -m py_compile scripts/ai_developer.py
           echo RUNNER_READY_LOCAL_MODEL_NOT_ASSUMED
-      - name: Detect local AI availability before development
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import urllib.request
-          try:
-              with urllib.request.urlopen('http://127.0.0.1:11434/api/tags', timeout=3) as r:
-                  print('LOCAL_AI_ENDPOINT_STATUS',r.status)
-          except Exception:
-              print('LOCAL_AI_NOT_AVAILABLE_ON_HOSTED_RUNNER')
-          PY
-      - name: Execute isolated locally hosted AI development
-        if: runner.environment == 'self-hosted'
+      - name: Generate AI code proposal and open review PR
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
