@@ -77,7 +77,7 @@ def main():
     task = TASKS[0]  # One deterministic task per manual run; never rotate randomly.
     original = (ROOT/"index.html").read_text()
     import re
-    candidates = re.findall(r"<button\\b[^>]{0,500}>", original, re.I)
+    candidates = re.findall(r"<button\b[^>]{0,500}>", original, re.I)
     candidates = [item for item in candidates if "aria-label=" not in item.lower()]
     if not candidates:
         raise RuntimeError("NO_UNLABELED_BUTTON_FOUND")
