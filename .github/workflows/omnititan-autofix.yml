@@ -1,0 +1,61 @@
+name: OMNITITANALEX autonomous safe catalog repair
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: omnititan-safe-autofix
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: [self-hosted, Linux, X64, vps-operator]
+    timeout-minutes: 5
+    steps:
+      - name: Validate and automatically repair catalog count metadata only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, os, urllib.request, urllib.error
+          repo=os.environ["GH_REPO"]
+          assert repo=="ckgspb2004/omnititan-tile-miniapp"
+          token=os.environ["GH_TOKEN"]
+          def api(path, method="GET", payload=None):
+              body=None if payload is None else json.dumps(payload).encode()
+              req=urllib.request.Request(
+                  "https://api.github.com/repos/"+repo+"/"+path,
+                  data=body,method=method,
+                  headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json",
+                           "Content-Type":"application/json","X-GitHub-Api-Version":"2022-11-28"})
+              with urllib.request.urlopen(req,timeout=30) as response:
+                  return json.load(response)
+          repaired=0
+          for path in ("data/official-axima-catalog.json","data/official-china-catalog.json"):
+              original=api("contents/"+path+"?ref=main")
+              raw=base64.b64decode(original["content"])
+              catalog=json.loads(raw)
+              products=catalog.get("products")
+              if not isinstance(products,list) or not products:
+                  raise SystemExit("INVALID_PRODUCTS "+path)
+              if any(not isinstance(p,dict) or not p.get("name") or not p.get("brand") for p in products):
+                  raise SystemExit("INVALID_SKU "+path)
+              actual=len(products)
+              if catalog.get("count")==actual:
+                  print("CATALOG_COUNT_OK",path,actual)
+                  continue
+              before=catalog.get("count")
+              catalog["count"]=actual
+              updated=(json.dumps(catalog,ensure_ascii=False,indent=2)+"\n").encode()
+              api("contents/"+path,method="PUT",payload={
+                  "message":"fix(catalog): reconcile verified product count for "+path,
+                  "content":base64.b64encode(updated).decode(),
+                  "sha":original["sha"],"branch":"main"})
+              repaired+=1
+              print("CATALOG_COUNT_REPAIRED",path,before,actual)
+          print("AUTONOMOUS_SAFE_REPAIRS",repaired)
+          PY
