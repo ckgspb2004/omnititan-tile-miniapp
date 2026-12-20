@@ -64,7 +64,7 @@ jobs:
             await page.locator('#guideAsk').click();
             if(!await page.locator('#guideText').innerText().then(x=>x.includes('калькулятор')))throw Error('Maria reply failed');
             console.log('PUBLIC_BACKUP_MARIA_DIALOG_PASS');
-            await page.locator('#guideClose').click();
+            if(await page.locator('#guidePanel').isVisible())await page.locator('#guideClose').click();
             await page.locator('#length').fill('4');
             await page.locator('#width').fill('3');
             if(!await page.locator('#calcResult').innerText().then(x=>x.length>2))throw Error('Calculator output empty');
