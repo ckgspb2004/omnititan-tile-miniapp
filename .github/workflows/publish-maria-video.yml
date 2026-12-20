@@ -30,4 +30,4 @@ jobs:
           git config user.name "OmniTitan video publisher"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/maria-intro.mp4
-          git diff --cached --quiet || (git commit -m "Publish self-hosted Maria Russian video greeting" && git push)
+          git diff --cached --quiet || (git commit -m "Publish self-hosted Maria Russian video greeting" && git fetch origin main && git rebase origin/main && git push origin HEAD:main)
