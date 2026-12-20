@@ -772,10 +772,14 @@ $("guideQuestion").addEventListener("keydown",e=>{if(e.key==="Enter")guideAnswer
 $("guideMic").addEventListener("click",()=>{
  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!Recognition){$("guideText").textContent="Голосовой ввод недоступен в этом браузере. Напишите вопрос текстом.";return}
- const rec=new Recognition();rec.lang="ru-RU";rec.interimResults=false;
- rec.onresult=e=>{const heard=e.results?.[0]?.[0]?.transcript?.trim();if(!heard)return;$("guideQuestion").value=heard;guideSpeaking=true;guideSpeechButton("🔊 Голос включён",true);guideAnswer()};
- rec.onerror=()=>{$("guideText").textContent="Не удалось распознать голос. Напишите вопрос текстом."};
- try{rec.start()}catch{$("guideText").textContent="Микрофон недоступен. Напишите вопрос текстом."}
+ const rec=new Recognition();rec.lang="ru-RU";rec.interimResults=false;rec.maxAlternatives=1;
+ const mic=$("guideMic");let recognized=false;
+ const micIdle=()=>{mic.disabled=false;mic.textContent="🎙";mic.setAttribute("aria-label","Задать вопрос голосом")};
+ rec.onstart=()=>{mic.disabled=true;mic.textContent="🔴";mic.setAttribute("aria-label","Мария слушает вопрос")};
+ rec.onresult=e=>{const heard=e.results?.[0]?.[0]?.transcript?.trim();if(!heard)return;recognized=true;micIdle();$("guideQuestion").value=heard;guideSpeaking=true;guideSpeechButton("🔊 Голос включён",true);guideAnswer()};
+ rec.onend=()=>{micIdle();if(!recognized&&$("guidePanel")&&!$("guidePanel").hidden)$("guideText").textContent="Не расслышала вопрос. Нажмите микрофон и попробуйте ещё раз или напишите вопрос."};
+ rec.onerror=e=>{recognized=true;micIdle();$("guideText").textContent=e.error==="not-allowed"?"Разрешите доступ к микрофону в браузере или напишите вопрос.":"Не удалось распознать голос. Напишите вопрос текстом."};
+ try{rec.start()}catch{micIdle();$("guideText").textContent="Микрофон недоступен. Напишите вопрос текстом."}
 });
 
 </script><!-- OMNITITAN_GUIDED_GREETING_20261220 --><script>
