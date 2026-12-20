@@ -127,6 +127,13 @@ jobs:
             await page.locator('#mariaStudioCalc').click();
             await page.waitForFunction(()=>document.activeElement?.id==='length'&&document.querySelector('#guidePanel').hidden);
             console.log('MARIA_NAMED_SKU_TO_FLOOR_TO_CALCULATOR_PASS');
+            await page.locator('#guideLaunch').click();
+            await page.locator('#guideQuestion').fill('Покажи AGE ART');
+            await page.locator('#guideAsk').click();
+            await page.waitForFunction(()=>document.querySelector('#guidePanel').hidden&&brand==='AGE ART');
+            if(await page.locator('#stageMaterials .material').count()<30)throw Error('Maria did not open full AGE ART selection');
+            console.log('MARIA_BRAND_COMMAND_OPENS_FULL_CATALOG_PASS');
+
 
             await page.locator('#guideLaunch').click();
             await page.locator('[data-maria-action="calc"]').click();
