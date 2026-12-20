@@ -104,6 +104,7 @@ jobs:
 
             if(await page.locator('#guidePanel').isVisible())await page.locator('#guideClose').click();
             console.log('SKU_SELECT_UPDATES_FLOOR_PASS');
+            await page.locator('#surfaceFloor').click();
             await page.locator('#sampleChoices button').first().click();
             await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0);
             await page.evaluate(()=>{regionStates.floor.points[0]={x:.4,y:.4};});
