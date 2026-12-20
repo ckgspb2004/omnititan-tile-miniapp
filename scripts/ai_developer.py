@@ -83,18 +83,15 @@ def main():
         raise RuntimeError("NO_UNLABELED_BUTTON_FOUND")
     target = candidates[0]
     prompt = (
-        "Return ONLY the updated opening HTML button tag. Add one concise Russian aria-label "
-        "describing the action. Preserve the original tag name and every existing attribute exactly. "
-        "No markdown, explanation, surrounding code, or other edits.\\nORIGINAL TAG:\\n" + target)
+        "Write ONLY a short Russian accessibility label (2 to 5 words) describing the action "
+        "of this button. Do not output HTML, markdown, quotes, or explanations.\\nBUTTON:\\n" + target)
     answer = request_local_model(prompt).strip()
-    if not re.fullmatch(r"<button\\b[^<>]{1,650}>", answer, re.I | re.S):
-        raise RuntimeError("MODEL_OUTPUT_NOT_BUTTON_TAG")
-    if "aria-label=" not in answer.lower():
-        raise RuntimeError("MODEL_MISSING_ARIA_LABEL")
-    def remove_aria(tag):
-        return re.sub(r'\\s+aria-label\\s*=\\s*(?:"[^"]*"|\\x27[^\\x27]*\\x27)', "", tag, flags=re.I)
-    if remove_aria(answer) != target:
-        raise RuntimeError("MODEL_MODIFIED_EXISTING_ATTRIBUTES")
+    import html
+    lines = [line.strip().strip('"\\x27` ') for line in answer.splitlines() if line.strip()]
+    label = lines[0] if lines else ""
+    if not (4 <= len(label) <= 70) or not re.fullmatch(r"[А-Яа-яЁё0-9 ,.!?–-]+", label):
+        raise RuntimeError("MODEL_OUTPUT_NOT_SAFE_RUSSIAN_LABEL")
+    answer = target[:-1] + ' aria-label="' + html.escape(label, quote=True) + '">'
     if original.count(target) != 1:
         raise RuntimeError("TARGET_NOT_UNIQUE")
     (ROOT/"index.html").write_text(original.replace(target, answer, 1))
