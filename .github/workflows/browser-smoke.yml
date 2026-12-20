@@ -65,6 +65,12 @@ jobs:
             await page.locator('#guideMic').click();
             if(!await page.locator('#guideText').innerText().then(x=>x.includes('калькулятор')))throw Error('Maria microphone recognition did not trigger calculation reply');
             console.log('MARIA_MICROPHONE_QUESTION_QA_PASS');
+            await page.locator('#guideLaunch').click();
+            await page.locator('#guideQuestion').fill('Сколько плитки нужно на пол 12 квадратных метров?');
+            await page.locator('#guideAsk').click();
+            if(!await page.locator('#guideText').innerText().then(x=>x.includes('калькулятор')))throw Error('Maria incorrectly routed quantity question to floor preview');
+            console.log('MARIA_QUANTITY_INTENT_QA_PASS');
+
             if(await page.locator('#guidePanel').isVisible())await page.locator('#guideClose').click();
             console.log('SKU_SELECT_UPDATES_FLOOR_PASS');
             await page.locator('#sampleChoices button').first().click();
