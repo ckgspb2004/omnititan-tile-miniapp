@@ -1033,18 +1033,17 @@ $("guideMic").addEventListener("click",()=>{
 
 </script><!-- OMNITITAN_GUIDED_GREETING_20261220 --><script>
 (function(){
-  const launch=document.getElementById("guideLaunch");
-  const panel=document.getElementById("guidePanel");
-  if(!launch||!panel)return;
-  const params=new URLSearchParams(location.search);
-  if(params.get("guide")==="off")return;
-  window.addEventListener("load",()=>{
-    if(panel.hidden)launch.click();
-    const button=document.getElementById("guideVoice");
-    if(button){button.textContent="🔊 Включить голос";button.setAttribute("aria-pressed","false")}
-    const text=document.getElementById("guideText");
-    if(text)text.textContent="Здравствуйте! Я Мария, ваш консультант по керамограниту. Помогу выбрать плитку на пол и стены, примерить её в комнате и рассчитать количество. Нажмите «Включить голос», чтобы услышать меня.";
-  },{once:true});
+ const launch=document.getElementById("guideLaunch");
+ const panel=document.getElementById("guidePanel");
+ if(!launch||!panel)return;
+ if(new URLSearchParams(location.search).get("guide")==="off")return;
+ panel.hidden=true;launch.hidden=false;
+ launch.textContent="👩‍💼 Мария · открыть консультанта";
+ launch.setAttribute("aria-label","Открыть отдельную страницу консультанта Марии");
+ launch.addEventListener("click",function(event){
+   event.preventDefault();event.stopImmediatePropagation();
+   window.location.assign("maria.html");
+ },true);
 })();
 </script><script id="maria-sales-actions-controller">
 (function(){
