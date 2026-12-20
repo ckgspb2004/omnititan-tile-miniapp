@@ -51,6 +51,10 @@ jobs:
             if(await page.evaluate(()=>regionStates.floor.enabled))throw Error('Unverified SKU image was silently painted onto floor');
             await page.locator('#sampleChoices button').first().click();
             await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0);
+            await page.evaluate(()=>{regionStates.floor.points[0]={x:.4,y:.4};});
+            await page.locator('#resetCorners').click();
+            if(await page.evaluate(()=>Math.abs(regionStates.floor.points[0].x-.17)>.001))throw Error('Reset corners did not restore original floor polygon');
+            console.log('RESET_CORNERS_QA_PASS');
             console.log('EXPLICIT_TEXTURE_CHOICE_PASS');
             await page.locator('#surfaceWall').click();
             await page.locator('#sampleChoices button').nth(1).click();
