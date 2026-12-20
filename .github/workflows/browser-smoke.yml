@@ -88,6 +88,15 @@ jobs:
             await page.waitForFunction(()=>regionStates.wall.enabled&&regionStates.wall.image?.naturalWidth>0&&regionStates.wall.key.includes('AA60912P'));
             if(!await page.locator('#surfaceWall').getAttribute('aria-pressed').then(x=>x==='true'))throw Error('SKU selection changed wrong surface');
             console.log('SEARCH_CATALOG_SELECT_NEW_WALL_SKU_PASS');
+            const firstPreview=await page.locator('#preview').evaluate(c=>c.toDataURL('image/png'));
+            await page.locator('#stageMaterialSearch').fill('AA60902P');
+            if(!(await page.locator('#stageMaterials .material').count()))throw Error('Second SKU absent from brand selection');
+            await page.locator('#stageMaterials .material').first().click();
+            await page.waitForFunction(()=>regionStates.wall.key.includes('AA60902P')&&regionStates.wall.image?.naturalWidth>0);
+            const secondPreview=await page.locator('#preview').evaluate(c=>c.toDataURL('image/png'));
+            if(firstPreview===secondPreview)throw Error('Switching wall SKU did not change actual room pixels');
+            console.log('DIFFERENT_SKUS_CHANGE_REAL_CANVAS_PIXELS_PASS');
+
             await page.locator('#stageMaterialSearch').fill('');
 
             const media=await page.evaluate(()=>{const v=document.querySelector('#mariaIntroVideo');return {src:v?.querySelector('source')?.getAttribute('src'),button:!!document.querySelector('#mariaIntroPlay')}});
@@ -114,13 +123,15 @@ jobs:
             await page.locator('[data-maria-action="calc"]').click();
             await page.waitForFunction(()=>document.querySelector('#guidePanel').hidden&&document.activeElement?.id==='length');
             const calcContent=await page.locator('#calcBreakdown').innerText();
-            if(!calcContent.includes('37 шт.')||!calcContent.includes('202 шт.'))throw Error('Maria calculator did not preserve separate quantities');
+            const currentEstimate=await page.evaluate(()=>window.omnititanEstimate);
+            if(!calcContent.includes(currentEstimate.floor.pieces+' шт.')||!calcContent.includes(currentEstimate.wall.pieces+' шт.'))throw Error('Maria calculator did not display current quantities');
             console.log('MARIA_CALCULATOR_ACTION_PASS');
             await page.locator('#guideLaunch').click();
             await page.locator('[data-maria-action="order"]').click();
             if(!(await page.locator('#inquiryDialog').evaluate(el=>el.open)))throw Error('Sales action did not open inquiry');
             const quote=await page.locator('#inquiryMessage').inputValue();
-            if(!quote.includes('600 × 600')||!quote.includes('300 × 600')||!quote.includes('37 шт.')||!quote.includes('202 шт.'))throw Error('Quote does not contain both formats and tile counts: '+JSON.stringify(quote));
+            const now=await page.evaluate(()=>window.omnititanEstimate);
+            if(!quote.includes(now.floor.pieces+' шт.')||!quote.includes(now.wall.pieces+' шт.')||!quote.includes(now.floor.sku.split('|')[1]))throw Error('Quote does not preserve current SKU and updated quantities: '+JSON.stringify({quote,now}));
             if(quote.includes('\\\\n')||!quote.includes('\nПлощадь по калькулятору:'))throw Error('Malformed quote newlines');
             await page.locator('#leadName').fill('Тестовый клиент');
             await page.locator('#leadPhone').fill('+79990001122');
