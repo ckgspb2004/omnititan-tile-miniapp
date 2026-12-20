@@ -17,7 +17,7 @@ HOST = os.environ.get("MARIA_HOST", "127.0.0.1")
 PORT = int(os.environ.get("MARIA_PORT", "8787"))
 MODEL = os.environ.get("MARIA_PIPER_MODEL", "")
 PIPER = os.environ.get("MARIA_PIPER_BIN", "piper")
-ORIGIN = os.environ.get("MARIA_ALLOWED_ORIGIN", "")
+ALLOWED_ORIGINS = frozenset(origin.strip() for origin in os.environ.get("MARIA_ALLOWED_ORIGIN", "").split(",") if origin.strip())
 MAX_BODY = 4096
 MAX_TEXT = 500
 MAX_AUDIO = 4 * 1024 * 1024
@@ -62,17 +62,20 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        if ORIGIN:
-            self.send_header("Access-Control-Allow-Origin", ORIGIN)
+        origin = self.headers.get("Origin", "")
+        if origin in ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
         self.end_headers()
         self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if ORIGIN and self.headers.get("Origin") != ORIGIN:
+        origin = self.headers.get("Origin", "")
+        if ALLOWED_ORIGINS and origin not in ALLOWED_ORIGINS:
             return self.send_json(403, {"error": "Origin not allowed"})
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", ORIGIN)
+        if origin in ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
@@ -85,7 +88,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/api/maria/speech":
             return self.send_json(404, {"error": "Not found"})
-        if ORIGIN and self.headers.get("Origin") != ORIGIN:
+        if ALLOWED_ORIGINS and self.headers.get("Origin", "") not in ALLOWED_ORIGINS:
             return self.send_json(403, {"error": "Origin not allowed"})
         try:
             size = int(self.headers.get("Content-Length", "0"))
