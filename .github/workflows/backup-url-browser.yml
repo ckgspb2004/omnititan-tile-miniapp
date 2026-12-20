@@ -17,18 +17,18 @@ jobs:
           node-version: '22'
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
-      - name: Verify real remote link, controls, catalog and interior
+      - name: Verify real remote ageart link, controls, catalog and iPhone layout
         shell: bash
         run: |
           node <<'JS'
           const {chromium}=require('playwright');
           (async()=>{
             const b=await chromium.launch({headless:true,args:['--no-sandbox']});
-            const page=await b.newPage({viewport:{width:1280,height:850}});
+            const page=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
             const exceptions=[];
             page.on('pageerror',e=>exceptions.push(String(e)));
             const badResponses=[];page.on('response',r=>{if(r.status()>=400)badResponses.push(r.status()+' '+r.url().slice(0,130))});
-            const response=await page.goto('https://click-master.ru/omnititan-showroom/?guide=off',{waitUntil:'domcontentloaded',timeout:30000});
+            const response=await page.goto('https://ageart.com.ru/omnititan-showroom/?guide=off',{waitUntil:'domcontentloaded',timeout:30000});
             if(response.status()!==200)throw Error('Public backup returned '+response.status());
             console.log('PUBLIC_BACKUP_HTTPS_200_PASS');
             try {
@@ -48,6 +48,18 @@ jobs:
             await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0,{timeout:15000});
             console.log('PUBLIC_BACKUP_SELECT_FLOOR_PASS');
             await page.locator('#guideLaunch').click();
+            const layout=await page.evaluate(()=>{
+              const panel=document.querySelector('#guidePanel'),portrait=document.querySelector('.guide-portrait'),video=document.querySelector('#mariaIntroVideo'),button=document.querySelector('#mariaIntroPlay'),ask=document.querySelector('#guideQuestion');
+              const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}};
+              return {viewport:innerWidth,panel:rect(panel),portrait:rect(portrait),video:rect(video),button:rect(button),ask:rect(ask),scrollWidth:document.documentElement.scrollWidth};
+            });
+            console.log('MARIA_IPHONE_LAYOUT',JSON.stringify(layout));
+            if(layout.panel.right>layout.viewport+2||layout.panel.x<0)throw Error('Maria panel overflows screen');
+            if(layout.video.w>layout.portrait.w+2||layout.video.h>layout.portrait.h+2)throw Error('Video overflows portrait');
+            if(layout.button.y<layout.portrait.bottom-2)throw Error('Video action overlaps portrait');
+            if(layout.ask.w<50)throw Error('Maria question input too narrow');
+            await page.screenshot({path:'maria-iphone-mobile-live.png',fullPage:false});
+            console.log('MARIA_IPHONE_CONTAINED_VIDEO_CONTROLS_PASS');
             await page.locator('#guideQuestion').fill('Рассчитать количество плитки');
             await page.locator('#guideAsk').click();
             if(!await page.locator('#guideText').innerText().then(x=>x.includes('калькулятор')))throw Error('Maria reply failed');
@@ -61,3 +73,9 @@ jobs:
             await b.close();
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-iphone-live-layout
+          path: maria-iphone-mobile-live.png
+          if-no-files-found: ignore
