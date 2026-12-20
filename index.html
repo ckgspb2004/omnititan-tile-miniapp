@@ -707,6 +707,10 @@ function guideAnswer(){
   if($("stageMaterialSearch"))$("stageMaterialSearch").value="";
   if($("studioMaterialSearch"))$("studioMaterialSearch").value="";
   document.querySelectorAll("[data-stage-brand]").forEach(btn=>btn.classList.toggle("active",btn.dataset.stageBrand===brand));
+  filter=brand;onlyFavorites=false;catalogueLimit=120;
+  document.querySelectorAll("[data-filter]").forEach(btn=>btn.classList.toggle("active",btn.dataset.filter===brand));
+  if($("catalogueSearch"))$("catalogueSearch").value="";
+  renderProducts();
   textureButtons($("stageMaterials"));textureButtons($("studioMaterials"));
   $("guideText").textContent="Открыла каталог "+brand+". Выберите коллекцию и нажмите «Примерить».";
   $("guideQuestion").value="";
