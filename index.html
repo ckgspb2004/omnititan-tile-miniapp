@@ -486,4 +486,19 @@ $("guideMic").addEventListener("click",()=>{
  try{rec.start()}catch{$("guideText").textContent="Микрофон недоступен. Напишите вопрос текстом."}
 });
 
+</script><!-- OMNITITAN_GUIDED_GREETING_20261220 --><script>
+(function(){
+  const launch=document.getElementById("guideLaunch");
+  const panel=document.getElementById("guidePanel");
+  if(!launch||!panel)return;
+  const inTelegram=Boolean(window.Telegram?.WebApp);
+  const desktop=!window.matchMedia("(max-width:700px)").matches;
+  const params=new URLSearchParams(location.search);
+  if(params.get("guide")==="off")return;
+  if(desktop&&!inTelegram){
+    window.addEventListener("load",()=>{
+      if(panel.hidden){launch.click();panel.querySelector("#guideText").textContent="Здравствуйте! Я Мария, виртуальный консультант. Выбираем плитку на пол или стену? Нажмите «Дальше» или напишите свой вопрос."; }
+    },{once:true});
+  }
+})();
 </script></body></html>
