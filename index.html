@@ -761,7 +761,7 @@ function mariaNormalize(value){
  return String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[×хx]/g,"x").replace(/[^a-zа-я0-9]+/g," ").trim();
 }
 function mariaCatalogCandidates(query){
- const tokens=mariaNormalize(query).split(" ").filter(x=>x.length>=3&&!["плитку","плитка","плитки","стены","стену","полу","полы","керамогранит","коллекция","коллекцию","покажи","найди","хочу","нужно","формат","размер"].includes(x));
+ const tokens=mariaNormalize(query).split(" ").filter(x=>x.length>=3&&!/^(плитк|стен|полу|полы|керамогранит|коллекц|покаж|найд|хочу|нужно|формат|размер)/.test(x));
  const brands=/эйдж арт слим|age art slim/.test(query)?"AGE ART Slim":/эйдж арт|age art/.test(query)?"AGE ART":/аксима|axima/.test(query)?"AXIMA":/бобо|bobo/.test(query)?"BOBO":null;
  const meaningful=tokens.filter(x=>!["аксима","axima","эйдж","арт","age","art","slim","слим","bobo","бобо"].includes(x));
  if(!meaningful.length)return [];
