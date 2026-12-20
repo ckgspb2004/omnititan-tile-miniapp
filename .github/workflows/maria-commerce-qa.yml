@@ -43,12 +43,15 @@ jobs:
             await page.locator('#products .tile-card button').first().click();
             await page.waitForFunction(()=>window.mariaApp.state.selected.floor?.name==='Livorno');
             if(!await page.locator('#roomSection').evaluate(x=>x.classList.contains('active')))throw Error('Room preview not opened');
+            await page.waitForFunction(()=>window.mariaApp.state.renderVersion>0);
             const first=await page.locator('#roomPreview').evaluate(c=>c.toDataURL());
+            const before=await page.evaluate(()=>window.mariaApp.state.renderVersion);
             console.log('MARIA_FLOOR_SELECTION_PASS');
             await page.locator('#roomChooseWall').click();
             await page.locator('#catalogSearch').fill('Carrara AA60902P');
             await page.locator('#products .tile-card button').first().click();
             await page.waitForFunction(()=>window.mariaApp.state.selected.wall?.name.includes('AA60902P'));
+            await page.waitForFunction(version=>window.mariaApp.state.renderVersion>version,before);
             const second=await page.locator('#roomPreview').evaluate(c=>c.toDataURL());
             if(first===second)throw Error('Floor/wall material change did not affect room pixels');
             console.log('MARIA_INDEPENDENT_FLOOR_WALL_PREVIEW_PASS');
