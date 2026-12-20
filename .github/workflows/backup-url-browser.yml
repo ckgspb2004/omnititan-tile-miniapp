@@ -60,6 +60,18 @@ jobs:
             if(layout.ask.w<50)throw Error('Maria question input too narrow');
             await page.screenshot({path:'maria-iphone-mobile-live.png',fullPage:false});
             console.log('MARIA_IPHONE_CONTAINED_VIDEO_CONTROLS_PASS');
+            await page.locator('#mariaIntroPlay').click();
+            await page.waitForFunction(()=>document.querySelector('.guide-portrait')?.classList.contains('video-playing')&&document.querySelector('#mariaIntroVideo')?.currentTime>0.1,{timeout:12000});
+            const playingLayout=await page.evaluate(()=>{
+              const video=document.querySelector('#mariaIntroVideo').getBoundingClientRect();
+              const portrait=document.querySelector('.guide-portrait').getBoundingClientRect();
+              const button=document.querySelector('#mariaIntroPlay').getBoundingClientRect();
+              return {video:{width:video.width,height:video.height,right:video.right},portrait:{width:portrait.width,height:portrait.height,right:portrait.right,bottom:portrait.bottom},button:{top:button.top}};
+            });
+            console.log('MARIA_IPHONE_PLAYING_VIDEO_LAYOUT',JSON.stringify(playingLayout));
+            if(playingLayout.video.width>playingLayout.portrait.width+2||playingLayout.video.height>playingLayout.portrait.height+2||playingLayout.button.top<playingLayout.portrait.bottom-2)throw Error('Playing video overlays Maria mobile controls');
+            console.log('MARIA_IPHONE_PLAYING_VIDEO_CONTAINED_PASS');
+            await page.locator('#mariaIntroPlay').click();
             await page.locator('#guideQuestion').fill('Рассчитать количество плитки');
             await page.locator('#guideAsk').click();
             if(!await page.locator('#guideText').innerText().then(x=>x.includes('калькулятор')))throw Error('Maria reply failed');
