@@ -754,7 +754,10 @@ function guideAnswer(){
  }else if(/не понят|помог|сложно|как/.test(q)){
   guideStep=0;reply="Я помогу. Нажмите «Дальше», и мы пройдём все действия по одному. Начните с выбора плитки.";
  }
- $("guideText").textContent=reply;guideSpeak(reply);$("guideQuestion").value="";
+ $("guideText").textContent=reply;
+ // A submitted question is an explicit user gesture: answer aloud when a Russian voice is available.
+ guideSpeaking=true;guideSpeechButton("🔊 Запуск голоса…",true);
+ guideSpeak(reply);$("guideQuestion").value="";
 }
 $("guideAsk").addEventListener("click",guideAnswer);
 $("guideQuestion").addEventListener("keydown",e=>{if(e.key==="Enter")guideAnswer()});
