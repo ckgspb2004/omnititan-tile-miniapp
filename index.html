@@ -797,7 +797,8 @@ function mariaHandleConversation(raw){
   $("guidePanel").hidden=true;$("guideLaunch").hidden=false;
   return true;
  }
- const candidates=mariaCatalogCandidates(raw);
+ const direct=products.filter(p=>mariaNormalize(p[1]).length>=4&&q.includes(mariaNormalize(p[1]))).slice(0,5);
+ const candidates=direct.length?direct:mariaCatalogCandidates(raw);
  if(candidates.length&&(/найди|покажи|подбер|ищ|хочу|коллекц|плитк|керамогранит|модель|артикул/.test(q)||surface)){
   mariaConversation.shortlist=candidates;
   const lines=candidates.map((p,i)=>(i+1)+". "+p[0]+" — "+p[1]+", "+p[2]);
