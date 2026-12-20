@@ -17,7 +17,7 @@ rclone copyto "$REMOTE/$MODEL_NAME.json" "$WORK/$MODEL_NAME.json" --retries 2 --
 test -s "$WORK/$MODEL_NAME" && test -s "$WORK/$MODEL_NAME.json"
 export MARIA_PIPER_MODEL="$WORK/$MODEL_NAME"
 export MARIA_PIPER_BIN="$PIPER_BIN"
-export MARIA_HOST=127.0.0.1
+export MARIA_HOST="${MARIA_HOST:-127.0.0.1}"
 export MARIA_PORT="${MARIA_PORT:-8787}"
 export MARIA_ALLOWED_ORIGIN="${MARIA_ALLOWED_ORIGIN:-https://ckgspb2004.github.io}"
 exec python3 "$(dirname "$0")/maria_speech.py"
