@@ -1,33 +1,56 @@
-name: OMNITITANALEX isolated AI developer
+name: OMNITITANALEX single local AI developer
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/omnititan-ai-developer.yml'
-      - 'scripts/ai_developer.py'
 permissions:
   contents: write
   pull-requests: write
-  models: read
 concurrency:
-  group: omnititan-ai-developer-v2
+  group: omnititan-single-developer
   cancel-in-progress: false
 jobs:
   develop:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check AI developer prerequisites on available runner
+      - name: Validate developer and resources
         shell: bash
         run: |
-          python3 --version
-          node --version
+          set -euo pipefail
           python3 -m py_compile scripts/ai_developer.py
-          echo RUNNER_READY_LOCAL_MODEL_NOT_ASSUMED
-      - name: Generate AI code proposal and open review PR
+          free -m
+          df -h /
+      - name: Install one free local Qwen model on isolated runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error https://ollama.com/install.sh -o /tmp/omnititan-ollama-install.sh
+          sh /tmp/omnititan-ollama-install.sh
+          ollama serve > /tmp/omnititan-ollama.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl --fail --silent http://127.0.0.1:11434/api/tags > /dev/null; then break; fi
+            sleep 2
+          done
+          curl --fail --silent http://127.0.0.1:11434/api/tags > /dev/null
+          ollama pull qwen2.5-coder:7b
+          ollama list
+      - name: Verify inference from installed model
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,urllib.request
+          body=json.dumps({"model":"qwen2.5-coder:7b","messages":[{"role":"user","content":"Reply with exactly OK"}],"stream":False,"options":{"num_predict":12}}).encode()
+          request=urllib.request.Request("http://127.0.0.1:11434/api/chat",data=body,headers={"Content-Type":"application/json"})
+          with urllib.request.urlopen(request,timeout=180) as response:
+              data=json.load(response)
+          content=data.get("message",{}).get("content","")
+          if not content.strip(): raise SystemExit("LOCAL_MODEL_INFERENCE_FAILED")
+          print("OMNITITAN_SINGLE_MODEL_INFERENCE_CONFIRMED")
+          PY
+      - name: Create review-only proposal
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
