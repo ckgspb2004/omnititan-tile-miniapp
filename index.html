@@ -644,6 +644,7 @@ function guideSpeak(text=guideSteps[guideStep]){
   const available=synth.getVoices()||[];
   const russian=available.filter(v=>/^ru(?:-|_)/i.test(v.lang));
   const selected=russian.find(v=>/milena|ирина|irina|tatyana|elena|anna|female|жен/i.test(v.name))||russian.find(v=>v.localService)||russian[0]||null;
+  if(!selected){guideSpeaking=false;guideSpeechButton("🔇 Русский голос недоступен",false);return;}
   const u=new SpeechSynthesisUtterance(spoken);
   u.lang="ru-RU";u.rate=.92;u.pitch=1;u.volume=1;
   if(selected)u.voice=selected;
@@ -761,7 +762,7 @@ $("guideMic").addEventListener("click",()=>{
  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!Recognition){$("guideText").textContent="Голосовой ввод недоступен в этом браузере. Напишите вопрос текстом.";return}
  const rec=new Recognition();rec.lang="ru-RU";rec.interimResults=false;
- rec.onresult=e=>{$("guideQuestion").value=e.results[0][0].transcript;guideAnswer()};
+ rec.onresult=e=>{const heard=e.results?.[0]?.[0]?.transcript?.trim();if(!heard)return;$("guideQuestion").value=heard;guideSpeaking=true;guideSpeechButton("🔊 Голос включён",true);guideAnswer()};
  rec.onerror=()=>{$("guideText").textContent="Не удалось распознать голос. Напишите вопрос текстом."};
  try{rec.start()}catch{$("guideText").textContent="Микрофон недоступен. Напишите вопрос текстом."}
 });
