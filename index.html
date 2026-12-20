@@ -654,9 +654,17 @@ function guideSpeak(text=guideSteps[guideStep]){
   u.onerror=()=>{if(id!==guideSpeechRequest)return;$("guidePanel").classList.remove("is-speaking");if(!started){guideSpeaking=false;guideSpeechButton("🔊 Нажмите для голоса",false);$("guideText").textContent=text+" Для озвучивания нажмите «Включить голос»."}};
   try{synth.speak(u);if(synth.paused)synth.resume()}catch{guideSpeaking=false;guideSpeechButton("🔊 Нажмите для голоса",false)}
  }
- // iOS can report an empty voice list before voice initialization.
- // An explicit button click enables speech; ru-RU is still requested if getVoices() is empty.
- startSpeech();
+ // Browsers (especially Safari) can populate voices asynchronously.
+ // Wait briefly for the Russian voice list instead of declaring it unavailable immediately.
+ if(!(synth.getVoices()||[]).length){
+  let resolved=false;
+  const onVoices=()=>{
+   if(resolved||id!==guideSpeechRequest)return;
+   if((synth.getVoices()||[]).length){resolved=true;synth.removeEventListener("voiceschanged",onVoices);startSpeech()}
+  };
+  synth.addEventListener("voiceschanged",onVoices);
+  setTimeout(()=>{if(resolved)return;resolved=true;synth.removeEventListener("voiceschanged",onVoices);if(id===guideSpeechRequest)startSpeech()},1500);
+ }else startSpeech();
 }
 function guideRender(){document.getElementById("guideText").textContent=guideSteps[guideStep];document.getElementById("guideBack").disabled=guideStep===0;document.getElementById("guideNext").textContent=guideStep===guideSteps.length-1?"Оформить заявку →":"Дальше →";guideSpeak()}
 document.getElementById("guideLaunch").addEventListener("click",()=>{document.getElementById("guidePanel").hidden=false;document.getElementById("guideLaunch").hidden=true;guideRender()});
