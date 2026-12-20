@@ -1,5 +1,7 @@
 name: Public showroom availability check
 on:
+  schedule:
+    - cron: '*/10 * * * *'
   workflow_dispatch:
   push:
     paths:
@@ -8,7 +10,7 @@ permissions:
   contents: read
 jobs:
   public:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, vps-operator]
     timeout-minutes: 5
     steps:
       - name: Verify actual public URLs
