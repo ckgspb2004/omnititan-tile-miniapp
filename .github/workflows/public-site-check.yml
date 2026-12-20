@@ -1,0 +1,26 @@
+name: Public showroom availability check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/public-site-check.yml'
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify actual public URLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://ckgspb2004.github.io/omnititan-tile-miniapp"
+          for target in "/" "/assets/maria-intro.mp4" "/assets/maria-portrait.webp" "/assets/hero-interior.webp" "/data/official-axima-catalog.json" "/data/official-china-catalog.json"; do
+            code=$(curl -L --retry 4 --retry-delay 2 --connect-timeout 10 --max-time 40 --silent --show-error -o /tmp/omni-response -w '%{http_code}' "$base$target")
+            test "$code" = 200 || { echo "PUBLIC_URL_FAILED $target HTTP_$code"; exit 1; }
+            test "$(wc -c </tmp/omni-response)" -gt 100 || { echo "PUBLIC_ASSET_EMPTY $target"; exit 1; }
+            echo "PUBLIC_URL_PASS $target"
+          done
+          curl -L --retry 3 --silent --show-error "$base/" | grep -q 'mariaIntroVideo' || { echo "MARIA_VIDEO_NOT_LINKED"; exit 1; }
+          echo "PUBLIC_SHOWROOM_AND_MARIA_PASS"
