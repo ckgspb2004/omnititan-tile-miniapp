@@ -194,6 +194,8 @@ body{background:#080b11}.shell{max-width:1550px;padding:0 32px}.top{background:#
 .guide-portrait{overflow:hidden;padding:0!important;background:none!important;flex-shrink:0;width:64px!important;height:72px!important;border-radius:15px!important}
 .guide-portrait svg{width:100%;height:100%;display:block}
 .guide-panel.is-speaking .maria-mouth{animation:maria-talk .2s ease-in-out infinite alternate;transform-origin:51px 70px}
+.maria-speech-pulse{position:absolute;bottom:6px;left:50%;width:42px;height:5px;border-radius:20px;background:#8be4ff;opacity:0;transform:translateX(-50%) scaleY(.4);transform-origin:bottom;pointer-events:none;box-shadow:0 0 8px #31bfe8}
+.guide-panel.is-speaking .maria-speech-pulse{opacity:.85;transform:translateX(-50%) scaleY(var(--maria-mouth-open,.4))}
 @keyframes maria-talk{from{transform:scaleY(.7)}to{transform:scaleY(3.2)}}
 .guide-panel .guide-ask{margin-top:12px}.guide-ask label{font-size:12px;color:#bcd6f1}.guide-ask>div{display:flex;gap:5px;margin-top:4px}
 .guide-ask input{flex:1;min-width:0;border:1px solid #4b739e;border-radius:8px;padding:9px;background:#12263e;color:#fff}
@@ -336,7 +338,7 @@ body{background:#080b11}.shell{max-width:1550px;padding:0 32px}.top{background:#
 <dialog id="inquiryDialog" class="tile-dialog" aria-labelledby="inquiryTitle"><div class="tile-dialog-head"><button type="button" id="closeInquiry">← Назад</button><span>OMNITITANALEX TILE</span></div><div class="tile-dialog-body"><h2 id="inquiryTitle">Запрос материалов</h2><p>Добавьте товары кнопками корзины. Заявка не отправляется автоматически. Можно скопировать текст или открыть готовое сообщение в Telegram и выбрать получателя.</p><ul id="inquiryItems"></ul><div class="lead-contact"><label>Как к вам обращаться<input id="leadName" type="text" maxlength="80" autocomplete="name" placeholder="Имя"></label><label>Телефон для связи<input id="leadPhone" type="tel" maxlength="25" autocomplete="tel" placeholder="+7"></label></div><label>Текст запроса<textarea id="inquiryMessage" rows="7" style="width:100%;margin:10px 0;background:#101b29;color:white;border:1px solid #60738d;border-radius:8px;padding:12px"></textarea></label><div class="tile-dialog-buttons"><button class="action primary" id="copyInquiry" type="button">Скопировать запрос</button><button class="action secondary" id="downloadInquiry" type="button">Сохранить заявку .txt</button><button class="action secondary" id="shareInquiry" type="button">Отправить через Telegram ↗</button><a class="action secondary" href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer">Открыть Telegram-бота ↗</a></div><p id="copyStatus" role="status"></p></div></dialog><p id="catalogueEmpty" hidden style="text-align:center;padding:20px">В этом разделе пока нет выбранных материалов.</p>
 <dialog class="tile-dialog" id="tileDetail" aria-labelledby="tileDetailTitle"><div class="tile-dialog-head"><button id="closeTileDetail" type="button" aria-label="Закрыть карточку">← Назад</button><span>OMNITITANALEX TILE</span></div><div class="tile-dialog-image texture-b" id="tileDetailImage" role="img" aria-label="Иллюстрация фактуры из утверждённого дизайн-макета"></div><div class="tile-dialog-body"><div class="eyebrow" id="tileDetailBrand">AXIMA</div><h2 id="tileDetailTitle">Керамогранит</h2><p id="tileDetailFormat"></p><p class="tile-dialog-note" id="tileDetailNote">Изображение из каталога поставщика. Не подтверждённая фактура.</p><a id="tileDetailSource" href="https://ageart.ru/" target="_blank" rel="noopener noreferrer">Открыть страницу товара у поставщика ↗</a><div class="tile-dialog-buttons"><button class="action primary" id="tileDetailFloor" type="button">Примерить на пол</button><button class="action primary" id="tileDetailWall" type="button">Примерить на стену</button><a class="action secondary" href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer">Уточнить у менеджера ↗</a></div></div></dialog>
 <footer class="foot"><div class="shell">© OMNITITANALEX TILE · Цифровой шоурум · Демонстрационные изображения не являются подтверждёнными фотографиями товаров. Существующий магазин AGE ART: <a href="https://ageart.ru/" target="_blank" rel="noopener noreferrer">ageart.ru</a>.</div></footer>
-<script src="https://telegram.org/js/telegram-web-app.js"></script><button id="guideLaunch" class="guide-launch" type="button">🎧 Помощница · начать</button><section id="guidePanel" class="guide-panel" aria-label="Помощница по выбору плитки" hidden><div class="guide-face"><span class="guide-avatar guide-portrait" aria-hidden="true"><video id="mariaIntroVideo" poster="assets/maria-portrait.webp" playsinline preload="metadata"><source src="assets/maria-intro.mp4" type="video/mp4"></video><img id="mariaPortraitFallback" src="assets/maria-portrait.webp" alt="" width="480" height="698" decoding="async" loading="eager"></span><strong>Мария · консультант по керамограниту</strong><button id="mariaIntroPlay" type="button" class="maria-intro-play">▶ Видеоприветствие с голосом</button><button id="guideClose" class="guide-close" type="button" aria-label="Закрыть">×</button></div><p id="guideText" aria-live="polite">Здравствуйте! Я помогу выбрать плитку и примерить её в комнате. Начнём?</p><div class="guide-actions"><button id="guideBack" type="button">← Назад</button><button id="guideNext" class="primary" type="button">Начать →</button><button id="guideVoice" type="button" aria-pressed="false">🔊 Включить голос</button></div><div class="maria-sales-actions" role="group" aria-label="Быстрый подбор"><button type="button" data-maria-action="floor">Подобрать на пол</button><button type="button" data-maria-action="wall">Подобрать на стены</button><button type="button" data-maria-action="photo">Примерить в комнате</button><button type="button" data-maria-action="calc">Рассчитать количество</button><button type="button" data-maria-action="order">Уточнить цену и наличие</button></div><div class="guide-ask"><label for="guideQuestion">Задайте вопрос Марии</label><div><input id="guideQuestion" type="text" maxlength="160" placeholder="Например: хочу плитку на стену"><button id="guideAsk" type="button" aria-label="Отправить вопрос">➤</button><button id="guideMic" type="button" aria-label="Задать вопрос голосом">🎙</button></div></div><small class="guide-disclosure">Виртуальная помощница, не живой оператор. Видеоприветствие — заранее записанный ролик с собственным звуком и движением губ. Вопросы обрабатываются отдельно, голос ответов зависит от браузера и может звучать неестественно. Это пока не живой видеоаватар.</small></section><script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script><button id="guideLaunch" class="guide-launch" type="button">🎧 Помощница · начать</button><section id="guidePanel" class="guide-panel" aria-label="Помощница по выбору плитки" hidden><div class="guide-face"><span class="guide-avatar guide-portrait" aria-hidden="true"><video id="mariaIntroVideo" poster="assets/maria-portrait.webp" playsinline preload="metadata"><source src="assets/maria-intro.mp4" type="video/mp4"></video><img id="mariaPortraitFallback" src="assets/maria-portrait.webp" alt="" width="480" height="698" decoding="async" loading="eager"><span id="mariaSpeechPulse" class="maria-speech-pulse" aria-hidden="true"></span></span><strong>Мария · консультант по керамограниту</strong><button id="mariaIntroPlay" type="button" class="maria-intro-play">▶ Видеоприветствие с голосом</button><button id="guideClose" class="guide-close" type="button" aria-label="Закрыть">×</button></div><p id="guideText" aria-live="polite">Здравствуйте! Я помогу выбрать плитку и примерить её в комнате. Начнём?</p><div class="guide-actions"><button id="guideBack" type="button">← Назад</button><button id="guideNext" class="primary" type="button">Начать →</button><button id="guideVoice" type="button" aria-pressed="false">🔊 Включить голос</button></div><div class="maria-sales-actions" role="group" aria-label="Быстрый подбор"><button type="button" data-maria-action="floor">Подобрать на пол</button><button type="button" data-maria-action="wall">Подобрать на стены</button><button type="button" data-maria-action="photo">Примерить в комнате</button><button type="button" data-maria-action="calc">Рассчитать количество</button><button type="button" data-maria-action="order">Уточнить цену и наличие</button></div><div class="guide-ask"><label for="guideQuestion">Задайте вопрос Марии</label><div><input id="guideQuestion" type="text" maxlength="160" placeholder="Например: хочу плитку на стену"><button id="guideAsk" type="button" aria-label="Отправить вопрос">➤</button><button id="guideMic" type="button" aria-label="Задать вопрос голосом">🎙</button></div></div><small class="guide-disclosure">Виртуальная помощница, не живой оператор. Видеоприветствие — заранее записанный ролик с собственным звуком и движением губ. Вопросы обрабатываются отдельно, голос ответов зависит от браузера и может звучать неестественно. Это пока не живой видеоаватар.</small></section><script>
 "use strict";
 const $=id=>document.getElementById(id);
 const materials=[{name:"Светлый камень",css:"texture-a",rgb:[218,220,216]},{name:"Серый бетон",css:"texture-b",rgb:[130,141,151]},{name:"Травертин",css:"texture-c",rgb:[211,185,147]},{name:"Тёмный мрамор",css:"texture-d",rgb:[52,62,75]},{name:"Белый мрамор",css:"texture-e",rgb:[230,232,229]},{name:"Тёплый песок",css:"texture-f",rgb:[194,178,158]}];
@@ -631,13 +633,50 @@ let guideSpeechRequest=0;
 function guideSpeechButton(label,active){
  const button=$("guideVoice");button.textContent=label;button.setAttribute("aria-pressed",String(active));
 }
+// Optional speech server. Set the HTTPS endpoint on the deployed site after the VPS service is running.
+const mariaSpeechEndpoint=String(window.MARIA_SPEECH_ENDPOINT||"").replace(/\\/$/,"");
+let mariaServerAudio=null,mariaLipFrame=0;
+function mariaStopServerAudio(){
+ if(mariaServerAudio){mariaServerAudio.pause();mariaServerAudio.src="";mariaServerAudio=null}
+ if(mariaLipFrame)cancelAnimationFrame(mariaLipFrame);
+ mariaLipFrame=0;
+ $("guidePanel").style.removeProperty("--maria-mouth-open");
+}
+async function mariaTryServerSpeech(spoken,id){
+ if(!mariaSpeechEndpoint)return false;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const response=await fetch(mariaSpeechEndpoint+"/api/maria/speech",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:spoken.slice(0,500)}),signal:controller.signal});
+  if(!response.ok)throw Error("Speech server unavailable");
+  const payload=await response.json();
+  if(id!==guideSpeechRequest||!guideSpeaking)return true;
+  if(!payload.audio||!Array.isArray(payload.cues))throw Error("Invalid speech response");
+  const audio=new Audio("data:audio/wav;base64,"+payload.audio);
+  mariaServerAudio=audio;
+  const cues=payload.cues;
+  const animate=()=>{
+   if(id!==guideSpeechRequest||audio.paused||audio.ended)return;
+   const index=Math.min(cues.length-1,Math.floor(audio.currentTime/.04));
+   const level=index>=0?Number(cues[index]?.open||0):0;
+   $("guidePanel").style.setProperty("--maria-mouth-open",String(Math.max(.4,level*3)));
+   mariaLipFrame=requestAnimationFrame(animate);
+  };
+  audio.onended=()=>{if(id===guideSpeechRequest){$("guidePanel").classList.remove("is-speaking");mariaStopServerAudio()}};
+  await audio.play();
+  if(id!==guideSpeechRequest){mariaStopServerAudio();return true}
+  $("guidePanel").classList.add("is-speaking");
+  guideSpeechButton("🔊 Серверный голос",true);
+  mariaLipFrame=requestAnimationFrame(animate);
+  return true;
+ }catch{return false}finally{clearTimeout(timer)}
+}
 function guideSpeak(text=guideSteps[guideStep]){
  if(!guideSpeaking)return;
  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
   guideSpeaking=false;guideSpeechButton("🔇 Озвучка недоступна",false);return;
  }
  const id=++guideSpeechRequest,synth=window.speechSynthesis;
- synth.cancel();$("guidePanel").classList.remove("is-speaking");
+ mariaStopServerAudio();synth.cancel();$("guidePanel").classList.remove("is-speaking");
  const spoken=text.replace(/AGE\s*ART\s*Slim/gi,"Эйдж Арт Слим").replace(/AGE\s*ART/gi,"Эйдж Арт").replace(/AXIMA/gi,"Аксима").replace(/BOBO/gi,"Бобо").replace(/OMNITITANALEX/gi,"Омнититан Алекс");
  function startSpeech(){
   if(id!==guideSpeechRequest||!guideSpeaking)return;
@@ -654,6 +693,7 @@ function guideSpeak(text=guideSteps[guideStep]){
   u.onerror=()=>{if(id!==guideSpeechRequest)return;$("guidePanel").classList.remove("is-speaking");if(!started){guideSpeaking=false;guideSpeechButton("🔊 Нажмите для голоса",false);$("guideText").textContent=text+" Для озвучивания нажмите «Включить голос»."}};
   try{synth.speak(u);if(synth.paused)synth.resume()}catch{guideSpeaking=false;guideSpeechButton("🔊 Нажмите для голоса",false)}
  }
+ if(mariaSpeechEndpoint){mariaTryServerSpeech(spoken,id).then(ok=>{if(!ok&&id===guideSpeechRequest&&guideSpeaking)startSpeech()});return}
  // Browsers (especially Safari) can populate voices asynchronously.
  // Wait briefly for the Russian voice list instead of declaring it unavailable immediately.
  if(!(synth.getVoices()||[]).length){
