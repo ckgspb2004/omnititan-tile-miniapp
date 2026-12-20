@@ -158,6 +158,11 @@ jobs:
             const sent=await page.evaluate(()=>window.__sharePayload);
             if(!sent.text.includes('+79990001122')||!sent.text.includes('Контакт: Тестовый клиент'))throw Error('Lead lost client contact');
             console.log('LEAD_FORM_SHARE_PASS');
+            await page.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:undefined});window.open=()=>{window.__unexpectedLeadPopup=true}});
+            await page.locator('#shareInquiry').click();
+            if(await page.evaluate(()=>Boolean(window.__unexpectedLeadPopup)))throw Error('Lead data must not be placed in external URL');
+            if(!(await page.locator('#copyStatus').innerText()).includes('ещё не отправлена'))throw Error('Fallback must disclose unsent lead');
+            console.log('LEAD_NO_SHARE_PRIVACY_PASS');
             const downloadPromise=page.waitForEvent('download');
             await page.locator('#downloadInquiry').click();
             const downloaded=await downloadPromise;
