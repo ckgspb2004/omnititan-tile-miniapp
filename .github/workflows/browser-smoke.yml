@@ -78,7 +78,13 @@ jobs:
             await page.locator('#tileSurfaceUpload').setInputFiles('assets/tile-beige.webp');
             await page.waitForFunction(()=>regionStates.wall.textureKind==='user-upload'&&regionStates.wall.image?.naturalWidth>0);
             console.log('USER_SKU_TEXTURE_UPLOAD_PASS');
+            const media=await page.evaluate(()=>{const v=document.querySelector('#mariaIntroVideo');return {src:v?.querySelector('source')?.getAttribute('src'),button:!!document.querySelector('#mariaIntroPlay')}});
+            if(media.src!=='assets/maria-intro.mp4'||!media.button)throw Error('Maria real recorded video source missing');
             await page.locator('#guideLaunch').click();
+            await page.locator('#mariaIntroPlay').click();
+            await page.waitForFunction(()=>{const v=document.querySelector('#mariaIntroVideo');return v&&!v.paused&&v.currentTime>0.12&&!v.muted&&v.parentElement.classList.contains('video-playing')},{timeout:12000});
+            console.log('MARIA_VIDEO_AUDIO_PLAYBACK_PASS');
+            await page.locator('#mariaIntroPlay').click();
             if(!(await page.locator('#guidePanel').isVisible()))throw Error('Maria dialogue panel missing');
             await page.locator('[data-maria-action="order"]').click();
             if(!(await page.locator('#inquiryDialog').evaluate(el=>el.open)))throw Error('Sales action did not open inquiry');
