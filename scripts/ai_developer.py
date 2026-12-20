@@ -24,21 +24,26 @@ def run(*args, check=True):
     return subprocess.run(args, cwd=ROOT, text=True, capture_output=True, check=check)
 
 def request_local_model(prompt):
-    # Loopback only. Never send user data to external paid services.
-    url = "http://127.0.0.1:11434/api/tags"
-    with urllib.request.urlopen(url, timeout=4) as response:
-        models = json.load(response).get("models", [])
-    selected = next((m["name"] for m in models if m.get("name")), None)
-    if not selected:
-        raise RuntimeError("LOCAL_AI_MODEL_NOT_INSTALLED: no downloads or paid API calls allowed")
-    req = urllib.request.Request(
-        "http://127.0.0.1:11434/api/generate",
-        data=json.dumps({"model": selected, "prompt": prompt, "stream": False,
-                         "options": {"temperature": 0.1, "num_predict": 2500}}).encode(),
-        headers={"Content-Type": "application/json"},
-        method="POST")
+    # GitHub Models free allowance only. No billing credentials or external subscriptions.
+    token = os.environ["GH_TOKEN"]
+    endpoint = "https://models.github.ai/inference/chat/completions"
+    body = json.dumps({
+        "model": "openai/gpt-4o-mini",
+        "messages": [
+            {"role": "system", "content": "Return only a valid minimal unified diff. Never include markdown."},
+            {"role": "user", "content": prompt}
+        ],
+        "temperature": 0.1,
+        "max_tokens": 2500
+    }).encode()
+    req = urllib.request.Request(endpoint, data=body, method="POST",
+        headers={"Authorization": "Bearer " + token,
+                 "Content-Type": "application/json",
+                 "Accept": "application/vnd.github+json",
+                 "X-GitHub-Api-Version": "2022-11-28"})
     with urllib.request.urlopen(req, timeout=180) as response:
-        return json.load(response)["response"]
+        result = json.load(response)
+    return result["choices"][0]["message"]["content"]
 
 def validate():
     catalog = []
@@ -76,7 +81,7 @@ def main():
         "against index.html, with standard --- a/index.html and +++ b/index.html headers. "
         "No markdown. Make one small, correct change. Never modify scripts, external URLs, "
         "API keys, payment handling, or sales calculation formulas. Do not remove functionality.\n"
-        "TASK: " + task + "\nSOURCE:\n" + original[:110000])
+        "TASK: " + task + "\nSOURCE:\n" + original[:24000])
     answer = request_local_model(prompt)
     if not answer.startswith("--- a/index.html\n+++ b/index.html\n"):
         raise RuntimeError("MODEL_OUTPUT_NOT_UNIFIED_DIFF")
