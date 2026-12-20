@@ -1,0 +1,101 @@
+name: Maria dedicated sales consultant QA
+on:
+  push:
+    branches: [main]
+    paths:
+      - maria.html
+      - maria.css
+      - maria.js
+      - .github/workflows/maria-commerce-qa.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Run local showroom
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+      - name: Verify Maria sales funnel and iPhone layout
+        shell: bash
+        run: |
+          node <<'JS'
+          const {chromium,webkit}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+            const page=await browser.newPage({viewport:{width:1340,height:940}});
+            const jsErrors=[];
+            page.on('pageerror',e=>jsErrors.push(String(e)));
+            const res=await page.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'networkidle'});
+            if(res.status()!==200)throw Error('Maria HTML response '+res.status());
+            await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===193,{timeout:20000});
+            console.log('MARIA_DEDICATED_193_SKU_PASS');
+            await page.locator('#catalogSearch').fill('Livorno');
+            if(!await page.locator('#catalogueCount').innerText().then(x=>x.includes('из 193')))throw Error('Catalog search failed');
+            await page.locator('#products .tile-card button').first().click();
+            await page.waitForFunction(()=>window.mariaApp.state.selected.floor?.name==='Livorno');
+            if(!await page.locator('#roomSection').evaluate(x=>x.classList.contains('active')))throw Error('Room preview not opened');
+            const first=await page.locator('#roomPreview').evaluate(c=>c.toDataURL());
+            console.log('MARIA_FLOOR_SELECTION_PASS');
+            await page.locator('#chooseWall').click();
+            await page.locator('[data-target="catalogSection"]').click();
+            await page.locator('#catalogSearch').fill('Carrara AA60902P');
+            await page.locator('#products .tile-card button').first().click();
+            await page.waitForFunction(()=>window.mariaApp.state.selected.wall?.name.includes('AA60902P'));
+            const second=await page.locator('#roomPreview').evaluate(c=>c.toDataURL());
+            if(first===second)throw Error('Floor/wall material change did not affect room pixels');
+            console.log('MARIA_INDEPENDENT_FLOOR_WALL_PREVIEW_PASS');
+            await page.locator('[data-target="calcSection"]').click();
+            const area=await page.locator('#floorArea').innerText();
+            if(!area.includes('12,00'))throw Error('Floor area calculation '+area);
+            const pieces=await page.locator('#floorPieces').innerText();
+            if(!pieces.includes('37 шт'))throw Error('Floor quantity calculation '+pieces);
+            await page.locator('#prepareQuote').click();
+            const quote=await page.locator('#quoteText').inputValue();
+            if(!quote.includes('Livorno')||!quote.includes('AA60902P')||!quote.includes('цену с НДС'))throw Error('Quote missing selected material and confirmation request');
+            console.log('MARIA_MATERIAL_QUANTITY_QUOTE_PASS');
+            await page.locator('#chatQuestion').fill('Сколько плитки нужно на пол?');
+            await page.locator('#sendQuestion').click();
+            if(!(await page.locator('#chatLog').innerText()).includes('Открыла расчёт'))throw Error('Calculator conversation response missing');
+            console.log('MARIA_CONVERSATION_ACTION_PASS');
+            if(jsErrors.length)throw Error('Desktop JavaScript failures: '+jsErrors.join(' | '));
+            await page.screenshot({path:'maria-desktop.png',fullPage:false});
+            await browser.close();
+            const safari=await webkit.launch({headless:true});
+            const mobile=await safari.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+            const errs=[];mobile.on('pageerror',e=>errs.push(String(e)));
+            await mobile.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'networkidle'});
+            await mobile.waitForFunction(()=>window.mariaApp?.state?.products?.length===193);
+            const bounds=await mobile.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,portrait:document.querySelector('.portrait-box').getBoundingClientRect().toJSON(),video:document.querySelector('#mariaIntroVideo').getBoundingClientRect().toJSON(),question:document.querySelector('#chatQuestion').getBoundingClientRect().toJSON()}));
+            console.log('MARIA_MOBILE_BOUNDS',JSON.stringify(bounds));
+            if(bounds.scroll>bounds.width+2)throw Error('Mobile horizontal scrolling');
+            if(bounds.video.width>bounds.portrait.width+2||bounds.video.height>bounds.portrait.height+2)throw Error('Portrait video overflow');
+            if(bounds.question.width<80)throw Error('Mobile chat question unavailable');
+            await mobile.locator('[data-say="Рассчитать плитку"]').click();
+            if(!await mobile.locator('#calcSection').evaluate(x=>x.classList.contains('active')))throw Error('Mobile Maria calc command failed');
+            await mobile.locator('[data-target="catalogSection"]').click();
+            await mobile.locator('#products .tile-card button').first().click();
+            if(!await mobile.locator('#roomSection').evaluate(x=>x.classList.contains('active')))throw Error('Mobile selection failed');
+            if(errs.length)throw Error('Mobile JavaScript failures: '+errs.join(' | '));
+            await mobile.screenshot({path:'maria-iphone.png',fullPage:false});
+            console.log('MARIA_IPHONE_WEBKIT_SALES_PASS');
+            await safari.close();
+            console.log('MARIA_DEDICATED_COMMERCIAL_QA_PASS');
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-dedicated-preview
+          path: |
+            maria-desktop.png
+            maria-iphone.png
+          if-no-files-found: ignore
