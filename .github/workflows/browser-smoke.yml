@@ -78,6 +78,13 @@ jobs:
             await page.locator('#inquiryDialog').evaluate(el=>el.close());
             console.log('MARIA_PRICE_INTENT_QA_PASS');
             if(!await page.locator('#guidePanel').isVisible())await page.locator('#guideLaunch').click();
+            const coverage=await page.evaluate(()=>{
+              const missing=products.filter(p=>!mariaSearchNormalize(p[1])||!mariaSearchNormalize(p[1]).includes(mariaSearchNormalize(p[1])));
+              const crossScript=mariaCatalogCandidates('Найди коллекцию Медан');
+              return {count:products.length,missing:missing.map(p=>p[1]),medan:crossScript.map(p=>p[1])};
+            });
+            if(coverage.count!==193||coverage.missing.length||!coverage.medan.some(n=>/Medan/i.test(n)))throw Error('193 SKU Maria search coverage failed: '+JSON.stringify(coverage));
+            console.log('MARIA_193_SKU_NORMALIZATION_PASS');
             await page.locator('#guideQuestion').fill('Найди коллекцию Медан');
             console.log('MARIA_SEARCH_DEBUG',JSON.stringify(await page.evaluate(()=>({candidates:mariaCatalogCandidates('Найди коллекцию Медан').map(x=>x[1]),normalized:mariaNormalize('Найди коллекцию Медан'),quantity:/площад|расч|колич|метр|квадрат|упаков|короб|поддон/.test('найди коллекцию медан'),price:/цен|стоим|стоит|рубл|достав|налич|купить|заказ/.test('найди коллекцию медан')}))));
             await page.locator('#guideAsk').click();
