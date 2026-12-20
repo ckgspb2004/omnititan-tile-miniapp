@@ -701,7 +701,7 @@ function guideAnswer(){
   $("guidePanel").hidden=true;$("guideLaunch").hidden=false;
   return;
  }
- if(/(?:^|\\s)(?:axima|аксима|age art|эйдж арт|bobo|бобо)(?:\\s|$)/.test(q)&&!onWall&&!onFloor){
+ if(/(?:^|\s)(?:axima|аксима|age art|эйдж арт|bobo|бобо)(?:\s|$)/.test(q)&&!onWall&&!onFloor){
   const b=q.includes("slim")?"AGE ART Slim":q.includes("age art")||q.includes("эйдж арт")?"AGE ART":q.includes("bobo")||q.includes("бобо")?"BOBO":"AXIMA";
   brand=b;window.omniTileSearch="";
   if($("stageMaterialSearch"))$("stageMaterialSearch").value="";
