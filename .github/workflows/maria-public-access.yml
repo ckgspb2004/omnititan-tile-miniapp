@@ -1,0 +1,41 @@
+name: Maria public sales page access
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/maria-public-access.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify each public Maria route and actual CSS JS catalog files
+        shell: bash
+        run: |
+          set -euo pipefail
+          for base in https://ageart.com.ru/omnititan-showroom https://ckgspb2004.github.io/omnititan-tile-miniapp; do
+            ok=0
+            for i in $(seq 1 12); do
+              if curl -fLsS --max-time 15 "$base/maria.html" -o /tmp/maria-live.html &&
+                 grep -q 'Персональный подбор' /tmp/maria-live.html &&
+                 grep -q 'maria.js' /tmp/maria-live.html &&
+                 curl -fLsS --max-time 15 "$base/maria.js" -o /tmp/maria-live.js &&
+                 grep -q 'MARIA_SPEECH_ENDPOINT' /tmp/maria-live.js &&
+                 curl -fLsS --max-time 15 "$base/maria.css" -o /tmp/maria-live.css &&
+                 grep -q 'portrait-box' /tmp/maria-live.css &&
+                 curl -fLsS --max-time 15 "$base/data/official-axima-catalog.json" -o /tmp/maria-catalog.json; then
+                python3 -c 'import json;assert len(json.load(open("/tmp/maria-catalog.json"))["products"])==84'
+                ok=1
+                break
+              fi
+              sleep 5
+            done
+            if [ "$ok" != 1 ]; then
+              echo "MARIA_PUBLIC_FULL_SITE_FAIL=$base"
+              exit 1
+            fi
+            echo "MARIA_PUBLIC_FULL_SITE_PASS=$base"
+          done
