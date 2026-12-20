@@ -503,7 +503,7 @@ function guideSpeak(text=guideSteps[guideStep]){
  }
  const id=++guideSpeechRequest,synth=window.speechSynthesis;
  synth.cancel();$("guidePanel").classList.remove("is-speaking");
- const spoken=text.replace(/AGE\\s*ART\\s*Slim/gi,"Эйдж Арт Слим").replace(/AGE\\s*ART/gi,"Эйдж Арт").replace(/AXIMA/gi,"Аксима").replace(/BOBO/gi,"Бобо").replace(/OMNITITANALEX/gi,"Омнититан Алекс");
+ const spoken=text.replace(/AGE\s*ART\s*Slim/gi,"Эйдж Арт Слим").replace(/AGE\s*ART/gi,"Эйдж Арт").replace(/AXIMA/gi,"Аксима").replace(/BOBO/gi,"Бобо").replace(/OMNITITANALEX/gi,"Омнититан Алекс");
  function startSpeech(){
   if(id!==guideSpeechRequest||!guideSpeaking)return;
   const available=synth.getVoices()||[];
