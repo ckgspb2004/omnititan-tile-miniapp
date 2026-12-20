@@ -30,7 +30,7 @@ def request_local_model(prompt):
     body = json.dumps({
         "model": "qwen2.5-coder:7b",
         "messages": [
-            {"role": "system", "content": "Return ONLY a unified diff starting with --- a/index.html and +++ b/index.html. No explanation, no markdown fences. Change exactly one existing HTML button attribute."},
+            {"role": "system", "content": "Return ONLY the complete replacement <button ...> opening tag, adding one Russian aria-label attribute. Preserve every existing attribute verbatim. No explanation, markdown, or other text."},
             {"role": "user", "content": prompt}
         ],
         "stream": False,
@@ -83,23 +83,22 @@ def main():
         raise RuntimeError("NO_UNLABELED_BUTTON_FOUND")
     target = candidates[0]
     prompt = (
-        "You are editing a single-file Russian tile showroom. Return ONLY a unified diff "
-        "against index.html, with standard --- a/index.html and +++ b/index.html headers. "
-        "No markdown. Make one small, correct change. Never modify scripts, external URLs, "
-        "API keys, payment handling, or sales calculation formulas. Do not remove functionality.\n"
-        "TASK: " + task + "\nChange ONLY this exact existing button tag, preserving all other attributes. "
-        "Include a correct @@ hunk with context. Return no extra text.\n"
-        "BUTTON TAG:\n" + target + "\nSURROUNDING SOURCE:\n" + original[max(0,original.find(target)-400):original.find(target)+len(target)+400])
-    answer = request_local_model(prompt)
-    if not answer.startswith("--- a/index.html\n+++ b/index.html\n"):
-        raise RuntimeError("MODEL_OUTPUT_NOT_UNIFIED_DIFF")
-    patch = ROOT/".omnititan-ai.patch"
-    patch.write_text(answer)
+        "Return ONLY the updated opening HTML button tag. Add one concise Russian aria-label "
+        "describing the action. Preserve the original tag name and every existing attribute exactly. "
+        "No markdown, explanation, surrounding code, or other edits.\\nORIGINAL TAG:\\n" + target)
+    answer = request_local_model(prompt).strip()
+    if not re.fullmatch(r"<button\\b[^<>]{1,650}>", answer, re.I | re.S):
+        raise RuntimeError("MODEL_OUTPUT_NOT_BUTTON_TAG")
+    if "aria-label=" not in answer.lower():
+        raise RuntimeError("MODEL_MISSING_ARIA_LABEL")
+    def remove_aria(tag):
+        return re.sub(r'\\s+aria-label\\s*=\\s*(?:"[^"]*"|\\x27[^\\x27]*\\x27)', "", tag, flags=re.I)
+    if remove_aria(answer) != target:
+        raise RuntimeError("MODEL_MODIFIED_EXISTING_ATTRIBUTES")
+    if original.count(target) != 1:
+        raise RuntimeError("TARGET_NOT_UNIQUE")
+    (ROOT/"index.html").write_text(original.replace(target, answer, 1))
     try:
-        if len(answer.splitlines()) > MAX_DIFF_LINES:
-            raise RuntimeError("PATCH_TOO_LARGE")
-        run("git", "apply", "--check", "--", str(patch))
-        run("git", "apply", "--", str(patch))
         changes = run("git", "diff", "--name-only").stdout.splitlines()
         if set(changes) != ALLOWED:
             raise RuntimeError("UNAPPROVED_FILES")
@@ -133,7 +132,6 @@ def main():
                     "Requires human review and browser QA before merge; not auto-deployed."})
         print("AI_DEVELOPER_PR_CREATED", pr["html_url"])
     finally:
-        patch.unlink(missing_ok=True)
         (ROOT/"index.html").write_text(original)
 
 if __name__ == "__main__":
