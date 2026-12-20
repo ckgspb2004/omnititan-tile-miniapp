@@ -673,76 +673,94 @@ function guideSpeechButton(label,active){
 }
 // Optional speech server. Set the HTTPS endpoint on the deployed site after the VPS service is running.
 const mariaSpeechEndpoint=String(window.MARIA_SPEECH_ENDPOINT||"https://click-master.ru/omnititan-maria").trim().replace(/\/+$/,"");
-let mariaServerAudio=null,mariaLipFrame=0;
+let mariaServerAudio=null,mariaLipFrame=0,mariaAudioContext=null,mariaAudioSource=null;
+function mariaUnlockAudio(){
+ try{
+  const AudioEngine=window.AudioContext||window.webkitAudioContext;
+  if(!AudioEngine)return;
+  if(!mariaAudioContext)mariaAudioContext=new AudioEngine();
+  if(mariaAudioContext.state!=="running")mariaAudioContext.resume().catch(()=>{});
+ }catch{}
+}
+["guideVoice","guideAsk","guideMic"].forEach(id=>$(id)?.addEventListener("click",mariaUnlockAudio,{capture:true}));
 function mariaStopServerAudio(){
- if(mariaServerAudio){mariaServerAudio.pause();mariaServerAudio.src="";mariaServerAudio=null}
+ if(mariaAudioSource){try{mariaAudioSource.stop()}catch{}try{mariaAudioSource.disconnect()}catch{}mariaAudioSource=null}
+ if(mariaServerAudio){mariaServerAudio.pause();mariaServerAudio.removeAttribute("src");mariaServerAudio=null}
  if(mariaLipFrame)cancelAnimationFrame(mariaLipFrame);
  mariaLipFrame=0;
+ $("guidePanel").classList.remove("is-speaking");
  $("guidePanel").style.removeProperty("--maria-mouth-open");
 }
 async function mariaTryServerSpeech(spoken,id){
  if(!mariaSpeechEndpoint)return false;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
  try{
+  guideSpeechButton("⏳ Мария готовит ответ…",true);
   const response=await fetch(mariaSpeechEndpoint+"/api/maria/speech",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:spoken.slice(0,500)}),signal:controller.signal});
-  if(!response.ok)throw Error("Speech server unavailable");
+  if(!response.ok)throw Error("Speech server HTTP "+response.status);
   const payload=await response.json();
   if(id!==guideSpeechRequest||!guideSpeaking)return true;
   if(!payload.audio||!Array.isArray(payload.cues))throw Error("Invalid speech response");
+  const bytes=Uint8Array.from(atob(payload.audio),c=>c.charCodeAt(0));
+  const cues=payload.cues;
+  if(mariaAudioContext){
+   if(mariaAudioContext.state!=="running")await mariaAudioContext.resume();
+   const buffer=await mariaAudioContext.decodeAudioData(bytes.buffer.slice(0));
+   if(id!==guideSpeechRequest||!guideSpeaking)return true;
+   const source=mariaAudioContext.createBufferSource();
+   source.buffer=buffer;
+   source.connect(mariaAudioContext.destination);
+   const started=mariaAudioContext.currentTime;
+   mariaAudioSource=source;
+   source.onended=()=>{
+    if(id===guideSpeechRequest&&mariaAudioSource===source){
+     mariaAudioSource=null;
+     mariaStopServerAudio();
+     guideSpeechButton("🔊 Повторить ответ",false);
+    }
+   };
+   source.start(0);
+   $("guidePanel").classList.add("is-speaking");
+   guideSpeechButton("🔊 Мария говорит · остановить",true);
+   const animate=()=>{
+    if(id!==guideSpeechRequest||mariaAudioSource!==source)return;
+    const position=Math.min(cues.length-1,Math.floor((mariaAudioContext.currentTime-started)/.04));
+    $("guidePanel").style.setProperty("--maria-mouth-open",String(Math.max(.4,Number(cues[position]?.open||0)*3)));
+    mariaLipFrame=requestAnimationFrame(animate);
+   };
+   mariaLipFrame=requestAnimationFrame(animate);
+   return true;
+  }
   const audio=new Audio("data:audio/wav;base64,"+payload.audio);
   mariaServerAudio=audio;
-  const cues=payload.cues;
-  const animate=()=>{
-   if(id!==guideSpeechRequest||audio.paused||audio.ended)return;
-   const index=Math.min(cues.length-1,Math.floor(audio.currentTime/.04));
-   const level=index>=0?Number(cues[index]?.open||0):0;
-   $("guidePanel").style.setProperty("--maria-mouth-open",String(Math.max(.4,level*3)));
-   mariaLipFrame=requestAnimationFrame(animate);
-  };
-  audio.onended=()=>{if(id===guideSpeechRequest){$("guidePanel").classList.remove("is-speaking");mariaStopServerAudio()}};
+  audio.onended=()=>{if(id===guideSpeechRequest){mariaStopServerAudio();guideSpeechButton("🔊 Повторить ответ",false)}};
   await audio.play();
   if(id!==guideSpeechRequest){mariaStopServerAudio();return true}
   $("guidePanel").classList.add("is-speaking");
-  guideSpeechButton("🔊 Серверный голос",true);
+  guideSpeechButton("🔊 Мария говорит · остановить",true);
+  const animate=()=>{
+   if(id!==guideSpeechRequest||audio.paused||audio.ended)return;
+   const position=Math.min(cues.length-1,Math.floor(audio.currentTime/.04));
+   $("guidePanel").style.setProperty("--maria-mouth-open",String(Math.max(.4,Number(cues[position]?.open||0)*3)));
+   mariaLipFrame=requestAnimationFrame(animate);
+  };
   mariaLipFrame=requestAnimationFrame(animate);
   return true;
- }catch{return false}finally{clearTimeout(timer)}
+ }catch(error){
+  if(id===guideSpeechRequest){mariaStopServerAudio();guideSpeechButton("🔇 Голос Марии недоступен · повторить",false)}
+  return false;
+ }finally{clearTimeout(timer)}
 }
 function guideSpeak(text=guideSteps[guideStep]){
  if(!guideSpeaking)return;
- if(!mariaSpeechEndpoint&&(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))){
-  guideSpeaking=false;guideSpeechButton("🔇 Озвучка недоступна",false);return;
- }
- const id=++guideSpeechRequest,synth=window.speechSynthesis;
- mariaStopServerAudio();synth?.cancel();$("guidePanel").classList.remove("is-speaking");
- const spoken=text.replace(/AGE\s*ART\s*Slim/gi,"Эйдж Арт Слим").replace(/AGE\s*ART/gi,"Эйдж Арт").replace(/AXIMA/gi,"Аксима").replace(/BOBO/gi,"Бобо").replace(/OMNITITANALEX/gi,"Омнититан Алекс");
- function startSpeech(){
-  if(id!==guideSpeechRequest||!guideSpeaking)return;
-  const available=synth.getVoices()||[];
-  const russian=available.filter(v=>/^ru(?:-|_)/i.test(v.lang));
-  const selected=russian.find(v=>/milena|ирина|irina|tatyana|elena|anna|female|жен/i.test(v.name))||russian.find(v=>v.localService)||russian[0]||null;
-  if(!selected){guideSpeaking=false;guideSpeechButton("🔇 Русский голос недоступен",false);return;}
-  const u=new SpeechSynthesisUtterance(spoken);
-  u.lang="ru-RU";u.rate=.92;u.pitch=1;u.volume=1;
-  if(selected)u.voice=selected;
-  let started=false;
-  u.onstart=()=>{if(id!==guideSpeechRequest)return;started=true;$("guidePanel").classList.add("is-speaking");guideSpeechButton("🔊 Голос включён",true)};
-  u.onend=()=>{if(id===guideSpeechRequest)$("guidePanel").classList.remove("is-speaking")};
-  u.onerror=()=>{if(id!==guideSpeechRequest)return;$("guidePanel").classList.remove("is-speaking");if(!started){guideSpeaking=false;guideSpeechButton("🔊 Нажмите для голоса",false);$("guideText").textContent=text+" Для озвучивания нажмите «Включить голос»."}};
-  try{synth.speak(u);if(synth.paused)synth.resume()}catch{guideSpeaking=false;guideSpeechButton("🔊 Нажмите для голоса",false)}
- }
- if(mariaSpeechEndpoint){mariaTryServerSpeech(spoken,id).then(ok=>{if(!ok&&id===guideSpeechRequest&&guideSpeaking){if(synth&&"SpeechSynthesisUtterance" in window)startSpeech();else{guideSpeaking=false;guideSpeechButton("🔇 Озвучка недоступна",false)}}});return}
- // Browsers (especially Safari) can populate voices asynchronously.
- // Wait briefly for the Russian voice list instead of declaring it unavailable immediately.
- if(!(synth.getVoices()||[]).length){
-  let resolved=false;
-  const onVoices=()=>{
-   if(resolved||id!==guideSpeechRequest)return;
-   if((synth.getVoices()||[]).length){resolved=true;synth.removeEventListener("voiceschanged",onVoices);startSpeech()}
-  };
-  synth.addEventListener("voiceschanged",onVoices);
-  setTimeout(()=>{if(resolved)return;resolved=true;synth.removeEventListener("voiceschanged",onVoices);if(id===guideSpeechRequest)startSpeech()},1500);
- }else startSpeech();
+ const id=++guideSpeechRequest;
+ mariaStopServerAudio();
+ window.speechSynthesis?.cancel();
+ const spoken=text.replace(/AGE\\s*ART\\s*Slim/gi,"Эйдж Арт Слим").replace(/AGE\\s*ART/gi,"Эйдж Арт").replace(/AXIMA/gi,"Аксима").replace(/BOBO/gi,"Бобо").replace(/OMNITITANALEX/gi,"Омнититан Алекс");
+ if(!mariaSpeechEndpoint){guideSpeaking=false;guideSpeechButton("🔇 Серверный голос не настроен",false);return}
+ mariaTryServerSpeech(spoken,id).then(ok=>{
+  if(!ok&&id===guideSpeechRequest)guideSpeaking=false;
+ });
 }
 function guideRender(){document.getElementById("guideText").textContent=guideSteps[guideStep];document.getElementById("guideBack").disabled=guideStep===0;document.getElementById("guideNext").textContent=guideStep===guideSteps.length-1?"Оформить заявку →":"Дальше →";guideSpeak()}
 document.getElementById("guideLaunch").addEventListener("click",()=>{document.getElementById("guidePanel").hidden=false;document.getElementById("guideLaunch").hidden=true;guideRender()});
