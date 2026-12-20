@@ -1,0 +1,27 @@
+name: Public OMNITITANALEX direct-link verification
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/public-link-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Test publicly accessible links and full HTML
+        shell: bash
+        run: |
+          set -euo pipefail
+          for url in             https://ckgspb2004.github.io/omnititan-tile-miniapp/             https://raw.githack.com/ckgspb2004/omnititan-tile-miniapp/main/index.html             https://click-master.ru/omnititan-showroom/             https://ageart.com.ru/omnititan-showroom/; do
+            echo "URL=$url"
+            status="$(curl -LsS --connect-timeout 8 --max-time 20 -o /tmp/omnititan-public.html -w '%{http_code}' "$url" || true)"
+            echo "HTTP_STATUS=$status"
+            if [ "$status" = 200 ] && grep -q 'OMNITITANALEX' /tmp/omnititan-public.html; then
+              echo "PUBLIC_HTML_PASS=$url"
+            else
+              echo "PUBLIC_HTML_NOT_READY=$url"
+            fi
+          done
