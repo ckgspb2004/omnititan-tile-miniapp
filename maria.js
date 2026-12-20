@@ -108,6 +108,8 @@ $("tileUpload").addEventListener("change",e=>loadUploadedImage(e.target.files?.[
 $("demoBathroom").addEventListener("click",()=>updateScene("assets/bathroom-preview.webp"));
 $("demoLiving").addEventListener("click",()=>updateScene("assets/hero-interior.webp"));
 $("backToCatalog").addEventListener("click",()=>switchTo("catalogSection"));
+$("roomChooseWall").addEventListener("click",()=>{switchSurface("wall");switchTo("catalogSection");renderProducts()});
+$("roomChooseFloor").addEventListener("click",()=>{switchSurface("floor");switchTo("catalogSection");renderProducts()});
 function areaPieces(p,area,reserve){
  if(!p)return null;
  const fmt=parseFormat(p);if(!fmt)return null;
