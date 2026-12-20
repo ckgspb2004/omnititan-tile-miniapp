@@ -587,10 +587,9 @@ $("shareInquiry").addEventListener("click",async()=>{
     try{const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(blob){const file=new File([blob],"omnititan-preview.png",{type:"image/png"});if(navigator.canShare({files:[file]}))payload.files=[file]}}catch{}
    }
    await navigator.share(payload);
-   $("copyStatus").textContent="Выберите получателя в меню отправки. Передача менеджеру подтверждается только после отправки.";
+   $("copyStatus").textContent="Системное меню отправки завершено. Получение заявки менеджером не подтверждено.";
   }else{
-   window.open("https://t.me/share/url?url="+encodeURIComponent(url)+"&text="+encodeURIComponent(message),"_blank","noopener,noreferrer");
-   $("copyStatus").textContent="Telegram открыл меню отправки. Выберите получателя и отправьте заявку.";
+   $("copyStatus").textContent="На этом устройстве нет системной отправки. Скопируйте запрос и вставьте его в чат Telegram вручную. Заявка ещё не отправлена.";
   }
  }catch(e){if(e?.name!=="AbortError")$("copyStatus").textContent="Не удалось открыть отправку. Скопируйте текст заявки."}
 });
