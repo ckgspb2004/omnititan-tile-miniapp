@@ -1,0 +1,33 @@
+name: Publish Maria introduction video
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-maria-video.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download verified Maria greeting video
+        env:
+          VIDEO_SOURCE: 'https://files2.heygen.ai/aws_pacific/avatar_tmp/7abf03fa097742b89efff3c7d4e85037/cee423ff94c2e1c0c59a1bfab08fb195.mp4?Expires=1798416000&Signature=hg851sJZcxl4JyYA-glPQAsEn2cQOdyFvVc6geTrzWfW7Ym7A3-obFvKMaqSPefAXQ6-b38gNMopV0HxmFU5pcOZ1gHgPH4GXb6PtYU-vUCikhbQWr8dJUeZxQge1NaG0F7S0p9HjJtFD-~PyFkYRWIbcabGcfoTeEFmxh-5LQMoXqTwVo3sRlcM1EBEbuioWwgmHQxNkCuxZN-H9nOEr5ziESGpvJJ9g4vuUoCmJYQbGkxxbX6Ki8NJau0mQNH13nnRHmUawGdgK2k8eVVxMxbb06pu~fYi2wX3sMgailY4LEiNKzOCH4zbBbfxhR72I7lniAO-yX9~QxIQVfIQ9g__&Key-Pair-Id=K3H8X2ML80PLF9'
+        run: |
+          python3 - <<'PY'
+          import os,requests,pathlib
+          r=requests.get(os.environ['VIDEO_SOURCE'],timeout=90)
+          r.raise_for_status()
+          data=r.content
+          if not data[4:8]==b'ftyp' or len(data)<50000:raise SystemExit('Invalid mp4')
+          path=pathlib.Path('assets/maria-intro.mp4')
+          path.parent.mkdir(parents=True,exist_ok=True)
+          path.write_bytes(data)
+          print('MARIA_VIDEO_BYTES',len(data))
+          PY
+          git config user.name "OmniTitan video publisher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/maria-intro.mp4
+          git diff --cached --quiet || (git commit -m "Publish self-hosted Maria Russian video greeting" && git push)
