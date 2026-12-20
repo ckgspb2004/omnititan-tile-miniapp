@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071526">
+<meta name="description" content="Мария — консультант по керамограниту OMNITITANALEX. Подбор коллекций, примерка на стены и пол, расчёт плитки и заявка.">
+<title>Мария — подбор керамогранита | OMNITITANALEX</title>
+<link rel="stylesheet" href="maria.css">
+<script src="maria.js" defer></script>
+</head>
+<body>
+<header class="mast">
+ <a class="logo" href="./"><span class="logo-mark">O</span><span>OMNITITANALEX<small>Цифровой шоурум керамогранита</small></span></a>
+ <span class="work-label"><span class="live-dot"></span> Мария · онлайн-подбор</span>
+</header>
+<main class="shell">
+ <section class="intro">
+  <div><span class="eyebrow">Персональный подбор</span><h1>Выберите плитку.<br><em>Увидьте результат.</em></h1><p>Мария поможет выбрать коллекции для пола и стен, подготовить визуализацию и рассчитать количество. Цена и наличие подтверждаются менеджером.</p></div>
+  <div class="intro-meta"><strong id="catalogCountTop">Каталог загружается</strong><span>AXIMA · AGE ART · AGE ART Slim · BOBO</span></div>
+ </section>
+ <div class="work-layout">
+ <section class="assistant" aria-label="Консультант Мария">
+  <div class="assistant-head">
+   <div class="portrait-box" id="mariaPortraitBox">
+    <img src="assets/maria-portrait.webp" alt="Мария — виртуальный консультант" id="mariaPortrait" width="480" height="698">
+    <video id="mariaIntroVideo" playsinline preload="metadata" poster="assets/maria-portrait.webp"><source src="assets/maria-intro.mp4" type="video/mp4"></video>
+    <div class="sound-bars" id="soundBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+   </div>
+   <div class="assistant-info"><div class="online">● Виртуальный консультант</div><h2>Мария</h2><p>Подберу материал для вашего интерьера</p><button type="button" class="video-button" id="playIntro">▶ Посмотреть приветствие</button></div>
+  </div>
+  <div class="chat-log" id="chatLog" role="log" aria-live="polite"><div class="message from-maria">Здравствуйте! Я Мария. Для какой комнаты выбираете плитку? Можем начать с ванной, кухни или гостиной — либо сразу открыть каталог.</div></div>
+  <div class="suggestions" id="suggestions" role="group" aria-label="Быстрые действия">
+   <button type="button" data-say="Хочу плитку в ванную">Ванная</button>
+   <button type="button" data-say="Хочу светлую плитку">Светлая плитка</button>
+   <button type="button" data-say="Покажи каталог">Каталог</button>
+   <button type="button" data-say="Рассчитать плитку">Расчёт</button>
+  </div>
+  <div class="chat-composer">
+   <label class="sr-only" for="chatQuestion">Вопрос Марии</label>
+   <input id="chatQuestion" maxlength="250" placeholder="Например, подбери плитку на пол…">
+   <button type="button" id="microphone" class="icon-button" aria-label="Задать вопрос голосом" title="Задать вопрос голосом">🎙</button>
+   <button type="button" id="sendQuestion" class="send-button" aria-label="Отправить вопрос">➤</button>
+  </div>
+  <div class="voice-footer"><button type="button" id="toggleVoice" aria-pressed="false">🔊 Озвучивать ответы</button><span id="voiceStatus" role="status">Ответы доступны текстом</span></div>
+ </section>
+ <section class="workspace" aria-label="Подбор и визуализация">
+  <div class="workspace-tabs" role="tablist" aria-label="Шаги подбора">
+   <button type="button" data-target="catalogSection" class="active" aria-selected="true">1. Коллекции</button>
+   <button type="button" data-target="roomSection" aria-selected="false">2. Примерка</button>
+   <button type="button" data-target="calcSection" aria-selected="false">3. Расчёт</button>
+  </div>
+  <section class="workspace-section active" id="catalogSection">
+   <div class="section-heading"><div><span class="eyebrow">Реальный ассортимент</span><h2>Выберите коллекцию</h2></div><span id="catalogueCount" class="count">Загрузка…</span></div>
+   <div class="search-bar"><input id="catalogSearch" type="search" placeholder="Название, артикул или оттенок" aria-label="Поиск коллекции"><select id="brandSelect" aria-label="Бренд"><option value="all">Все бренды</option><option>AXIMA</option><option>AGE ART</option><option>AGE ART Slim</option><option>BOBO</option></select></div>
+   <div class="surface-controls"><span>Примерить на:</span><button type="button" id="chooseFloor" aria-pressed="true">Пол</button><button type="button" id="chooseWall" aria-pressed="false">Стены</button></div>
+   <div class="catalog-grid" id="products"><p class="loading">Получаю проверенные позиции каталога…</p></div>
+   <button type="button" class="more" id="loadMore" hidden>Показать ещё</button>
+  </section>
+  <section class="workspace-section" id="roomSection">
+   <div class="section-heading"><div><span class="eyebrow">Предварительная визуализация</span><h2>Посмотрите в комнате</h2></div></div>
+   <div class="room-canvas"><canvas id="roomPreview" width="900" height="610" role="img" aria-label="Предварительная примерка на стене и полу"></canvas><span class="preview-stamp">ЭСКИЗ · НЕ ФОТОРЕАЛИСТИЧНЫЙ РЕНДЕР</span></div>
+   <div class="selection-summary"><div><span>Пол</span><strong id="floorChosen">Не выбран</strong></div><div><span>Стены</span><strong id="wallChosen">Не выбраны</strong></div></div>
+   <div class="preview-tools"><button type="button" id="demoBathroom">Ванная</button><button type="button" id="demoLiving">Гостиная</button><label class="upload-button">Загрузить фото комнаты<input type="file" id="roomUpload" accept="image/jpeg,image/png,image/webp" hidden></label></div>
+   <div class="preview-tools"><span class="tool-label">Точная фактура:</span><label class="upload-button">Фото поверхности плитки<input type="file" id="tileUpload" accept="image/jpeg,image/png,image/webp" hidden></label><button type="button" id="backToCatalog">Выбрать другую плитку</button></div>
+   <p class="fineprint">Изображения из каталога поставщика могут показывать интерьер, а не бесшовную текстуру. Примерка служит для предварительного подбора. Точный рисунок проверяйте по живому образцу.</p>
+  </section>
+  <section class="workspace-section" id="calcSection">
+   <div class="section-heading"><div><span class="eyebrow">Автоматический расчёт</span><h2>Сколько плитки нужно?</h2></div></div>
+   <div class="dimensions">
+    <label>Длина комнаты, м<input type="number" id="length" min="0.1" max="100" step="0.1" value="4"></label>
+    <label>Ширина, м<input type="number" id="width" min="0.1" max="100" step="0.1" value="3"></label>
+    <label>Высота, м<input type="number" id="height" min="0.1" max="20" step="0.1" value="2.5"></label>
+    <label>Проёмы на стенах, м²<input type="number" id="openings" min="0" max="300" step="0.1" value="2"></label>
+    <label>Запас на подрезку, %<input type="number" id="reserve" min="0" max="50" step="1" value="10"></label>
+   </div>
+   <div class="estimates"><div><span>Пол</span><strong id="floorArea">—</strong><p id="floorPieces">Выберите плитку</p></div><div><span>Стены</span><strong id="wallArea">—</strong><p id="wallPieces">Выберите плитку</p></div></div>
+   <p class="fineprint">Количество округляется вверх до полных штук и упаковок, если в каталоге указана фасовка. Итоговая цена, тон, калибр и наличие — после подтверждения менеджером.</p>
+   <button type="button" class="primary-action" id="prepareQuote">Подготовить запрос менеджеру</button>
+  </section>
+ </section>
+ </div>
+ <section class="quote-section" id="quoteSection" hidden><div class="section-heading"><div><span class="eyebrow">Готовый запрос</span><h2>Отправить менеджеру</h2></div></div><textarea id="quoteText" rows="9" aria-label="Текст заявки"></textarea><div class="preview-tools"><button type="button" id="copyQuote" class="primary-action">Скопировать запрос</button><button type="button" id="shareQuote">Поделиться</button><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer" class="link-button">Открыть Telegram-бота</a></div><p class="fineprint" id="quoteStatus">Заявка не отправляется автоматически. Скопируйте её или передайте через Telegram.</p></section>
+ <footer class="footer">OMNITITANALEX · Цифровой помощник. Это виртуальная система подбора, а не живой человек. Видеоприветствие записано заранее; ответы синтезируются отдельно. Данные о цене и наличии не выдумываются.</footer>
+</main>
+</body></html>
