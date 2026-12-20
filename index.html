@@ -610,6 +610,37 @@ $("guideMic").addEventListener("click",()=>{
   document.getElementById("guideAsk")?.click();
  }));
 })();
+</script><style id="maria-video-clarity-20261220">
+.guide-panel .guide-portrait{cursor:pointer}
+.guide-panel .maria-intro-play{background:#0876db;box-shadow:0 4px 18px #0876db55;font-weight:750}
+.guide-panel .guide-portrait:after{content:"▶ Нажмите: Мария говорит на видео";position:absolute;left:10px;bottom:10px;background:#061c32df;color:white;padding:8px 11px;border-radius:8px;font-size:12px;pointer-events:none}
+.guide-panel .guide-portrait.video-playing:after{content:"Видеоприветствие со звуком"}
+</style>
+<script id="maria-video-voice-ux-20261220">
+(function(){
+ const btn=document.getElementById("mariaIntroPlay"),portrait=document.querySelector("#guidePanel .guide-portrait");
+ const voice=document.getElementById("guideVoice"),video=document.getElementById("mariaIntroVideo");
+ const note=document.querySelector("#guidePanel .guide-disclosure");
+ if(!btn||!portrait||!voice||!video)return;
+ btn.textContent="▶ Посмотреть и послушать Марию";
+ btn.setAttribute("aria-label","Запустить видеоприветствие с синхронным русским голосом и движением губ");
+ portrait.addEventListener("click",()=>btn.click());
+ voice.addEventListener("click",function(e){
+  // Do not send the introductory greeting to unreliable iOS browser TTS:
+  // Use the existing lip-synced video and its native audio track instead.
+  if(typeof guideStep!=="undefined"&&guideStep===0){
+    e.preventDefault();e.stopImmediatePropagation();
+    if(video.paused)btn.click();else btn.click();
+  }
+ },true);
+ const next=document.getElementById("guideNext");
+ next?.addEventListener("click",()=>{
+   if(typeof guideStep!=="undefined"&&guideStep>0){
+     voice.textContent="🔊 Голос устройства (без синхронизации губ)";
+   }
+ });
+ if(note)note.textContent="Кнопка видеоприветствия запускает записанное видео со звуком и движением губ. Ответы на вопросы пока текстовые или озвучиваются голосом устройства; полноценный разговорный видеоаватар не подключён.";
+})();
 </script><script id="maria-recorded-video-controller-20261220">
 (function(){
  const video=document.getElementById("mariaIntroVideo"),btn=document.getElementById("mariaIntroPlay");
