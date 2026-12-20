@@ -343,10 +343,10 @@ function loadSelectedTileTexture(){
   region.textureKind="not-verified";
  }
  region.enabled=Boolean(region.src);
- const src=region.src,request=++selectedTileRequest,im=new Image();
+ const src=region.src,request=(region.requestId||0)+1,im=new Image();region.requestId=request;
  if(!src){region.image=null;draw();updateSurfaceSummary();return}
- im.onload=()=>{if(request!==selectedTileRequest)return;region.image=im;selectedTileTexture=im;original=false;draw();updateSurfaceSummary();renderSampleChoices()};
- im.onerror=()=>{if(request!==selectedTileRequest)return;region.image=null;selectedTileTexture=null;draw();updateSurfaceSummary()};
+ im.onload=()=>{if(request!==region.requestId)return;region.image=im;selectedTileTexture=im;original=false;draw();updateSurfaceSummary();renderSampleChoices()};
+ im.onerror=()=>{if(request!==region.requestId)return;region.image=null;selectedTileTexture=null;draw();updateSurfaceSummary()};
  im.src=src;original=false;draw();updateSurfaceSummary();
 }
 function mariaTileCaption(p){
