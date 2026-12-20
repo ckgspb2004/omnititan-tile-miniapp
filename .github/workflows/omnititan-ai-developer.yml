@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/omnititan-ai-developer.yml'
+      - 'scripts/ai_developer.py'
 permissions:
   contents: write
   pull-requests: write
@@ -13,7 +14,7 @@ concurrency:
 jobs:
   develop:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
