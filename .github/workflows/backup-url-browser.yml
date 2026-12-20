@@ -1,0 +1,55 @@
+name: Public backup URL real-browser check
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/backup-url-browser.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Verify real remote link, controls, catalog and interior
+        shell: bash
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const b=await chromium.launch({headless:true,args:['--no-sandbox']});
+            const page=await b.newPage({viewport:{width:1280,height:850}});
+            const exceptions=[];
+            page.on('pageerror',e=>exceptions.push(String(e)));
+            const response=await page.goto('https://raw.githack.com/ckgspb2004/omnititan-tile-miniapp/main/index.html?guide=off',{waitUntil:'domcontentloaded',timeout:30000});
+            if(response.status()!==200)throw Error('Public backup returned '+response.status());
+            console.log('PUBLIC_BACKUP_HTTPS_200_PASS');
+            await page.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'),{timeout:30000});
+            console.log('PUBLIC_BACKUP_193_CATALOG_PASS');
+            await page.locator('#catalogueSearch').fill('Медан');
+            if(!await page.locator('#catalogueCount').innerText().then(x=>!x.includes('из 0 позиций')))throw Error('Search did not find Medan');
+            await page.locator('#products .product').first().click();
+            if(!await page.locator('#tileDetail').evaluate(x=>x.open))throw Error('Product detail failed');
+            await page.locator('#tileDetailFloor').click();
+            await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0,{timeout:15000});
+            console.log('PUBLIC_BACKUP_SELECT_FLOOR_PASS');
+            await page.locator('#guideLaunch').click();
+            await page.locator('#guideQuestion').fill('Рассчитать количество плитки');
+            await page.locator('#guideAsk').click();
+            if(!await page.locator('#guideText').innerText().then(x=>x.includes('калькулятор')))throw Error('Maria reply failed');
+            console.log('PUBLIC_BACKUP_MARIA_DIALOG_PASS');
+            await page.locator('#guideClose').click();
+            await page.locator('#length').fill('4');
+            await page.locator('#width').fill('3');
+            if(!await page.locator('#calcResult').innerText().then(x=>x.length>2))throw Error('Calculator output empty');
+            if(exceptions.length)throw Error('Browser JS errors: '+exceptions.join(' | '));
+            console.log('PUBLIC_BACKUP_BROWSER_FUNCTIONS_PASS');
+            await b.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
