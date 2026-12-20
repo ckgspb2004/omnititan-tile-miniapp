@@ -40,8 +40,8 @@ jobs:
               throw error;
             }
             console.log('PUBLIC_BACKUP_193_CATALOG_PASS');
-            await page.locator('#catalogueSearch').fill('Медан');
-            if(!await page.locator('#catalogueCount').innerText().then(x=>!x.includes('из 0 позиций')))throw Error('Search did not find Medan');
+            await page.locator('#catalogueSearch').fill('эйдж арт');
+            if(!await page.locator('#catalogueCount').innerText().then(x=>x.includes('103 позиции')))throw Error('Russian AGE ART search did not find 103 products');
             await page.locator('#products .product').first().click();
             if(!await page.locator('#tileDetail').evaluate(x=>x.open))throw Error('Product detail failed');
             await page.locator('#tileDetailFloor').click();
