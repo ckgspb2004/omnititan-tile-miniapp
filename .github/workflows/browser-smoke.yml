@@ -86,6 +86,19 @@ jobs:
             console.log('MARIA_VIDEO_AUDIO_PLAYBACK_PASS');
             await page.locator('#mariaIntroPlay').click();
             if(!(await page.locator('#guidePanel').isVisible()))throw Error('Maria dialogue panel missing');
+            // Maria must make a visible floor and wall preview, not just text.
+            await page.locator('#guideQuestion').fill('на пол');
+            await page.locator('#guideAsk').click();
+            await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0&&document.querySelector('#guidePanel').hidden);
+            if(await page.locator('#surfaceFloor').getAttribute('aria-pressed')!=='true')throw Error('Maria floor command did not select floor');
+            await page.locator('#guideLaunch').click();
+            await page.locator('#guideQuestion').fill('на стену');
+            await page.locator('#guideAsk').click();
+            await page.waitForFunction(()=>regionStates.wall.enabled&&regionStates.wall.image?.naturalWidth>0&&document.querySelector('#guidePanel').hidden);
+            if(await page.locator('#surfaceWall').getAttribute('aria-pressed')!=='true')throw Error('Maria wall command did not select wall');
+            if(!await page.evaluate(()=>regionStates.floor.enabled&&regionStates.wall.enabled))throw Error('Maria lost one of two surfaces');
+            console.log('MARIA_FLOOR_WALL_TEXT_COMMANDS_PASS');
+            await page.locator('#guideLaunch').click();
             await page.locator('[data-maria-action="order"]').click();
             if(!(await page.locator('#inquiryDialog').evaluate(el=>el.open)))throw Error('Sales action did not open inquiry');
             const quote=await page.locator('#inquiryMessage').inputValue();
@@ -107,6 +120,10 @@ jobs:
             const mobileErrors=[];mobile.on('pageerror',e=>mobileErrors.push(String(e)));
             await mobile.goto('http://127.0.0.1:8765/?guide=off',{waitUntil:'networkidle'});
             await mobile.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'));
+            await mobile.locator('#guideQuestion').fill('на стену');
+            await mobile.locator('#guideAsk').click();
+            await mobile.waitForFunction(()=>regionStates.wall.enabled&&regionStates.wall.image?.naturalWidth>0&&document.querySelector('#guidePanel').hidden);
+            console.log('MARIA_MOBILE_WALL_COMMAND_PASS');
             await mobile.locator('#photo').setInputFiles('assets/bathroom-preview.webp');
             await mobile.waitForFunction(()=>image?.naturalWidth>0&&image.src.startsWith('data:image/'));
             await mobile.locator('#sampleChoices button').first().click();
