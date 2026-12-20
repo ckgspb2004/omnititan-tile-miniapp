@@ -77,6 +77,17 @@ jobs:
             if(!await page.locator('#inquiryDialog').evaluate(el=>el.open))throw Error('Maria price enquiry did not open quote');
             await page.locator('#inquiryDialog').evaluate(el=>el.close());
             console.log('MARIA_PRICE_INTENT_QA_PASS');
+            if(!await page.locator('#guidePanel').isVisible())await page.locator('#guideLaunch').click();
+            await page.locator('#guideQuestion').fill('Найди коллекцию Медан');
+            await page.locator('#guideAsk').click();
+            if(!await page.locator('#guideText').innerText().then(x=>x.includes('Медан')))throw Error('Maria catalogue grounded search failed');
+            await page.locator('#guideQuestion').fill('1');
+            await page.locator('#guideAsk').click();
+            if(!await page.locator('#guideText').innerText().then(x=>x.includes('Куда примерить')))throw Error('Maria missing follow-up surface question');
+            await page.locator('#guideQuestion').fill('на стену');
+            await page.locator('#guideAsk').click();
+            if(!await page.evaluate(()=>regionStates.wall.enabled&&regionStates.wall.key.includes('Медан')))throw Error('Maria multi-turn tile selection failed');
+            console.log('MARIA_CATALOG_MULTI_TURN_QA_PASS');
 
             if(await page.locator('#guidePanel').isVisible())await page.locator('#guideClose').click();
             console.log('SKU_SELECT_UPDATES_FLOOR_PASS');
