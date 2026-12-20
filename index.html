@@ -710,7 +710,70 @@ function mariaShowSurface(type){
  window.speechSynthesis?.cancel();
  $("studio").scrollIntoView({behavior:"smooth",block:"start"});
 }
+// Stateful, catalogue-grounded assistant: no invented prices, stock or material properties.
+const mariaConversation={surface:null,shortlist:[],lastBrand:null};
+function mariaConversationReply(message){
+ $("guideText").textContent=message;
+ guideSpeaking=true;guideSpeechButton("🔊 Запуск голоса…",true);
+ guideSpeak(message);$("guideQuestion").value="";
+}
+function mariaNormalize(value){
+ return String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[×хx]/g,"x").replace(/[^a-zа-я0-9]+/g," ").trim();
+}
+function mariaCatalogCandidates(query){
+ const tokens=mariaNormalize(query).split(" ").filter(x=>x.length>=3&&!["плитку","плитка","плитки","стены","стену","полу","полы","керамогранит","коллекция","коллекцию","покажи","найди","хочу","нужно","формат","размер"].includes(x));
+ const brands=/эйдж арт слим|age art slim/.test(query)?"AGE ART Slim":/эйдж арт|age art/.test(query)?"AGE ART":/аксима|axima/.test(query)?"AXIMA":/бобо|bobo/.test(query)?"BOBO":null;
+ const meaningful=tokens.filter(x=>!["аксима","axima","эйдж","арт","age","art","slim","слим","bobo","бобо"].includes(x));
+ if(!meaningful.length)return [];
+ return products.map(p=>{
+  const title=mariaNormalize(p[1]),brand=mariaNormalize(p[0]);
+  const matches=meaningful.filter(t=>title.includes(t));
+  const score=matches.length*3+(title===meaningful.join(" ")?8:0)+(brands===p[0]?2:0);
+  return {p,score,matches:matches.length};
+ }).filter(x=>x.matches>0&&(!brands||x.p[0]===brands)).sort((a,b)=>b.score-a.score).slice(0,5).map(x=>x.p);
+}
+function mariaHandleConversation(raw){
+ const q=mariaNormalize(raw);
+ if(!q)return false;
+ const quantity=/площад|расч|колич|метр|квадрат|упаков|короб|поддон/.test(q)||(/сколько|скольк/.test(q)&&!/стоит|цен|рубл|достав/.test(q));
+ const price=/цен|стоим|стоит|рубл|достав|налич|купить|заказ/.test(q);
+ if(quantity||price)return false;
+ const surface=/стен|фартук/.test(q)?"wall":/(?:^| )пол(?: |$)|напольн|полы|пола|полу/.test(q)?"floor":null;
+ if(surface)mariaConversation.surface=surface;
+ const selected=q.match(/^(?:вариант |номер |выбираю |беру |покажи )?([1-5])(?: |$)/);
+ if(selected&&mariaConversation.shortlist.length){
+  const p=mariaConversation.shortlist[Number(selected[1])-1];
+  if(!p){mariaConversationReply("В списке нет такого номера. Выберите номер от одного до "+mariaConversation.shortlist.length+".");return true}
+  if(!mariaConversation.surface){mariaConversationReply("Вы выбрали "+p[1]+". Куда примерить плитку: на пол или на стену?");mariaConversation.shortlist=[p];return true}
+  mariaActivateTile(p,mariaConversation.surface);
+  mariaConversationReply("Выбрана "+p[1]+", "+p[0]+", "+p[2]+". Открыла примерку на "+(mariaConversation.surface==="wall"?"стене":"полу")+". Изображение предварительное. Для расчёта спросите «сколько нужно плитки».");
+  $("guidePanel").hidden=true;$("guideLaunch").hidden=false;
+  return true;
+ }
+ if(mariaConversation.shortlist.length===1&&surface){
+  const p=mariaConversation.shortlist[0];
+  mariaActivateTile(p,surface);
+  mariaConversationReply("Выбрана "+p[1]+". Открыла примерку. Для точного рисунка потребуется фотография поверхности плитки.");
+  $("guidePanel").hidden=true;$("guideLaunch").hidden=false;
+  return true;
+ }
+ const candidates=mariaCatalogCandidates(raw);
+ if(candidates.length&&(/найди|покажи|подбер|ищ|хочу|коллекц|плитк|керамогранит|модель|артикул/.test(q)||surface)){
+  mariaConversation.shortlist=candidates;
+  const lines=candidates.map((p,i)=>(i+1)+". "+p[0]+" — "+p[1]+", "+p[2]);
+  mariaConversationReply("Нашла в каталоге "+candidates.length+" "+(candidates.length===1?"позицию":"позиций")+": "+lines.join("; ")+". Назовите номер варианта и "+(mariaConversation.surface?"я открою примерку.":"уточните: на пол или на стену."));
+  return true;
+ }
+ if(/что ты умеешь|возможност|помощниц|консультант/.test(q)){
+  mariaConversationReply("Я помогу найти коллекцию из каталога, выбрать плитку для пола и стен, открыть примерку в комнате, рассчитать площадь и количество и отправить запрос менеджеру. Цены и наличие уточняются у менеджера.");
+  return true;
+ }
+ if(/спасибо|благодар/.test(q)){mariaConversationReply("Пожалуйста! Можем подобрать коллекцию, примерить её в комнате или рассчитать количество.");return true}
+ return false;
+}
 function guideAnswer(){
+ const rawQuestion=$("guideQuestion").value.trim();
+ if(mariaHandleConversation(rawQuestion))return;
  const q=$("guideQuestion").value.trim().toLocaleLowerCase("ru");if(!q)return;
  const onWall=/стен|фартук|вертикал/.test(q),onFloor=/(?:^|[^а-яё])пол(?:$|[^а-яё])|напольн|полы|пола|полу/.test(q);
  const found=products.filter(p=>p[1]&&p[1].toLocaleLowerCase("ru").length>=4&&q.includes(p[1].toLocaleLowerCase("ru")));
