@@ -892,7 +892,7 @@ function guideAnswer(){
   mariaConversationReply("Поняла, вам нравится такое оформление. Уточните, пожалуйста, плитка нужна на пол или на стены? Покажу варианты из нашего каталога.");
   return;
  }
- let reply="Я помогу подобрать коллекцию под вашу комнату. Расскажите, какой цвет нравится, или назовите артикул — покажу примерку.";
+ let reply="Давайте подберём плитку под ваш интерьер. Для какой комнаты выбираем и какие оттенки вам нравятся? Я предложу коллекции из каталога и помогу сравнить их.";
  if(/площад|расч|колич|метр|квадрат|упаков|короб|поддон/.test(q)||(/сколько|скольк/.test(q)&&!/стоит|цен|рубл|₽|достав/.test(q))){
   mariaOpenCalculation();
   reply="Открыла калькулятор. Укажите длину, ширину, высоту, проёмы и запас. Для пола и стен можно выбрать разные форматы плитки. Расчёт покажет площадь и количество штук.";
@@ -916,7 +916,7 @@ function guideAnswer(){
   $("catalogue").scrollIntoView({behavior:"smooth"});
   reply="В каталоге представлены Аксима, Эйдж Арт, Эйдж Арт Слим и Бобо. Выберите карточку товара. Для примерки точного рисунка понадобится фотография самой плитки, а не интерьерное фото.";
  }else if(/не понят|помог|сложно|как/.test(q)){
-  guideStep=0;reply="Я помогу. Нажмите «Дальше», и мы пройдём все действия по одному. Начните с выбора плитки.";
+  guideStep=0;reply="Конечно, помогу. Скажите, какую комнату оформляем и что вам нравится: светлый камень, тёплые оттенки или современный бетон?";
  }
  $("guideText").textContent=reply;
  // A submitted question is an explicit user gesture: answer aloud when a Russian voice is available.
@@ -978,7 +978,7 @@ $("guideMic").addEventListener("click",()=>{
  const note=document.querySelector("#guidePanel .guide-disclosure");
  if(!btn||!portrait||!voice||!video)return;
  btn.textContent="▶ Посмотреть и послушать Марию";
- btn.setAttribute("aria-label","Запустить видеоприветствие с синхронным русским голосом и движением губ");
+ btn.setAttribute("aria-label","Воспроизвести записанное видеоприветствие Марии со звуком");
  portrait.addEventListener("click",()=>btn.click());
  voice.addEventListener("click",function(e){
   // Do not send the introductory greeting to unreliable iOS browser TTS:
