@@ -223,6 +223,14 @@ body{background:#080b11}.shell{max-width:1550px;padding:0 32px}.top{background:#
 .guide-panel .maria-intro-play{position:absolute;top:174px;left:16px;z-index:3;border:1px solid #8ccaff;background:#08213bdc;color:white;border-radius:24px;padding:9px 14px;font-weight:700;font-size:12px}
 @media(max-width:700px){.guide-panel .maria-intro-play{top:138px}}
 .guide-panel .guide-face strong{padding-right:16px}
+</style><style id="maria-sales-upgrade-20261220">
+.guide-panel .guide-portrait img{display:block!important;width:100%;height:100%;object-fit:cover;object-position:center 24%}
+.guide-panel .guide-portrait{height:190px!important}
+.guide-panel .guide-face strong{font-size:16px}
+.maria-sales-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px;margin:10px 0}
+.maria-sales-actions button{background:#143653;border:1px solid #477fae;border-radius:9px;padding:11px 8px;color:#e6f3ff;font-size:12px;line-height:1.3;text-align:center}
+.maria-sales-actions button:focus-visible,.maria-sales-actions button:hover{background:#145b95;border-color:#80caff}
+@media(max-width:700px){.guide-panel .guide-portrait{height:145px!important}.maria-sales-actions button{padding:9px 5px}}
 </style></head><body>
 <header class="top"><div class="shell"><a class="brand" href="#home">OMNITITANALEX <b>╱</b><i>КЕРАМОГРАНИТ · ПРОЕКТЫ · ТЕХНОЛОГИИ</i></a><nav><a href="#catalogue">Каталог</a><a href="#collections">Коллекции</a><a href="#studio">Проекты</a><a href="#assistant">AI-подбор</a><a href="#project3d">3D-проект</a><a href="#calc">Расчёт</a><a class="header-icon" href="#catalogue" aria-label="Поиск">⌕</a><a class="header-icon" href="#catalogue" aria-label="Избранное">♡</a><a class="header-icon" href="https://t.me/TSKGtilebot" aria-label="Профиль">♙</a><a class="order" href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer">Заявка ↗</a></nav></div></header>
 <main class="shell" id="home"><section class="premium-hero" aria-label="Премиальный шоурум"><picture class="premium-picture"><source media="(max-width:700px)" srcset="assets/mobile-interior.webp"><img class="premium-photo" src="assets/hero-interior.webp" alt="Современный интерьер с серым керамогранитом — фрагмент утверждённого дизайн-макета" fetchpriority="high" decoding="async"></picture><div class="premium-shade"></div><div class="premium-content"><h1>Керамогранит<br>для современных<br><em>пространств</em></h1><div class="hero-brands">AXIMA <span>|</span> AGE ART</div><p>AXIMA и AGE ART — коллекции для вашего проекта. Выбирайте фактуру и примеряйте плитку в интерьере.</p><div class="premium-ctas"><a class="action primary" href="#catalogue">Перейти в каталог →</a><a class="action secondary" href="#studio">Примерить плитку</a></div></div><div class="premium-thumbs" aria-label="Варианты интерьера"><button type="button" class="hero-thumb active" data-hero-image="assets/hero-interior.webp" aria-label="Показать гостиную" aria-pressed="true"><img src="assets/hero-interior.webp" alt="Гостиная" loading="lazy"></button><button type="button" class="hero-thumb" data-hero-image="assets/bathroom-preview.webp" aria-label="Показать ванную" aria-pressed="false"><img src="assets/bathroom-preview.webp" alt="Ванная комната" loading="lazy"></button><button type="button" class="hero-thumb" data-hero-image="assets/tile-grey.webp" aria-label="Показать фактуру" aria-pressed="false"><img src="assets/tile-grey.webp" alt="Серая фактура" loading="lazy"></button></div><div class="hero-tools"><nav class="premium-toolbar" aria-label="Инструменты шоурума"><a class="active" href="#studio"><span>▱</span> Примерка в интерьере</a><a href="#collections"><span>▦</span> Выбор плитки</a><a href="#calc"><span>⬡</span> Помещение</a></nav><nav class="hero-ai-tools" aria-label="AI-инструменты"><a href="#assistant"><span>✧</span> AI-подбор</a><a href="#project3d"><span>⬡</span> 3D-проект</a></nav></div></section>
@@ -233,7 +241,7 @@ body{background:#080b11}.shell{max-width:1550px;padding:0 32px}.top{background:#
 <dialog id="inquiryDialog" class="tile-dialog" aria-labelledby="inquiryTitle"><div class="tile-dialog-head"><button type="button" id="closeInquiry">← Назад</button><span>OMNITITANALEX TILE</span></div><div class="tile-dialog-body"><h2 id="inquiryTitle">Запрос материалов</h2><p>Добавьте товары кнопками корзины. Заявка не отправляется автоматически. Можно скопировать текст или открыть готовое сообщение в Telegram и выбрать получателя.</p><ul id="inquiryItems"></ul><div class="lead-contact"><label>Как к вам обращаться<input id="leadName" type="text" maxlength="80" autocomplete="name" placeholder="Имя"></label><label>Телефон для связи<input id="leadPhone" type="tel" maxlength="25" autocomplete="tel" placeholder="+7"></label></div><label>Текст запроса<textarea id="inquiryMessage" rows="7" style="width:100%;margin:10px 0;background:#101b29;color:white;border:1px solid #60738d;border-radius:8px;padding:12px"></textarea></label><div class="tile-dialog-buttons"><button class="action primary" id="copyInquiry" type="button">Скопировать запрос</button><button class="action secondary" id="shareInquiry" type="button">Отправить через Telegram ↗</button><a class="action secondary" href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer">Открыть Telegram-бота ↗</a></div><p id="copyStatus" role="status"></p></div></dialog><p id="catalogueEmpty" hidden style="text-align:center;padding:20px">В этом разделе пока нет выбранных материалов.</p>
 <dialog class="tile-dialog" id="tileDetail" aria-labelledby="tileDetailTitle"><div class="tile-dialog-head"><button id="closeTileDetail" type="button" aria-label="Закрыть карточку">← Назад</button><span>OMNITITANALEX TILE</span></div><div class="tile-dialog-image texture-b" id="tileDetailImage" role="img" aria-label="Иллюстрация фактуры из утверждённого дизайн-макета"></div><div class="tile-dialog-body"><div class="eyebrow" id="tileDetailBrand">AXIMA</div><h2 id="tileDetailTitle">Керамогранит</h2><p id="tileDetailFormat"></p><p class="tile-dialog-note">Фотография из каталога поставщика. Формат, актуальные характеристики, цену и наличие уточняет менеджер.</p><div class="tile-dialog-buttons"><button class="action primary" id="tileDetailFloor" type="button">Примерить на пол</button><button class="action primary" id="tileDetailWall" type="button">Примерить на стену</button><a class="action secondary" href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer">Уточнить у менеджера ↗</a></div></div></dialog>
 <footer class="foot"><div class="shell">© OMNITITANALEX TILE · Цифровой шоурум · Демонстрационные изображения не являются подтверждёнными фотографиями товаров. Существующий магазин AGE ART: <a href="https://ageart.ru/" target="_blank" rel="noopener noreferrer">ageart.ru</a>.</div></footer>
-<script src="https://telegram.org/js/telegram-web-app.js"></script><button id="guideLaunch" class="guide-launch" type="button">🎧 Помощница · начать</button><section id="guidePanel" class="guide-panel" aria-label="Помощница по выбору плитки" hidden><div class="guide-face"><span class="guide-avatar guide-portrait" aria-hidden="true"><video id="mariaIntroVideo" poster="assets/maria-portrait.webp" muted autoplay loop playsinline preload="metadata"><source src="assets/maria-intro.mp4" type="video/mp4"></video><img id="mariaPortraitFallback" src="assets/maria-portrait.webp" alt="" width="480" height="698" decoding="async" loading="eager"></span><strong>Мария · видеоконсультант OMNITITANALEX</strong><button id="mariaIntroPlay" type="button" class="maria-intro-play" aria-label="Послушать видеоприветствие Марии">▶ Послушать Марию</button><button id="guideClose" class="guide-close" type="button" aria-label="Закрыть">×</button></div><p id="guideText" aria-live="polite">Здравствуйте! Я помогу выбрать плитку и примерить её в комнате. Начнём?</p><div class="guide-actions"><button id="guideBack" type="button">← Назад</button><button id="guideNext" class="primary" type="button">Начать →</button><button id="guideVoice" type="button" aria-pressed="false">🔊 Включить голос</button></div><div class="guide-ask"><label for="guideQuestion">Задайте вопрос Марии</label><div><input id="guideQuestion" type="text" maxlength="160" placeholder="Например: хочу плитку на стену"><button id="guideAsk" type="button" aria-label="Отправить вопрос">➤</button><button id="guideMic" type="button" aria-label="Задать вопрос голосом">🎙</button></div></div><small class="guide-disclosure">Виртуальная помощница, не живой оператор. Голос зависит от браузера.</small></section><script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script><button id="guideLaunch" class="guide-launch" type="button">🎧 Помощница · начать</button><section id="guidePanel" class="guide-panel" aria-label="Помощница по выбору плитки" hidden><div class="guide-face"><span class="guide-avatar guide-portrait" aria-hidden="true"><img id="mariaPortraitFallback" src="assets/maria-portrait.webp" alt="" width="480" height="698" decoding="async" loading="eager"></span><strong>Мария · консультант по керамограниту</strong><button id="guideClose" class="guide-close" type="button" aria-label="Закрыть">×</button></div><p id="guideText" aria-live="polite">Здравствуйте! Я помогу выбрать плитку и примерить её в комнате. Начнём?</p><div class="guide-actions"><button id="guideBack" type="button">← Назад</button><button id="guideNext" class="primary" type="button">Начать →</button><button id="guideVoice" type="button" aria-pressed="false">🔊 Включить голос</button></div><div class="maria-sales-actions" role="group" aria-label="Быстрый подбор"><button type="button" data-maria-action="floor">Подобрать на пол</button><button type="button" data-maria-action="wall">Подобрать на стены</button><button type="button" data-maria-action="photo">Примерить в комнате</button><button type="button" data-maria-action="order">Уточнить цену и наличие</button></div><div class="guide-ask"><label for="guideQuestion">Задайте вопрос Марии</label><div><input id="guideQuestion" type="text" maxlength="160" placeholder="Например: хочу плитку на стену"><button id="guideAsk" type="button" aria-label="Отправить вопрос">➤</button><button id="guideMic" type="button" aria-label="Задать вопрос голосом">🎙</button></div></div><small class="guide-disclosure">Виртуальная помощница, не живой оператор. Голос зависит от браузера.</small></section><script>
 "use strict";
 const $=id=>document.getElementById(id);
 const materials=[{name:"Светлый камень",css:"texture-a",rgb:[218,220,216]},{name:"Серый бетон",css:"texture-b",rgb:[130,141,151]},{name:"Травертин",css:"texture-c",rgb:[211,185,147]},{name:"Тёмный мрамор",css:"texture-d",rgb:[52,62,75]},{name:"Белый мрамор",css:"texture-e",rgb:[230,232,229]},{name:"Тёплый песок",css:"texture-f",rgb:[194,178,158]}];
@@ -441,19 +449,19 @@ textureButtons($("stageMaterials"));textureButtons($("studioMaterials"));initFil
 // Guided consultation: no remote AI, no recording and no external expenses.
 let guideStep=0,guideSpeaking=false;
 const guideSteps=[
-"Здравствуйте! Я Мария. Помогу подобрать плитку. Сначала откроем каталог AXIMA и AGE ART.",
-"Нажмите на понравившуюся плитку, чтобы открыть её карточку. Затем выберите «Примерить в интерьере».",
-"Теперь загрузите фотографию комнаты или нажмите «Показать интерьер».",
-"Выберите «Пол» или «Стена», затем передвиньте четыре голубые точки по углам нужной поверхности.",
-"Выберите образец справа. Это предварительная демонстрация раскладки, не точная фактура артикула. Сохраните результат кнопкой «Сохранить PNG».",
-"Для расчёта введите длину и ширину помещения. Затем добавьте материал в заявку и отправьте её через Telegram. Менеджер подтвердит фактуру, цену и наличие."
+"Здравствуйте! Я Мария, консультант OMNITITANALEX. Подберём плитку под вашу задачу. Начнём с пола или со стен?",
+"Выберите AXIMA или AGE ART и откройте понравившийся артикул. Я помогу сравнить форматы и оформление.",
+"Можно примерить покрытие на вашем фото комнаты. Нажмите «Загрузить фото» или откройте демонстрационный интерьер.",
+"Отметьте пол или стену и четыре угла поверхности. Это предварительный эскиз; для точного цвета нужен снимок фактуры выбранного артикула.",
+"Сохраните эскиз и рассчитайте количество плитки. Учтём подрезку и запас после уточнения формата.",
+"Оставьте заявку с выбранным материалом. Менеджер подтвердит цену, наличие и сроки поставки."
 ];
 function guideSpeak(text=guideSteps[guideStep]){
  if(!guideSpeaking||!('speechSynthesis' in window))return;
  const synth=window.speechSynthesis;synth.cancel();
- const u=new SpeechSynthesisUtterance(text);u.lang="ru-RU";u.rate=.94;
+ const u=new SpeechSynthesisUtterance(text);u.lang="ru-RU";u.rate=.88;
  const voices=synth.getVoices();
- u.voice=voices.find(v=>v.lang.toLowerCase().startsWith("ru")&&/irina|milena|tatyana|elena|anna|female|жен/i.test(v.name))||voices.find(v=>v.lang.toLowerCase().startsWith("ru"))||null;
+ u.voice=voices.find(v=>v.lang.toLowerCase().startsWith("ru")&&/irina|milena|tatyana|elena|anna|female|жен/i.test(v.name))||voices.find(v=>v.lang.toLowerCase().startsWith("ru"))||null; if(!u.voice){guideSpeaking=false;$("guideVoice").setAttribute("aria-pressed","false");$("guideVoice").textContent="🔇 Нет русского голоса";return;}
  u.onstart=()=> $("guidePanel").classList.add("is-speaking");
  u.onend=()=> $("guidePanel").classList.remove("is-speaking");
  u.onerror=()=> $("guidePanel").classList.remove("is-speaking");
@@ -526,26 +534,16 @@ $("guideMic").addEventListener("click",()=>{
     },{once:true});
   }
 })();
-</script><script id="maria-video-controller-20261220">
+</script><script id="maria-sales-actions-controller">
 (function(){
- const video=document.getElementById("mariaIntroVideo");
- const btn=document.getElementById("mariaIntroPlay");
- const launch=document.getElementById("guideLaunch");
- const close=document.getElementById("guideClose");
- if(!video||!btn)return;
- video.addEventListener("error",()=>{video.parentElement.classList.add("video-failed");btn.hidden=true;});
- const src=video.querySelector("source");
- src?.addEventListener("error",()=>{video.parentElement.classList.add("video-failed");btn.hidden=true;});
- function reset(){video.muted=true;video.loop=true;btn.textContent="▶ Послушать Марию";}
- btn.addEventListener("click",async()=>{
-   if(video.error){btn.textContent="Видео недоступно";return}
-   if(!video.muted){reset();video.pause();return}
-   window.speechSynthesis?.cancel();
-   video.pause();video.currentTime=0;video.muted=false;video.loop=false;
-   try{await video.play();btn.textContent="■ Остановить видео";}catch{reset();btn.textContent="Видео недоступно";}
- });
- video.addEventListener("ended",()=>{reset();video.currentTime=0;video.play().catch(()=>{});});
- close?.addEventListener("click",()=>{video.pause();reset()});
- launch?.addEventListener("click",()=>{reset();video.play().catch(()=>{})});
+ const panel=document.getElementById("guidePanel");
+ panel?.querySelectorAll("[data-maria-action]").forEach(btn=>btn.addEventListener("click",()=>{
+  const action=btn.dataset.mariaAction;
+  const input=document.getElementById("guideQuestion");
+  const questions={floor:"Хочу плитку на пол",wall:"Хочу плитку на стену",photo:"Хочу примерить плитку в своей комнате",order:"Хочу узнать цену и наличие и оставить заявку"};
+  if(!input)return;
+  input.value=questions[action];
+  document.getElementById("guideAsk")?.click();
+ }));
 })();
 </script></body></html>
