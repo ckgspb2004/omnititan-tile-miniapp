@@ -56,16 +56,16 @@ def fetch_one(item):
         # Only literal product-characteristic labels from the supplier detail page.
         # Strip markup into plain words without interpreting prices or dates as dimensions.
         plain=html.unescape(re.sub(r"<[^>]+>"," ",page))
-        plain=re.sub(r"\\s+"," ",plain)
-        pack=re.search(r"Кол-во\\s+в\\s+упаковке,?\\s*шт\\s*:?\\s*(\\d{1,2})(?!\\d)",plain,re.I)
+        plain=re.sub(r"\s+"," ",plain)
+        pack=re.search(r"Кол-во\s+в\s+упаковке,?\s*шт\s*:?\s*(\d{1,2})(?!\d)",plain,re.I)
         if pack:
             val=int(pack.group(1))
             if 1<=val<=40:result["pack_pieces"]=val
         for key,label,pattern in (
             ("surface","Поверхность",r"(матовая|полированная|глянцевая|лаппатированная|структурированная|сатинированная)"),
-            ("thickness_mm","Толщина, мм",r"(\\d{1,2}(?:[.,]\\d{1,2})?)"),
+            ("thickness_mm","Толщина, мм",r"(\d{1,2}(?:[.,]\d{1,2})?)"),
         ):
-            found=re.search(re.escape(label)+r"\\s*:?\\s*"+pattern,plain,re.I)
+            found=re.search(re.escape(label)+r"\s*:?\s*"+pattern,plain,re.I)
             if found:
                 if key=="surface":result[key]=found.group(1).lower()
                 elif key=="thickness_mm":
