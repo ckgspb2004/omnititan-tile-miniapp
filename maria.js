@@ -29,7 +29,7 @@ function switchSurface(surface){
 $("chooseFloor").addEventListener("click",()=>switchSurface("floor"));
 $("chooseWall").addEventListener("click",()=>switchSurface("wall"));
 function renderProducts(){
- const q=latin($("catalogSearch").value);
+ const q=latin(norm($("catalogSearch").value).replace(/эйдж арт слим/g,"age art slim").replace(/эйдж арт/g,"age art").replace(/аксима/g,"axima").replace(/бобо/g,"bobo"));
  const b=$("brandSelect").value;
  const words=q.split(" ").filter(Boolean);
  const list=state.products.filter(p=>(b==="all"||p.brand===b)&&(!words.length||words.every(w=>latin(p.brand+" "+p.name+" "+p.format).includes(w))));
@@ -209,6 +209,11 @@ function handleQuestion(raw){
  if(tone){
   const items=state.products.filter(p=>norm(p.name).includes(tone[1])||latin(p.name).includes(latin(tone[1]))).slice(0,5);
   if(items.length){showRecommendations(items,"Подобрала варианты по вашему оттенку:");return}
+ }
+ const foundBrand=/эйдж арт слим|age art slim/.test(q)?"AGE ART Slim":/эйдж арт|age art/.test(q)?"AGE ART":/аксима|axima/.test(q)?"AXIMA":/бобо|bobo/.test(q)?"BOBO":null;
+ if(foundBrand&&/покажи|открой|каталог|плитк|бренд|производител/.test(q)){
+  $("brandSelect").value=foundBrand;$("catalogSearch").value="";state.limit=12;renderProducts();switchTo("catalogSection");
+  reply("Открыла каталог "+foundBrand+". Выберите коллекцию и нажмите «Примерить на пол» или «Примерить на стены».");return
  }
  if(/каталог|ассортимент|бренд|производител/.test(q)){
   switchTo("catalogSection");reply("В каталоге представлены AXIMA, AGE ART, AGE ART Slim и BOBO. Введите название, артикул или оттенок. Выбирайте плитку отдельно для пола и стен.");return
