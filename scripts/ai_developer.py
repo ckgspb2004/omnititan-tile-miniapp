@@ -97,7 +97,7 @@ def main():
         if not run("which", "node", check=False).returncode == 0:
             raise RuntimeError("NODE_REQUIRED_FOR_VALIDATION")
         import re
-        scripts = re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script>", (ROOT/"index.html").read_text(), re.S|re.I)
+        scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", (ROOT/"index.html").read_text(), re.S|re.I)
         for script in scripts:
             if not script.strip():
                 continue
