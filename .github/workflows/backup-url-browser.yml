@@ -27,10 +27,18 @@ jobs:
             const page=await b.newPage({viewport:{width:1280,height:850}});
             const exceptions=[];
             page.on('pageerror',e=>exceptions.push(String(e)));
+            const badResponses=[];page.on('response',r=>{if(r.status()>=400)badResponses.push(r.status()+' '+r.url().slice(0,130))});
             const response=await page.goto('https://raw.githack.com/ckgspb2004/omnititan-tile-miniapp/main/index.html?guide=off',{waitUntil:'domcontentloaded',timeout:30000});
             if(response.status()!==200)throw Error('Public backup returned '+response.status());
             console.log('PUBLIC_BACKUP_HTTPS_200_PASS');
-            await page.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'),{timeout:30000});
+            try {
+              await page.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'),{timeout:20000});
+            } catch(error) {
+              console.log('BACKUP_RENDER_STATE',JSON.stringify(await page.evaluate(()=>({count:document.querySelector('#catalogueCount')?.textContent,products:document.querySelector('#products')?.children.length,scripts:document.scripts.length,ready:document.readyState}))));
+              console.log('BACKUP_JS_EXCEPTIONS',JSON.stringify(exceptions));
+              console.log('BACKUP_HTTP_ERRORS',JSON.stringify(badResponses.slice(0,20)));
+              throw error;
+            }
             console.log('PUBLIC_BACKUP_193_CATALOG_PASS');
             await page.locator('#catalogueSearch').fill('Медан');
             if(!await page.locator('#catalogueCount').innerText().then(x=>!x.includes('из 0 позиций')))throw Error('Search did not find Medan');
