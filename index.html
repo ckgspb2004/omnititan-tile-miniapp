@@ -468,8 +468,11 @@ function mariaActivateTile(p,surface){
  const previous=region.key;
  region.key=key;
  if(previous!==key){
-   region.src=""; // Supplier showroom photos are NOT seamless tile textures.
-   region.textureKind="not-verified";
+   // A supplier image is a provisional visual reference, never a certified seamless texture.
+   // The UI must explicitly mark it as an illustration, not an exact project rendering.
+   const supplierImage=verifiedProductImages.get(key);
+   region.src=supplierImage||suggestIllustrativeSample(key);
+   region.textureKind=supplierImage?"catalog-illustration":"illustrative";
    region.image=null;
  }
  region.enabled=Boolean(region.src);
@@ -478,8 +481,8 @@ function mariaActivateTile(p,surface){
  renderSampleChoices();
  textureButtons($("stageMaterials"));
  textureButtons($("studioMaterials"));
- $("surfaceHelp").textContent=mariaTileCaption(p)+" Для примерки требуется отдельный снимок поверхности плитки без мебели и интерьера. Загрузите его в поле «Фактура плитки» или выберите явно обозначенный демо-образец.";
- $("guideText").textContent="Выбрана "+p[1]+" для "+(surface==="floor"?"пола":"стены")+". Для корректной примерки загрузите фотографию самой плитки без интерьера. Демо-фактуры не являются изображениями выбранного артикула. Затем можно рассчитать количество.";
+ $("surfaceHelp").textContent=mariaTileCaption(p)+" Предварительная примерка включена. Изображение поставщика может содержать интерьер и не является бесшовной фактурой. Для точной примерки загрузите снимок самой плитки.";
+ $("guideText").textContent="Выбрана "+p[1]+" для "+(surface==="floor"?"пола":"стены")+". Открыла предварительную визуализацию по изображению каталога. Для точного рисунка поверхности загрузите отдельное фото плитки, затем рассчитайте количество.";
  guideStep=4;
  if(!image)setImage("assets/hero-interior.webp");
  else {original=false;draw();$("studio").scrollIntoView({behavior:"smooth",block:"start"})}
