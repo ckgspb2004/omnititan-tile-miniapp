@@ -241,6 +241,13 @@ body{background:#080b11}.shell{max-width:1550px;padding:0 32px}.top{background:#
 .guide-panel .guide-face .guide-close{position:absolute;right:10px;top:10px;z-index:5}
 .guide-panel.is-speaking .guide-portrait img{animation:none!important}
 .guide-panel.is-speaking .guide-face strong:after{content:" · озвучка устройства"}
+</style><style id="omni-stage-catalog-ux">
+#stageMaterialSearch{display:block;width:100%;margin:12px 0;padding:14px;background:#0b1727;border:1px solid #527ba5;border-radius:10px;color:white}
+#stageCatalogCount{display:block;color:#afc7df;font-size:12px;margin:5px 0}
+#stageMaterials{max-height:560px;overflow:auto;grid-template-columns:repeat(auto-fill,minmax(125px,1fr))}
+#studioMaterials{max-height:430px;overflow:auto;grid-template-columns:repeat(auto-fill,minmax(115px,1fr))}
+#stageMaterials .material img,#studioMaterials .material img{height:105px!important}
+#guidePanel .maria-sales-actions button{min-height:42px}
 </style></head><body>
 <header class="top"><div class="shell"><a class="brand" href="#home">OMNITITANALEX <b>╱</b><i>КЕРАМОГРАНИТ · ПРОЕКТЫ · ТЕХНОЛОГИИ</i></a><nav><a href="#catalogue">Каталог</a><a href="#collections">Коллекции</a><a href="#studio">Проекты</a><a href="#assistant">AI-подбор</a><a href="#project3d">3D-проект</a><a href="#calc">Расчёт</a><a class="header-icon" href="#catalogue" aria-label="Поиск">⌕</a><a class="header-icon" href="#catalogue" aria-label="Избранное">♡</a><a class="header-icon" href="https://t.me/TSKGtilebot" aria-label="Профиль">♙</a><a class="order" href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer">Заявка ↗</a></nav></div></header>
 <main class="shell" id="home"><section class="premium-hero" aria-label="Премиальный шоурум"><picture class="premium-picture"><source media="(max-width:700px)" srcset="assets/mobile-interior.webp"><img class="premium-photo" src="assets/hero-interior.webp" alt="Современный интерьер с серым керамогранитом — фрагмент утверждённого дизайн-макета" fetchpriority="high" decoding="async"></picture><div class="premium-shade"></div><div class="premium-content"><h1>Керамогранит<br>для современных<br><em>пространств</em></h1><div class="hero-brands">AXIMA <span>|</span> AGE ART</div><p>AXIMA и AGE ART — коллекции для вашего проекта. Выбирайте фактуру и примеряйте плитку в интерьере.</p><div class="premium-ctas"><a class="action primary" href="#catalogue">Перейти в каталог →</a><a class="action secondary" href="#studio">Примерить плитку</a></div></div><div class="premium-thumbs" aria-label="Варианты интерьера"><button type="button" class="hero-thumb active" data-hero-image="assets/hero-interior.webp" aria-label="Показать гостиную" aria-pressed="true"><img src="assets/hero-interior.webp" alt="Гостиная" loading="lazy"></button><button type="button" class="hero-thumb" data-hero-image="assets/bathroom-preview.webp" aria-label="Показать ванную" aria-pressed="false"><img src="assets/bathroom-preview.webp" alt="Ванная комната" loading="lazy"></button><button type="button" class="hero-thumb" data-hero-image="assets/tile-grey.webp" aria-label="Показать фактуру" aria-pressed="false"><img src="assets/tile-grey.webp" alt="Серая фактура" loading="lazy"></button></div><div class="hero-tools"><nav class="premium-toolbar" aria-label="Инструменты шоурума"><a class="active" href="#studio"><span>▱</span> Примерка в интерьере</a><a href="#collections"><span>▦</span> Выбор плитки</a><a href="#calc"><span>⬡</span> Помещение</a></nav><nav class="hero-ai-tools" aria-label="AI-инструменты"><a href="#assistant"><span>✧</span> AI-подбор</a><a href="#project3d"><span>⬡</span> 3D-проект</a></nav></div></section>
@@ -267,9 +274,9 @@ const verifiedProductImages=new Map();
 const catalogSources=new Map();
 async function loadOfficialCatalogs(){try{const files=["data/official-axima-catalog.json","data/official-china-catalog.json"];const catalogs=await Promise.all(files.map(async url=>{const response=await fetch(url,{cache:"no-cache"});if(!response.ok)throw Error("catalog HTTP "+response.status);return response.json()}));const incoming=catalogs.flatMap(data=>Array.isArray(data.products)?data.products:[]);if(!incoming.length)throw Error("empty catalogs");products.length=0;verifiedProductImages.clear();catalogSources.clear();for(const item of incoming){const p=[item.brand,item.name,item.format||"Формат уточняется",1];products.push(p);verifiedProductImages.set(item.brand+"|"+item.name,item.image);catalogSources.set(item.brand+"|"+item.name,item.source)}catalogueLimit=24;textureButtons($("stageMaterials"));textureButtons($("studioMaterials"));renderProducts()}catch(e){const c=$("catalogueCount");if(c)c.textContent="Ошибка загрузки товарного каталога. Обновите страницу.";}}
 let selected=0,selectedProductKey="",brand="AXIMA",filter="all",image=null,original=false,drag=-1,points=[{x:.17,y:.68},{x:.77,y:.68},{x:.98,y:.98},{x:.02,y:.98}];
-function textureButtons(target){if(!target)return;const available=products.filter(p=>p[0]===brand).slice(0,target.id==="stageMaterials"?12:6);target.replaceChildren(...available.map((p,i)=>{const b=document.createElement("button");b.type="button";b.className="material"+(selectedProductKey===p[0]+"|"+p[1]?" active":"");const img=document.createElement("img");img.src=verifiedProductImages.get(p[0]+"|"+p[1])||"assets/tile-grey.webp";img.alt="Фотография "+p[1];img.loading="lazy";img.onerror=()=>{img.onerror=null;img.src="assets/tile-grey.webp"};img.style.cssText="width:100%;height:155px;object-fit:cover;display:block";const details=document.createElement("span");details.className="details";const name=document.createElement("strong");name.textContent=p[1];const small=document.createElement("small");small.textContent=p[0]+" · "+p[2];details.append(name,small);b.append(img,details);b.addEventListener("click",()=>{selectedProductKey=p[0]+"|"+p[1];selected=i%materials.length;applyProductFormat(guideSurface,p[2]);loadSelectedTileTexture();textureButtons($("stageMaterials"));textureButtons($("studioMaterials"));if(!image)setImage("assets/hero-interior.webp");else{draw();if(target.id==="stageMaterials")$("studio").scrollIntoView({behavior:"smooth",block:"start"})}$("surfaceHelp").textContent="Выбран материал: "+selectedProductKey+". Выберите фактуру для эскиза или загрузите фотографию поверхности плитки.";renderSampleChoices()});return b}))}
+function textureButtons(target){if(!target)return;const available=products.filter(p=>p[0]===brand&&(!window.omniTileSearch||((p[1]+" "+p[2]).toLocaleLowerCase("ru").includes(window.omniTileSearch)))).slice(0,120);target.replaceChildren(...available.map((p,i)=>{const b=document.createElement("button");b.type="button";b.className="material"+(selectedProductKey===p[0]+"|"+p[1]?" active":"");const img=document.createElement("img");img.src=verifiedProductImages.get(p[0]+"|"+p[1])||"assets/tile-grey.webp";img.alt="Фотография "+p[1];img.loading="lazy";img.onerror=()=>{img.onerror=null;img.src="assets/tile-grey.webp"};img.style.cssText="width:100%;height:155px;object-fit:cover;display:block";const details=document.createElement("span");details.className="details";const name=document.createElement("strong");name.textContent=p[1];const small=document.createElement("small");small.textContent=p[0]+" · "+p[2];details.append(name,small);b.append(img,details);b.addEventListener("click",()=>mariaActivateTile(p,guideSurface));return b}))}
 
-function showTileDetail(p){currentDetailProduct=p;selectedProductKey=p[0]+"|"+p[1];loadSelectedTileTexture();const modal=$("tileDetail");$("tileDetailBrand").textContent=p[0];$("tileDetailTitle").textContent=p[1];$("tileDetailFormat").textContent=p[2]==="Формат уточняется"?"Формат уточняется":("Указанный формат: "+p[2]);const tile=$("tileDetailImage");tile.className="tile-dialog-image";tile.style.backgroundImage="url("+JSON.stringify("assets/tile-grey.webp")+")";const source=verifiedProductImages.get(selectedProductKey);if(source)tile.style.backgroundImage="url("+JSON.stringify(source)+")";tile.style.backgroundSize="cover";tile.style.backgroundPosition="center";tile.setAttribute("aria-label",source?"Изображение из каталога поставщика, не подтверждённая фактура для раскладки":"Иллюстрация из макета");const sourceUrl=catalogSources.get(selectedProductKey);const link=$("tileDetailSource");link.hidden=!sourceUrl;if(sourceUrl)link.href=sourceUrl;$("tileDetailNote").textContent=source?"Изображение взято из каталога поставщика. Оно может показывать интерьер, а не поверхность плитки. Для точной примерки загрузите фото поверхности. Формат, цену и наличие подтверждает менеджер.":"Иллюстрация из макета, не фотография артикула. Для примерки загрузите фото плитки. Цена и наличие по запросу.";modal.showModal()}
+function showTileDetail(p){currentDetailProduct=p;const modal=$("tileDetail");$("tileDetailBrand").textContent=p[0];$("tileDetailTitle").textContent=p[1];$("tileDetailFormat").textContent=p[2]==="Формат уточняется"?"Формат уточняется":("Указанный формат: "+p[2]);const tile=$("tileDetailImage");tile.className="tile-dialog-image";tile.style.backgroundImage="url("+JSON.stringify("assets/tile-grey.webp")+")";const source=verifiedProductImages.get(selectedProductKey);if(source)tile.style.backgroundImage="url("+JSON.stringify(source)+")";tile.style.backgroundSize="cover";tile.style.backgroundPosition="center";tile.setAttribute("aria-label",source?"Изображение из каталога поставщика, не подтверждённая фактура для раскладки":"Иллюстрация из макета");const sourceUrl=catalogSources.get(selectedProductKey);const link=$("tileDetailSource");link.hidden=!sourceUrl;if(sourceUrl)link.href=sourceUrl;$("tileDetailNote").textContent=mariaTileCaption(p)+" Цена и наличие подтверждаются менеджером. Фото может показывать интерьер, а не плиточную поверхность.";modal.showModal()}
 $("closeTileDetail").addEventListener("click",()=>$("tileDetail").close());
 $("tileDetail").addEventListener("click",e=>{if(e.target===$("tileDetail"))$("tileDetail").close()});
 let currentDetailProduct=null;
@@ -286,14 +293,8 @@ function tryDetailOnSurface(surface){
  if(!currentDetailProduct)return;
  $("tileDetail").close();
  chooseGuideSurface(surface);
- selectedProductKey=currentDetailProduct[0]+"|"+currentDetailProduct[1];
  selected=currentDetailProduct[3]||0;
- applyProductFormat(surface,currentDetailProduct[2]);
- loadSelectedTileTexture();
- $("studio").scrollIntoView({behavior:"smooth",block:"start"});
- if(!image)$("demoButton").click();else draw();
- $("surfaceHelp").textContent="Выбран материал: "+selectedProductKey+". Режим: "+(surface==="wall"?"стена":"пол")+". Точная фактура требует фото поверхности плитки.";
- renderSampleChoices();
+ mariaActivateTile(currentDetailProduct,surface);
 }
 $("tileDetailFloor").addEventListener("click",()=>tryDetailOnSurface("floor"));
 $("tileDetailWall").addEventListener("click",()=>tryDetailOnSurface("wall"));
@@ -337,8 +338,36 @@ function loadSelectedTileTexture(){
  im.onerror=()=>{if(request!==selectedTileRequest)return;region.image=null;selectedTileTexture=null;draw();updateSurfaceSummary()};
  im.src=src;original=false;draw();updateSurfaceSummary();
 }
+function mariaTileCaption(p){
+ const source=verifiedProductImages.has(p[0]+"|"+p[1]);
+ return p[0]+" · "+p[1]+" · "+p[2]+". "+(source?"Изображение поставщика используется только как предварительная иллюстрация; для точной фактуры требуется крупный снимок поверхности.":"Для точной фактуры требуется фотография плитки.");
+}
+function mariaActivateTile(p,surface){
+ chooseGuideSurface(surface);
+ const key=p[0]+"|"+p[1];
+ selectedProductKey=key;
+ const region=regionStates[surface];
+ const previous=region.key;
+ region.key=key;
+ if(previous!==key){
+   region.src=verifiedProductImages.get(key)||suggestIllustrativeSample(key);
+   region.textureKind=verifiedProductImages.has(key)?"catalog-illustration":"illustrative";
+   region.image=null;
+ }
+ region.enabled=Boolean(region.src);
+ applyProductFormat(surface,p[2]);
+ loadSelectedTileTexture();
+ renderSampleChoices();
+ textureButtons($("stageMaterials"));
+ textureButtons($("studioMaterials"));
+ $("surfaceHelp").textContent=mariaTileCaption(p);
+ $("guideText").textContent="Выбрана "+p[1]+" для "+(surface==="floor"?"пола":"стены")+". В комнате можно сравнить рисунок, затем укажите размеры и получите расчёт. Изображение предварительное.";
+ if(!image)setImage("assets/hero-interior.webp");
+ else {original=false;draw();$("studio").scrollIntoView({behavior:"smooth",block:"start"})}
+ updateSurfaceSummary();
+}
 function updateSurfaceSummary(){if($("calcResult"))calc();
- const desc=type=>{const r=regionStates[type];return (type==="floor"?"Пол":"Стена")+": "+(r.key||"материал не выбран")+(r.enabled?(r.textureKind==="user-upload"?" · фактура загружена клиентом":" · ДЕМО-образец, не фактура артикула"):" · фактура артикула не подтверждена")};
+ const desc=type=>{const r=regionStates[type];return (type==="floor"?"Пол":"Стена")+": "+(r.key||"материал не выбран")+(r.enabled?(r.textureKind==="user-upload"?" · фактура загружена клиентом":r.textureKind==="catalog-illustration"?" · предварительно по фото поставщика":" · ДЕМО-образец, не фактура артикула"):" · фактура артикула не подтверждена")};
  const target=$("surfaceSummary");if(target)target.textContent=desc("floor")+" | "+desc("wall");
 }
 function selectSample(src){const r=regionStates[guideSurface];r.key=selectedProductKey;r.src=src;r.textureKind=src.startsWith("data:")?"user-upload":"illustrative";loadSelectedTileTexture();original=false;draw()}
@@ -692,5 +721,20 @@ $("guideMic").addEventListener("click",()=>{
  document.getElementById("guideNext")?.addEventListener("click",stop);
  document.getElementById("guideBack")?.addEventListener("click",stop);
  document.getElementById("guideAsk")?.addEventListener("click",stop);
+})();
+</script><script id="omni-stage-search">
+(function(){
+ const stage=document.getElementById("stageMaterials");
+ if(!stage)return;
+ const input=document.createElement("input");
+ input.type="search";input.id="stageMaterialSearch";
+ input.placeholder="Найти коллекцию или артикул среди всех товаров";
+ input.setAttribute("aria-label","Поиск по товарам бренда");
+ const count=document.createElement("small");count.id="stageCatalogCount";
+ stage.before(input,count);
+ window.omniTileSearch="";
+ input.addEventListener("input",()=>{window.omniTileSearch=input.value.trim().toLocaleLowerCase("ru");textureButtons(stage);textureButtons(document.getElementById("studioMaterials"))});
+ const observer=new MutationObserver(()=>{count.textContent="Товаров показано: "+stage.children.length+" · выбран бренд "+brand});
+ observer.observe(stage,{childList:true});count.textContent="Прокрутите каталог и выберите коллекцию";
 })();
 </script></body></html>
