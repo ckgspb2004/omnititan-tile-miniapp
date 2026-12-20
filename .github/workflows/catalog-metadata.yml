@@ -1,0 +1,40 @@
+name: Verify catalog formats and descriptions from public supplier pages
+on:
+  push:
+    paths:
+      - scripts/enrich_catalog_metadata.py
+      - .github/workflows/catalog-metadata.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Fetch supplier facts with controlled concurrency
+        run: python3 scripts/enrich_catalog_metadata.py
+      - name: Commit sourced catalog data
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/official-axima-catalog.json data/official-china-catalog.json
+          if git diff --cached --quiet; then echo "NO_METADATA_CHANGES"; exit 0; fi
+          git commit -m "Enrich product dimensions and descriptions from supplier product pages"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
+      - name: Summarize resulting product metadata
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=[x for f in ('data/official-axima-catalog.json','data/official-china-catalog.json') for x in json.loads(Path(f).read_text())['products']]
+          print('SOURCED_FORMATS',sum(x.get('format')!='Формат уточняется' for x in p))
+          print('SOURCED_DESCRIPTIONS',sum(bool(x.get('description')) for x in p))
+          print('TOTAL_SKU',len(p))
+          PY
