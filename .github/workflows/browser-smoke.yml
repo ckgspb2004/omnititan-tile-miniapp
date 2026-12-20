@@ -123,7 +123,7 @@ jobs:
             if(!await page.locator('#guideText').innerText().then(x=>/Medan|Медан/i.test(x)))throw Error('Maria catalogue grounded search failed: '+await page.locator('#guideText').innerText());
             await page.locator('#guideQuestion').fill('1');
             await page.locator('#guideAsk').click();
-            if(!await page.locator('#guideText').innerText().then(x=>x.includes('Куда примерить')))throw Error('Maria missing follow-up surface question');
+            if(!await page.locator('#guideText').innerText().then(x=>/Куда пример(?:ить|им)/i.test(x)&&x.includes('пол')&&x.includes('стену')))throw Error('Maria missing follow-up surface question');
             await page.locator('#guideQuestion').fill('на стену');
             await page.locator('#guideAsk').click();
             if(!await page.evaluate(()=>regionStates.wall.enabled&&/Medan|Медан/i.test(regionStates.wall.key)))throw Error('Maria multi-turn tile selection failed');
