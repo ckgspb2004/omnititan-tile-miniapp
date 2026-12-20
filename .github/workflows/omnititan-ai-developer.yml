@@ -1,0 +1,27 @@
+name: OMNITITANALEX isolated AI developer
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: omnititan-ai-developer
+  cancel-in-progress: false
+jobs:
+  develop:
+    runs-on: [self-hosted, Linux, X64, vps-operator]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute isolated locally hosted AI development
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ai_developer.py
