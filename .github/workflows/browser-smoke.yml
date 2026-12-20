@@ -55,6 +55,17 @@ jobs:
             await page.locator('#resetCorners').click();
             if(await page.evaluate(()=>Math.abs(regionStates.floor.points[0].x-.17)>.001))throw Error('Reset corners did not restore original floor polygon');
             console.log('RESET_CORNERS_QA_PASS');
+            await page.locator('#length').fill('4');
+            await page.locator('#width').fill('3');
+            await page.locator('#roomHeight').fill('2.5');
+            await page.locator('#roomOpenings').fill('2');
+            await page.locator('#reserve').fill('10');
+            await page.locator('#floorFormat').selectOption('600x600');
+            await page.locator('#wallFormat').selectOption('300x600');
+            const estimate=await page.evaluate(()=>window.omnititanEstimate);
+            if(Math.abs(estimate.floor.area-12)>.001||estimate.floor.pieces!==37||Math.abs(estimate.wall.area-33)>.001||estimate.wall.pieces!==202)throw Error('Wrong separate wall/floor quantity: '+JSON.stringify(estimate));
+            if(estimate.floor.format!=='600x600'||estimate.wall.format!=='300x600')throw Error('Wall and floor formats are not independent');
+            console.log('WALL_FLOOR_QUANTITY_QA_PASS');
             console.log('EXPLICIT_TEXTURE_CHOICE_PASS');
             await page.locator('#surfaceWall').click();
             await page.locator('#sampleChoices button').nth(1).click();
@@ -72,6 +83,7 @@ jobs:
             await page.locator('[data-maria-action="order"]').click();
             if(!(await page.locator('#inquiryDialog').evaluate(el=>el.open)))throw Error('Sales action did not open inquiry');
             const quote=await page.locator('#inquiryMessage').inputValue();
+            if(!quote.includes('600x600')||!quote.includes('300x600')||!quote.includes('37 шт.')||!quote.includes('202 шт.'))throw Error('Quote does not contain both formats and tile counts');
             if(quote.includes('\\\\n')||!quote.includes('\nПлощадь по калькулятору:'))throw Error('Malformed quote newlines');
             await page.locator('#leadName').fill('Тестовый клиент');
             await page.locator('#leadPhone').fill('+79990001122');
