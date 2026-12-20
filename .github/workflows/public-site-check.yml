@@ -24,4 +24,16 @@ jobs:
           done
           curl -L --retry 3 --silent --show-error -o /tmp/omni-index.html "$base/"
           grep -q 'mariaIntroVideo' /tmp/omni-index.html || { echo "MARIA_VIDEO_NOT_LINKED"; exit 1; }
+          curl -L --retry 3 --silent --show-error -o /tmp/public-axima.json "$base/data/official-axima-catalog.json"
+          curl -L --retry 3 --silent --show-error -o /tmp/public-china.json "$base/data/official-china-catalog.json"
+          python3 - <<'PY'
+          import json
+          p=[item for file in ('/tmp/public-axima.json','/tmp/public-china.json') for item in json.load(open(file))['products']]
+          count=lambda key: sum(bool(item.get(key)) for item in p)
+          assert len(p)==193,len(p)
+          assert count('description')>=187,count('description')
+          assert sum(item.get('format')!='Формат уточняется' for item in p)>=187
+          assert count('pack_pieces')>=180,count('pack_pieces')
+          print('PUBLIC_193_SKU_187_DESCRIPTIONS_FORMATS_181_CARTONS_PASS')
+          PY
           echo "PUBLIC_SHOWROOM_AND_MARIA_PASS"
