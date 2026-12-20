@@ -399,7 +399,7 @@ $("demoButton").addEventListener("click",()=>setImage("assets/hero-interior.webp
 $("demoBathroom").addEventListener("click",()=>setImage("assets/bathroom-preview.webp"));
 const heroTry=$("heroTry");if(heroTry)heroTry.addEventListener("click",()=>{$("studio").scrollIntoView({behavior:"smooth"});if(!image)$("demoButton").click()});
 $("photo").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>12*1024*1024){alert("Выберите JPG, PNG или WebP размером до 12 МБ");return}const reader=new FileReader();reader.onload=()=>setImage(reader.result);reader.readAsDataURL(file)});
-$("resetCorners").addEventListener("click",()=>chooseGuideSurface(guideSurface));
+$("resetCorners").addEventListener("click",()=>{regionStates[guideSurface].points=guideSurface==="floor"?[{x:.17,y:.68},{x:.77,y:.68},{x:.98,y:.98},{x:.02,y:.98}]:[{x:.11,y:.12},{x:.88,y:.12},{x:.88,y:.69},{x:.11,y:.69}];chooseGuideSurface(guideSurface);$("surfaceHelp").textContent="Границы "+(guideSurface==="floor"?"пола":"стены")+" сброшены. Переместите четыре точки по фотографии."});
 $("maskBrush").addEventListener("click",()=>{
  maskMode=!maskMode;$("maskBrush").setAttribute("aria-pressed",String(maskMode));
  $("maskBrush").textContent=maskMode?"Кисть включена · готово":"Сохранить мебель: кисть";
