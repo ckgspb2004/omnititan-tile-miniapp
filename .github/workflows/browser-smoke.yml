@@ -278,7 +278,6 @@ jobs:
             await mobile.screenshot({path:'omnititan-mobile-preview.png',fullPage:false});
             if(mobileErrors.length)throw Error('Mobile JS errors: '+mobileErrors.join(' | '));
             console.log('MOBILE_CUSTOM_ROOM_UPLOAD_QA_PASS');
-            await browser.close();
             const safari=await webkit.launch({headless:true});
             const iphone=await safari.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
             const safariErrors=[];iphone.on('pageerror',e=>safariErrors.push(String(e)));
@@ -329,6 +328,7 @@ jobs:
             if(!await speakingPage.evaluate(()=>mariaAudioSource===null&&!guideSpeaking))throw Error('Maria voice stop button did not stop audio');
             console.log('MARIA_SERVER_AUDIO_UNLOCK_PLAY_STOP_PASS');
             await speakingPage.close();
+            await browser.close();
             console.log('BROWSER_FUNCTIONAL_QA_PASS');
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
