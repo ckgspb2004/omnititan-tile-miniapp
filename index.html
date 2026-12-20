@@ -232,6 +232,67 @@ body{background:#080b11}.shell{max-width:1550px;padding:0 32px}.top{background:#
 .maria-sales-actions button{background:#143653;border:1px solid #477fae;border-radius:9px;padding:11px 8px;color:#e6f3ff;font-size:12px;line-height:1.3;text-align:center}
 .maria-sales-actions button:focus-visible,.maria-sales-actions button:hover{background:#145b95;border-color:#80caff}
 @media(max-width:700px){.guide-panel .guide-portrait{height:145px!important}.maria-sales-actions button{padding:9px 5px}}
+</style><style id="omni-mobile-catalog-repair-20261220">
+/* Prevent CSS grid from compressing 84+ cards into 10px strips inside a fixed-height scroller. */
+#stageMaterials,#studioMaterials{
+ display:grid!important;
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ grid-auto-rows:minmax(0,max-content)!important;
+ align-content:start!important;
+ align-items:start!important;
+ gap:12px!important;
+ overflow-y:auto!important;
+ overflow-x:hidden!important;
+ max-height:min(65dvh,680px)!important;
+ padding:6px 3px 14px!important;
+ overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;
+}
+#stageMaterials .material,#studioMaterials .material{
+ display:flex!important;
+ flex-direction:column!important;
+ height:auto!important;
+ min-height:0!important;
+ align-self:start!important;
+ overflow:hidden!important;
+ text-align:left!important;
+ border-radius:12px!important;
+}
+#stageMaterials .material img,#studioMaterials .material img{
+ width:100%!important;
+ height:140px!important;
+ min-height:140px!important;
+ max-height:140px!important;
+ object-fit:cover!important;
+ flex:none!important;
+}
+#stageMaterials .material .details,#studioMaterials .material .details{
+ display:block!important;
+ height:auto!important;
+ min-height:68px!important;
+ padding:10px!important;
+ white-space:normal!important;
+ overflow-wrap:anywhere!important;
+}
+#stageMaterials .material strong,#studioMaterials .material strong{
+ display:block!important;
+ font-size:13px!important;
+ line-height:1.35!important;
+ color:#fff!important;
+}
+#stageMaterials .material small,#studioMaterials .material small{
+ display:block!important;
+ font-size:11px!important;
+ line-height:1.35!important;
+ color:#b7c9de!important;
+}
+@media(max-width:700px){
+ #stageMaterials,#studioMaterials{grid-template-columns:repeat(2,minmax(0,1fr))!important;max-height:55dvh!important}
+ #stageMaterials .material img,#studioMaterials .material img{height:135px!important;min-height:135px!important;max-height:135px!important}
+ #guideLaunch{bottom:calc(82px + env(safe-area-inset-bottom))!important;max-width:min(70vw,260px)!important;white-space:normal!important;font-size:13px!important;line-height:1.3!important}
+ .mobile-dock{z-index:25}
+ body{padding-bottom:calc(85px + env(safe-area-inset-bottom))}
+}
 </style><style id="catalogue-truthfulness-20261220">.guide-panel .guide-disclosure{line-height:1.4}.maria-sales-actions button{cursor:pointer}</style><style id="maria-real-video-20261220">
 .guide-panel .guide-portrait video{display:none;width:100%;height:100%;object-fit:cover;object-position:center 22%;background:#182e42}
 .guide-panel .guide-portrait.video-playing video{display:block}
