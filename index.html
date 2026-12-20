@@ -672,11 +672,11 @@ async function mariaTryServerSpeech(spoken,id){
 }
 function guideSpeak(text=guideSteps[guideStep]){
  if(!guideSpeaking)return;
- if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window)){
+ if(!mariaSpeechEndpoint&&(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))){
   guideSpeaking=false;guideSpeechButton("🔇 Озвучка недоступна",false);return;
  }
  const id=++guideSpeechRequest,synth=window.speechSynthesis;
- mariaStopServerAudio();synth.cancel();$("guidePanel").classList.remove("is-speaking");
+ mariaStopServerAudio();synth?.cancel();$("guidePanel").classList.remove("is-speaking");
  const spoken=text.replace(/AGE\s*ART\s*Slim/gi,"Эйдж Арт Слим").replace(/AGE\s*ART/gi,"Эйдж Арт").replace(/AXIMA/gi,"Аксима").replace(/BOBO/gi,"Бобо").replace(/OMNITITANALEX/gi,"Омнититан Алекс");
  function startSpeech(){
   if(id!==guideSpeechRequest||!guideSpeaking)return;
@@ -693,7 +693,7 @@ function guideSpeak(text=guideSteps[guideStep]){
   u.onerror=()=>{if(id!==guideSpeechRequest)return;$("guidePanel").classList.remove("is-speaking");if(!started){guideSpeaking=false;guideSpeechButton("🔊 Нажмите для голоса",false);$("guideText").textContent=text+" Для озвучивания нажмите «Включить голос»."}};
   try{synth.speak(u);if(synth.paused)synth.resume()}catch{guideSpeaking=false;guideSpeechButton("🔊 Нажмите для голоса",false)}
  }
- if(mariaSpeechEndpoint){mariaTryServerSpeech(spoken,id).then(ok=>{if(!ok&&id===guideSpeechRequest&&guideSpeaking)startSpeech()});return}
+ if(mariaSpeechEndpoint){mariaTryServerSpeech(spoken,id).then(ok=>{if(!ok&&id===guideSpeechRequest&&guideSpeaking){if(synth&&"SpeechSynthesisUtterance" in window)startSpeech();else{guideSpeaking=false;guideSpeechButton("🔇 Озвучка недоступна",false)}}});return}
  // Browsers (especially Safari) can populate voices asynchronously.
  // Wait briefly for the Russian voice list instead of declaring it unavailable immediately.
  if(!(synth.getVoices()||[]).length){
