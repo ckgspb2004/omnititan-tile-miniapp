@@ -487,14 +487,14 @@ document.getElementById("surfaceWall").addEventListener("click",()=>chooseGuideS
 function guideAnswer(){
  const q=$("guideQuestion").value.trim().toLowerCase();if(!q)return;
  let reply="Помогу по шагам: откройте карточку плитки, нажмите «Примерить», выберите пол или стену и передвиньте четыре точки.";
- if(/стен|фартук|вертикал/.test(q)){
+ if(/заяв|заказ|куп|менеджер|контакт|телег|цен|налич|скид|достав/.test(q)){
+  openInquiry();reply="Открыла форму запроса. Укажите телефон и отправьте сообщение менеджеру. Наличие и цены подтвердит менеджер.";
+ }else if(/стен|фартук|вертикал/.test(q)){
   chooseGuideSurface("wall");if(!image)$("demoButton").click();$("studio").scrollIntoView({behavior:"smooth"});
   reply="Выбрала режим «Стена». Перенесите четыре голубые точки на границы стены. Затем выберите материал и демонстрационную фактуру либо загрузите фото самой плитки. Предметы на стене пока нужно обходить вручную.";
- }else if(/пол|напольн/.test(q)){
+ }else if(/(?:^|[^а-яё])пол(?:$|[^а-яё])|напольн|полы|пола|полу/.test(q)){
   chooseGuideSurface("floor");if(!image)$("demoButton").click();$("studio").scrollIntoView({behavior:"smooth"});
   reply="Выбрала режим «Пол». Переместите четыре точки на границы пола и выберите материал. Стену можно оформить отдельно.";
- }else if(/заяв|заказ|куп|менеджер|контакт|телег|цен|налич|скид|достав/.test(q)){
-  openInquiry();reply="Открыла форму запроса. Напишите телефон и отправьте готовое сообщение менеджеру. Цена, наличие и доставка подтверждаются после обращения.";
  }else if(/примерк|помещени/.test(q)){
   $("studio").scrollIntoView({behavior:"smooth"});reply="Загрузите фотографию комнаты и поверхность выбранной плитки, затем отметьте четырьмя точками пол или стену.";
  }else if(/фото|сним|интерьер|комнат/.test(q)){
@@ -539,7 +539,7 @@ $("guideMic").addEventListener("click",()=>{
  panel?.querySelectorAll("[data-maria-action]").forEach(btn=>btn.addEventListener("click",()=>{
   const action=btn.dataset.mariaAction;
   const input=document.getElementById("guideQuestion");
-  const questions={floor:"Хочу плитку на пол",wall:"Хочу плитку на стену",photo:"Хочу примерить плитку в своей комнате",order:"Хочу оставить заявку и получить коммерческое предложение"};
+  const questions={floor:"Хочу плитку на пол",wall:"Хочу плитку на стену",photo:"Хочу примерить плитку в своей комнате",order:"Заявка менеджеру"};
   if(!input)return;
   input.value=questions[action];
   document.getElementById("guideAsk")?.click();
