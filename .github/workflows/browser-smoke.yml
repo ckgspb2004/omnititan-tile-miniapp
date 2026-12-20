@@ -70,6 +70,13 @@ jobs:
             await page.locator('#guideAsk').click();
             if(!await page.locator('#guideText').innerText().then(x=>x.includes('калькулятор')))throw Error('Maria incorrectly routed quantity question to floor preview');
             console.log('MARIA_QUANTITY_INTENT_QA_PASS');
+            if(!await page.locator('#guidePanel').isVisible())await page.locator('#guideLaunch').click();
+            await page.locator('#guideQuestion').fill('Сколько стоит керамогранит?');
+            await page.locator('#guideAsk').click();
+            if(!await page.locator('#guideText').innerText().then(x=>x.includes('Наличие и цены подтвердит менеджер')))throw Error('Maria incorrectly treated price as quantity');
+            if(!await page.locator('#inquiryDialog').evaluate(el=>el.open))throw Error('Maria price enquiry did not open quote');
+            await page.locator('#inquiryDialog').evaluate(el=>el.close());
+            console.log('MARIA_PRICE_INTENT_QA_PASS');
 
             if(await page.locator('#guidePanel').isVisible())await page.locator('#guideClose').click();
             console.log('SKU_SELECT_UPDATES_FLOOR_PASS');
