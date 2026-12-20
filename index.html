@@ -321,7 +321,7 @@ function updateSurfaceSummary(){
  const desc=type=>{const r=regionStates[type];return (type==="floor"?"Пол":"Стена")+": "+(r.key||"материал не выбран")+(r.enabled?(r.textureKind==="user-upload"?" · фактура загружена клиентом":" · ДЕМО-образец, не фактура артикула"):" · фактура артикула не подтверждена")};
  const target=$("surfaceSummary");if(target)target.textContent=desc("floor")+" | "+desc("wall");
 }
-function selectSample(src){const r=regionStates[guideSurface];r.src=src;r.textureKind=src.startsWith("data:")?"user-upload":"illustrative";loadSelectedTileTexture();original=false;draw()}
+function selectSample(src){const r=regionStates[guideSurface];r.key=selectedProductKey;r.src=src;r.textureKind=src.startsWith("data:")?"user-upload":"illustrative";loadSelectedTileTexture();original=false;draw()}
 function renderSampleChoices(){const target=$("sampleChoices");if(!target)return;target.replaceChildren(...sampleTextures.map(([name,src])=>{const b=document.createElement("button");b.type="button";b.textContent=name;b.setAttribute("aria-pressed",String(regionStates[guideSurface].src===src));b.addEventListener("click",()=>{selectSample(src);renderSampleChoices()});return b}))}
 $("tileSurfaceUpload").addEventListener("change",e=>{
  const file=e.target.files?.[0];if(!file)return;
