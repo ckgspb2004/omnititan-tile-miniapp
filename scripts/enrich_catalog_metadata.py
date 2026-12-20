@@ -53,6 +53,24 @@ def fetch_one(item):
         description=text_from_meta(page)
         if description and "купить" not in description.lower()[:12]:
             result["description"]=description[:400]
+        # Only literal product-characteristic labels from the supplier detail page.
+        # Strip markup into plain words without interpreting prices or dates as dimensions.
+        plain=html.unescape(re.sub(r"<[^>]+>"," ",page))
+        plain=re.sub(r"\\s+"," ",plain)
+        pack=re.search(r"Кол-во\\s+в\\s+упаковке,?\\s*шт\\s*:?\\s*(\\d{1,2})(?!\\d)",plain,re.I)
+        if pack:
+            val=int(pack.group(1))
+            if 1<=val<=40:result["pack_pieces"]=val
+        for key,label,pattern in (
+            ("surface","Поверхность",r"(матовая|полированная|глянцевая|лаппатированная|структурированная|сатинированная)"),
+            ("thickness_mm","Толщина, мм",r"(\\d{1,2}(?:[.,]\\d{1,2})?)"),
+        ):
+            found=re.search(re.escape(label)+r"\\s*:?\\s*"+pattern,plain,re.I)
+            if found:
+                if key=="surface":result[key]=found.group(1).lower()
+                elif key=="thickness_mm":
+                    value=float(found.group(1).replace(",","."))
+                    if 3<=value<=30:result[key]=value
         return result or None
     except (TimeoutError,urllib.error.URLError,UnicodeError,ValueError):
         return None
@@ -68,7 +86,7 @@ def main():
         for future in concurrent.futures.as_completed(futures):
             val=future.result()
             if val:verified[futures[future]]=val
-    formats=0; descriptions=0
+    formats=0; descriptions=0; packs=0; surfaces=0
     for doc in docs:
         for product in doc["products"]:
             data=verified.get(product.get("source"))
@@ -79,7 +97,15 @@ def main():
             if data.get("description"):
                 product["description"]=data["description"]
                 descriptions+=1
-    summary={"products":len(items),"retrieved":len(verified),"formats":formats,"descriptions":descriptions}
+            if data.get("pack_pieces"):
+                product["pack_pieces"]=data["pack_pieces"]
+                packs+=1
+            if data.get("surface"):
+                product["surface"]=data["surface"]
+                surfaces+=1
+            if data.get("thickness_mm"):
+                product["thickness_mm"]=data["thickness_mm"]
+    summary={"products":len(items),"retrieved":len(verified),"formats":formats,"descriptions":descriptions,"packs":packs,"surfaces":surfaces}
     print("CATALOG_METADATA_AUDIT "+json.dumps(summary,ensure_ascii=False),flush=True)
     # Never replace with incomplete/error content; require substantial source coverage.
     if len(verified)<20:
