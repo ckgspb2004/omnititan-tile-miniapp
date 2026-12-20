@@ -758,8 +758,11 @@ function mariaConversationReply(message){
  guideSpeak(message);$("guideQuestion").value="";
 }
 function mariaNormalize(value){
+ return String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[×хx]/g,"x").replace(/[^a-zа-я0-9]+/g," ").trim();
+}
+function mariaSearchNormalize(value){
  const translit={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"sh",щ:"shch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya"};
- return String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[×хx]/g,"x").replace(/[а-я]/g,c=>translit[c]||c).replace(/[^a-z0-9]+/g," ").trim();
+ return mariaNormalize(value).replace(/[а-я]/g,c=>translit[c]||c);
 }
 function mariaCatalogCandidates(query){
  const tokens=mariaNormalize(query).split(" ").filter(x=>x.length>=3&&!/^(плитк|стен|полу|полы|керамогранит|коллекц|покаж|найд|хочу|нужно|формат|размер)/.test(x));
@@ -767,9 +770,9 @@ function mariaCatalogCandidates(query){
  const meaningful=tokens.filter(x=>!["аксима","axima","эйдж","арт","age","art","slim","слим","bobo","бобо"].includes(x));
  if(!meaningful.length)return [];
  return products.map(p=>{
-  const title=mariaNormalize(p[1]),brand=mariaNormalize(p[0]);
-  const matches=meaningful.filter(t=>title.includes(t));
-  const score=matches.length*3+(title===meaningful.join(" ")?8:0)+(brands===p[0]?2:0);
+  const title=mariaSearchNormalize(p[1]),brand=mariaNormalize(p[0]);
+  const matches=meaningful.filter(t=>title.includes(mariaSearchNormalize(t)));
+  const score=matches.length*3+(title===mariaSearchNormalize(meaningful.join(" "))?8:0)+(brands===p[0]?2:0);
   return {p,score,matches:matches.length};
  }).filter(x=>x.matches>0&&(!brands||x.p[0]===brands)).sort((a,b)=>b.score-a.score).slice(0,5).map(x=>x.p);
 }
@@ -798,7 +801,7 @@ function mariaHandleConversation(raw){
   $("guidePanel").hidden=true;$("guideLaunch").hidden=false;
   return true;
  }
- const direct=products.filter(p=>mariaNormalize(p[1]).length>=4&&q.includes(mariaNormalize(p[1]))).slice(0,5);
+ const direct=products.filter(p=>mariaNormalize(p[1]).length>=4&&mariaSearchNormalize(q).includes(mariaSearchNormalize(p[1]))).slice(0,5);
  const candidates=direct.length?direct:mariaCatalogCandidates(raw);
  if(candidates.length&&(/найди|покажи|подбер|ищ|хочу|коллекц|плитк|керамогранит|модель|артикул/.test(q)||surface)){
   mariaConversation.shortlist=candidates;
