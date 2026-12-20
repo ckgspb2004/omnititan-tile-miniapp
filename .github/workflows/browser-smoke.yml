@@ -48,7 +48,9 @@ jobs:
             if(!(await page.locator('#tileDetail').evaluate(el=>el.open)))throw Error('SKU card detail did not open');
             if(!(await page.locator('#tileDetailSource').getAttribute('href')).startsWith('https://'))throw Error('Missing original supplier link');
             await page.locator('#tileDetailFloor').click();
-            if(await page.evaluate(()=>regionStates.floor.enabled))throw Error('Unverified SKU image was silently painted onto floor');
+            await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0,{timeout:12000});
+            if(!await page.evaluate(()=>regionStates.floor.textureKind==='catalog-illustration'))throw Error('Supplier illustration must be visibly labeled');
+            console.log('SKU_SELECT_UPDATES_FLOOR_PASS');
             await page.locator('#sampleChoices button').first().click();
             await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0);
             await page.evaluate(()=>{regionStates.floor.points[0]={x:.4,y:.4};});
@@ -78,6 +80,16 @@ jobs:
             await page.locator('#tileSurfaceUpload').setInputFiles('assets/tile-beige.webp');
             await page.waitForFunction(()=>regionStates.wall.textureKind==='user-upload'&&regionStates.wall.image?.naturalWidth>0);
             console.log('USER_SKU_TEXTURE_UPLOAD_PASS');
+            await page.locator('[data-stage-brand="AGE ART"]').click();
+            await page.locator('#stageMaterialSearch').fill('AA60912P');
+            const options=await page.locator('#stageMaterials .material').count();
+            if(options<1)throw Error('Searchable full brand catalog missing item AA60912P');
+            await page.locator('#stageMaterials .material').first().click();
+            await page.waitForFunction(()=>regionStates.wall.enabled&&regionStates.wall.image?.naturalWidth>0&&regionStates.wall.key.includes('AA60912P'));
+            if(!await page.locator('#surfaceWall').getAttribute('aria-pressed').then(x=>x==='true'))throw Error('SKU selection changed wrong surface');
+            console.log('SEARCH_CATALOG_SELECT_NEW_WALL_SKU_PASS');
+            await page.locator('#stageMaterialSearch').fill('');
+
             const media=await page.evaluate(()=>{const v=document.querySelector('#mariaIntroVideo');return {src:v?.querySelector('source')?.getAttribute('src'),button:!!document.querySelector('#mariaIntroPlay')}});
             if(media.src!=='assets/maria-intro.mp4'||!media.button)throw Error('Maria real recorded video source missing');
             await page.locator('#guideLaunch').click();
@@ -98,6 +110,12 @@ jobs:
             if(await page.locator('#surfaceWall').getAttribute('aria-pressed')!=='true')throw Error('Maria wall command did not select wall');
             if(!await page.evaluate(()=>regionStates.floor.enabled&&regionStates.wall.enabled))throw Error('Maria lost one of two surfaces');
             console.log('MARIA_FLOOR_WALL_TEXT_COMMANDS_PASS');
+            await page.locator('#guideLaunch').click();
+            await page.locator('[data-maria-action="calc"]').click();
+            await page.waitForFunction(()=>document.querySelector('#guidePanel').hidden&&document.activeElement?.id==='length');
+            const calcContent=await page.locator('#calcBreakdown').innerText();
+            if(!calcContent.includes('37 шт.')||!calcContent.includes('202 шт.'))throw Error('Maria calculator did not preserve separate quantities');
+            console.log('MARIA_CALCULATOR_ACTION_PASS');
             await page.locator('#guideLaunch').click();
             await page.locator('[data-maria-action="order"]').click();
             if(!(await page.locator('#inquiryDialog').evaluate(el=>el.open)))throw Error('Sales action did not open inquiry');
