@@ -758,7 +758,8 @@ function mariaConversationReply(message){
  guideSpeak(message);$("guideQuestion").value="";
 }
 function mariaNormalize(value){
- return String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[×хx]/g,"x").replace(/[^a-zа-я0-9]+/g," ").trim();
+ const translit={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"sh",щ:"shch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya"};
+ return String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[×хx]/g,"x").replace(/[а-я]/g,c=>translit[c]||c).replace(/[^a-z0-9]+/g," ").trim();
 }
 function mariaCatalogCandidates(query){
  const tokens=mariaNormalize(query).split(" ").filter(x=>x.length>=3&&!/^(плитк|стен|полу|полы|керамогранит|коллекц|покаж|найд|хочу|нужно|формат|размер)/.test(x));
