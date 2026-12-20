@@ -67,6 +67,8 @@ jobs:
             if(!(await page.locator('#guidePanel').isVisible()))throw Error('Maria dialogue panel missing');
             await page.locator('[data-maria-action="order"]').click();
             if(!(await page.locator('#inquiryDialog').evaluate(el=>el.open)))throw Error('Sales action did not open inquiry');
+            const quote=await page.locator('#inquiryMessage').inputValue();
+            if(quote.includes('\\\\n')||!quote.includes('\nПлощадь по калькулятору:'))throw Error('Malformed quote newlines');
             await page.locator('#leadName').fill('Тестовый клиент');
             await page.locator('#leadPhone').fill('+79990001122');
             await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>{window.__sharePayload=payload}}));
