@@ -61,6 +61,7 @@ jobs:
                 start(){this.onresult({results:[[{transcript:'Рассчитать количество плитки'}]]})}
               };
             });
+            if(!await page.locator('#guidePanel').isVisible())await page.locator('#guideLaunch').click();
             await page.locator('#guideMic').click();
             if(!await page.locator('#guideText').innerText().then(x=>x.includes('калькулятор')))throw Error('Maria microphone recognition did not trigger calculation reply');
             console.log('MARIA_MICROPHONE_QUESTION_QA_PASS');
