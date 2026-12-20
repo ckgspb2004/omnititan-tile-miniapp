@@ -307,6 +307,28 @@ jobs:
             if(safariErrors.length)throw Error('iPhone WebKit JS errors: '+safariErrors.join(' | '));
             console.log('IPHONE_WEBKIT_MARIA_CATALOG_TILE_CALC_QUOTE_PASS');
             await safari.close();
+            // Confirm that an actual button press unlocks Web Audio and plays Maria's
+            // server-response path, rather than silently falling back to browser TTS.
+            const speakingPage=await browser.newPage({viewport:{width:1280,height:850}});
+            const rate=24000,n=rate*3;
+            const header=Buffer.alloc(44),pcm=Buffer.alloc(n*2);
+            header.write('RIFF',0);header.writeUInt32LE(36+pcm.length,4);
+            header.write('WAVEfmt ',8);header.writeUInt32LE(16,16);
+            header.writeUInt16LE(1,20);header.writeUInt16LE(1,22);
+            header.writeUInt32LE(rate,24);header.writeUInt32LE(rate*2,28);
+            header.writeUInt16LE(2,32);header.writeUInt16LE(16,34);
+            header.write('data',36);header.writeUInt32LE(pcm.length,40);
+            for(let i=0;i<n;i++)pcm.writeInt16LE(Math.round(Math.sin(2*Math.PI*220*i/rate)*2200),i*2);
+            const speechPayload={audio:Buffer.concat([header,pcm]).toString('base64'),cues:Array.from({length:75},()=>({open:.45}))};
+            await speakingPage.route('**/omnititan-maria/api/maria/speech',route=>route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(speechPayload)}));
+            await speakingPage.goto('http://127.0.0.1:8765/?guide=off',{waitUntil:'networkidle'});
+            await speakingPage.locator('#guideLaunch').click();
+            await speakingPage.locator('#guideVoice').click();
+            await speakingPage.waitForFunction(()=>mariaAudioContext?.state==='running'&&mariaAudioSource!==null,{timeout:12000});
+            await speakingPage.locator('#guideVoice').click();
+            if(!await speakingPage.evaluate(()=>mariaAudioSource===null&&!guideSpeaking))throw Error('Maria voice stop button did not stop audio');
+            console.log('MARIA_SERVER_AUDIO_UNLOCK_PLAY_STOP_PASS');
+            await speakingPage.close();
             console.log('BROWSER_FUNCTIONAL_QA_PASS');
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
