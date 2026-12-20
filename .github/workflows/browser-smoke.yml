@@ -99,5 +99,7 @@ jobs:
         if: always()
         with:
           name: omnititan-browser-preview
-          path: |\n            omnititan-wall-floor-preview.png\n            omnititan-mobile-preview.png
+          path: |
+            omnititan-wall-floor-preview.png
+            omnititan-mobile-preview.png
           if-no-files-found: ignore
