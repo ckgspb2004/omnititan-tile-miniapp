@@ -168,6 +168,10 @@ jobs:
             const safariErrors=[];iphone.on('pageerror',e=>safariErrors.push(String(e)));
             await iphone.goto('http://127.0.0.1:8765/?guide=off',{waitUntil:'load'});
             await iphone.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'),{timeout:20000});
+            await iphone.locator('#stageMaterials .material').first().scrollIntoViewIfNeeded();
+            const tileLayout=await iphone.locator('#stageMaterials .material').first().evaluate(el=>{const card=el.getBoundingClientRect(),pic=el.querySelector('img').getBoundingClientRect(),label=el.querySelector('strong').getBoundingClientRect();return {cardHeight:card.height,pictureHeight:pic.height,labelHeight:label.height,text:el.querySelector('strong').textContent}});
+            if(tileLayout.cardHeight<175||tileLayout.pictureHeight<110||tileLayout.labelHeight<10)throw Error('iPhone catalog cards collapsed into image strips: '+JSON.stringify(tileLayout));
+            console.log('IPHONE_CATALOG_CARDS_FULL_HEIGHT_PASS',JSON.stringify(tileLayout));
             await iphone.locator('#guideLaunch').click();
             await iphone.locator('#guideQuestion').fill('на стену');
             await iphone.locator('#guideAsk').click();
