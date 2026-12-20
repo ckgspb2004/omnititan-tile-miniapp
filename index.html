@@ -794,19 +794,19 @@ function mariaHandleConversation(raw){
   $("guidePanel").hidden=true;$("guideLaunch").hidden=false;
   return true;
  }
- if(mariaConversation.shortlist.length===1&&surface){
-  const p=mariaConversation.shortlist[0];
-  mariaActivateTile(p,surface);
-  mariaConversationReply("Выбрана "+p[1]+". Открыла примерку. Для точного рисунка потребуется фотография поверхности плитки.");
-  $("guidePanel").hidden=true;$("guideLaunch").hidden=false;
-  return true;
- }
  const namedMatches=products.filter(p=>mariaNormalize(p[1]).length>=4&&mariaSearchNormalize(q).includes(mariaSearchNormalize(p[1]))&&(!/\\baxima\\b|аксима/.test(q)||p[0]==="AXIMA"));
  if(surface&&namedMatches.length===1){
   const p=namedMatches[0];
   mariaConversation.shortlist=[p];
   mariaActivateTile(p,surface);
   mariaConversationReply("Выбрана "+p[1]+", "+p[0]+". Открыла примерку на "+(surface==="wall"?"стене":"полу")+". Изображение предварительное.");
+  $("guidePanel").hidden=true;$("guideLaunch").hidden=false;
+  return true;
+ }
+ if(mariaConversation.shortlist.length===1&&surface){
+  const p=mariaConversation.shortlist[0];
+  mariaActivateTile(p,surface);
+  mariaConversationReply("Выбрана "+p[1]+". Открыла примерку. Для точного рисунка потребуется фотография поверхности плитки.");
   $("guidePanel").hidden=true;$("guideLaunch").hidden=false;
   return true;
  }
