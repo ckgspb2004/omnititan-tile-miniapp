@@ -80,7 +80,7 @@ jobs:
             await page.locator('#tileSurfaceUpload').setInputFiles('assets/tile-beige.webp');
             await page.waitForFunction(()=>regionStates.wall.textureKind==='user-upload'&&regionStates.wall.image?.naturalWidth>0);
             console.log('USER_SKU_TEXTURE_UPLOAD_PASS');
-            await page.locator('[data-stage-brand="AGE ART"]').click();
+            await page.locator('.studio-brand-chooser [data-stage-brand="AGE ART"]').click();
             await page.locator('#stageMaterialSearch').fill('AA60912P');
             const options=await page.locator('#stageMaterials .material').count();
             if(options<1)throw Error('Searchable full brand catalog missing item AA60912P');
@@ -172,7 +172,7 @@ jobs:
             await iphone.locator('#guideQuestion').fill('на стену');
             await iphone.locator('#guideAsk').click();
             await iphone.waitForFunction(()=>regionStates.wall.enabled&&regionStates.wall.image?.naturalWidth>0&&document.querySelector('#guidePanel').hidden);
-            await iphone.locator('[data-stage-brand="AGE ART"]').click();
+            await iphone.locator('.studio-brand-chooser [data-stage-brand="AGE ART"]').click();
             await iphone.locator('#stageMaterialSearch').fill('AA60912P');
             await iphone.locator('#stageMaterials .material').first().click();
             await iphone.waitForFunction(()=>regionStates.wall.key.includes('AA60912P')&&regionStates.wall.image?.naturalWidth>0);
