@@ -1046,14 +1046,9 @@ $("guideMic").addEventListener("click",()=>{
  btn.textContent="▶ Посмотреть и послушать Марию";
  btn.setAttribute("aria-label","Воспроизвести записанное видеоприветствие Марии со звуком");
  portrait.addEventListener("click",()=>btn.click());
- voice.addEventListener("click",function(e){
-  // Do not send the introductory greeting to unreliable iOS browser TTS:
-  // Use the existing lip-synced video and its native audio track instead.
-  if(typeof guideStep!=="undefined"&&guideStep===0){
-    e.preventDefault();e.stopImmediatePropagation();
-    if(video.paused)btn.click();else btn.click();
-  }
- },true);
+ // The voice button always speaks the current answer using the server.
+ // The separate video button plays the prerecorded synchronized introduction.
+
  const next=document.getElementById("guideNext");
  next?.addEventListener("click",()=>{
    if(typeof guideStep!=="undefined"&&guideStep>0){
