@@ -79,9 +79,14 @@ jobs:
             console.log('MARIA_PRICE_INTENT_QA_PASS');
             if(!await page.locator('#guidePanel').isVisible())await page.locator('#guideLaunch').click();
             const coverage=await page.evaluate(()=>{
-              const missing=products.filter(p=>!mariaSearchNormalize(p[1])||!mariaSearchNormalize(p[1]).includes(mariaSearchNormalize(p[1])));
+              const missing=products.filter(p=>{
+                const name=mariaSearchNormalize(p[1]);
+                if(!name)return true;
+                const matches=mariaCatalogCandidates('Найди коллекцию '+p[1]);
+                return !matches.some(item=>item[0]===p[0]&&item[1]===p[1]);
+              });
               const crossScript=mariaCatalogCandidates('Найди коллекцию Медан');
-              return {count:products.length,missing:missing.map(p=>p[1]),medan:crossScript.map(p=>p[1])};
+              return {count:products.length,missing:missing.map(p=>p[0]+' — '+p[1]),medan:crossScript.map(p=>p[1])};
             });
             if(coverage.count!==193||coverage.missing.length||!coverage.medan.some(n=>/Medan/i.test(n)))throw Error('193 SKU Maria search coverage failed: '+JSON.stringify(coverage));
             console.log('MARIA_193_SKU_NORMALIZATION_PASS');
