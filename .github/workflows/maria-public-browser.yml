@@ -1,0 +1,54 @@
+name: Maria actual public browser and server speech E2E
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/maria-public-browser.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Test real public site and actual Maria voice from customer button press
+        shell: bash
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+            const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+            const jsErrors=[];page.on('pageerror',e=>jsErrors.push(String(e)));
+            const url='https://ageart.com.ru/omnititan-showroom/maria.html';
+            const resp=await page.goto(url,{waitUntil:'domcontentloaded',timeout:35000});
+            if(resp.status()!==200)throw Error('Maria public HTTP '+resp.status());
+            await page.waitForFunction(()=>window.mariaApp?.state.products.length===193,{timeout:20000});
+            console.log('MARIA_REAL_PUBLIC_CATALOG_193_PASS');
+            await page.locator('[data-say="Рассчитать плитку"]').click();
+            await page.waitForFunction(()=>document.querySelector('#calcSection').classList.contains('active'),{timeout:5000});
+            console.log('MARIA_REAL_PUBLIC_CALCULATE_BUTTON_PASS');
+            await page.locator('#toggleVoice').click();
+            const heard=await page.waitForFunction(()=>window.mariaApp.state.speaking||document.querySelector('#voiceStatus').textContent.includes('Мария говорит'),{timeout:40000}).then(()=>true).catch(()=>false);
+            const status=await page.locator('#voiceStatus').innerText();
+            if(!heard)throw Error('Maria live speech did not start: '+status);
+            console.log('MARIA_REAL_PUBLIC_TTS_PLAYBACK_PASS');
+            if(jsErrors.length)throw Error('Maria public JS errors: '+jsErrors.join(' | '));
+            await page.screenshot({path:'maria-public-mobile.png',fullPage:false});
+            await browser.close();
+            console.log('MARIA_LIVE_PUBLIC_E2E_PASS');
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-real-public-mobile
+          path: maria-public-mobile.png
+          if-no-files-found: ignore
