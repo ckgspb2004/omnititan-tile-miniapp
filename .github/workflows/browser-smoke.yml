@@ -127,6 +127,7 @@ jobs:
             console.log('MARIA_MOBILE_WALL_COMMAND_PASS');
             await mobile.locator('#photo').setInputFiles('assets/bathroom-preview.webp');
             await mobile.waitForFunction(()=>image?.naturalWidth>0&&image.src.startsWith('data:image/'));
+            await mobile.locator('#surfaceFloor').click();
             await mobile.locator('#sampleChoices button').first().click();
             await mobile.waitForFunction(()=>regionStates.floor.image?.naturalWidth>0);
             await mobile.screenshot({path:'omnititan-mobile-preview.png',fullPage:false});
