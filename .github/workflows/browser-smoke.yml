@@ -158,6 +158,13 @@ jobs:
             const sent=await page.evaluate(()=>window.__sharePayload);
             if(!sent.text.includes('+79990001122')||!sent.text.includes('Контакт: Тестовый клиент'))throw Error('Lead lost client contact');
             console.log('LEAD_FORM_SHARE_PASS');
+            const downloadPromise=page.waitForEvent('download');
+            await page.locator('#downloadInquiry').click();
+            const downloaded=await downloadPromise;
+            if(downloaded.suggestedFilename()!=='OMNITITANALEX-zayavka.txt')throw Error('Quote export filename incorrect');
+            if(!await page.locator('#copyStatus').innerText().then(x=>x.includes('сохранена')))throw Error('Quote export did not confirm local save');
+            console.log('LEAD_OFFLINE_QUOTE_DOWNLOAD_PASS');
+
             await page.locator('#closeInquiry').click();
             await page.locator('#guideClose').click();
             await page.screenshot({path:'omnititan-wall-floor-preview.png',fullPage:false});
