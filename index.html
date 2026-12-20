@@ -455,8 +455,8 @@ function mariaActivateTile(p,surface){
  const previous=region.key;
  region.key=key;
  if(previous!==key){
-   region.src=verifiedProductImages.get(key)||suggestIllustrativeSample(key);
-   region.textureKind=verifiedProductImages.has(key)?"catalog-illustration":"illustrative";
+   region.src=""; // Supplier showroom photos are NOT seamless tile textures.
+   region.textureKind="not-verified";
    region.image=null;
  }
  region.enabled=Boolean(region.src);
