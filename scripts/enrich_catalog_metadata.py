@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Read public supplier product pages and enrich only verifiable product fields.
+No stock or price assertions, no user data, rate-limited, stdlib only.
+"""
+import concurrent.futures
+import html
+import json
+import pathlib
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+SOURCES=[ROOT/"data/official-axima-catalog.json",ROOT/"data/official-china-catalog.json"]
+RE_DIM=re.compile(r"(?<!\d)([2-9]\d{2,3})\s*[xх×*]\s*([2-9]\d{2,3})(?!\d)",re.I)
+RE_TITLE=re.compile(r"<title[^>]*>(.*?)</title>",re.I|re.S)
+RE_META=re.compile(r"<meta\s+[^>]*>",re.I|re.S)
+RE_ATTR=re.compile(r"([\w:-]+)\s*=\s*([\"'])(.*?)\2",re.I|re.S)
+
+def text_from_meta(source):
+    meta=[]
+    for tag in RE_META.findall(source[:100000]):
+        attrs={k.lower():html.unescape(v) for k,_,v in RE_ATTR.findall(tag)}
+        if attrs.get("name","").lower()=="description" or attrs.get("property","").lower()=="og:description":
+            if attrs.get("content"):meta.append(attrs["content"].strip())
+    return next((x for x in meta if len(x)>=35 and len(x)<=650),"")
+
+def fetch_one(item):
+    url=item.get("source","")
+    host=urllib.parse.urlparse(url).hostname
+    if host not in ("ageart.ru","opt.ageart.ru") or not url.startswith("https://"):
+        return None
+    try:
+        req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 (compatible; OmniTitanCatalogAudit/1.0; product-metadata-only)","Accept-Language":"ru-RU,ru;q=0.9"})
+        with urllib.request.urlopen(req,timeout=12) as response:
+            if response.status != 200:return None
+            page=response.read(1300000).decode("utf-8","replace")
+        match=RE_TITLE.search(page)
+        title=html.unescape(re.sub(r"<[^>]+>","",match.group(1))).strip() if match else ""
+        # The product name must be present in the returned title; avoid indexing error pages.
+        label=item.get("name","")
+        sku=re.findall(r"\b[A-ZА-Я]{1,4}\d{5,8}[A-ZА-Я]?\b",label,re.I)
+        if sku and not any(v.casefold() in title.casefold() for v in sku):
+            return None
+        dims=RE_DIM.search(title)
+        result={}
+        if dims:
+            a,b=map(int,dims.groups())
+            if 200<=a<=4200 and 200<=b<=4200:result["format"]=f"{a} × {b} мм"
+        description=text_from_meta(page)
+        if description and "купить" not in description.lower()[:12]:
+            result["description"]=description[:400]
+        return result or None
+    except (TimeoutError,urllib.error.URLError,UnicodeError,ValueError):
+        return None
+
+def main():
+    docs=[json.loads(p.read_text(encoding="utf-8")) for p in SOURCES]
+    items=[p for doc in docs for p in doc["products"]]
+    # Deduplicate supplier URLs while retaining one result for every product.
+    urls={p["source"]:p for p in items if p.get("source")}
+    verified={}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        futures={pool.submit(fetch_one,item):url for url,item in urls.items()}
+        for future in concurrent.futures.as_completed(futures):
+            val=future.result()
+            if val:verified[futures[future]]=val
+    formats=0; descriptions=0
+    for doc in docs:
+        for product in doc["products"]:
+            data=verified.get(product.get("source"))
+            if not data:continue
+            if data.get("format"):
+                product["format"]=data["format"]
+                formats+=1
+            if data.get("description"):
+                product["description"]=data["description"]
+                descriptions+=1
+    summary={"products":len(items),"retrieved":len(verified),"formats":formats,"descriptions":descriptions}
+    print("CATALOG_METADATA_AUDIT "+json.dumps(summary,ensure_ascii=False),flush=True)
+    # Never replace with incomplete/error content; require substantial source coverage.
+    if len(verified)<20:
+        print("SOURCE_COVERAGE_TOO_LOW_NO_SOURCE_WRITES")
+        return 2
+    for path,doc in zip(SOURCES,docs):
+        path.write_text(json.dumps(doc,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    return 0
+if __name__=="__main__":sys.exit(main())
