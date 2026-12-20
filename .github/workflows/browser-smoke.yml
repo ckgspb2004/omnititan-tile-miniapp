@@ -79,6 +79,17 @@ jobs:
             await page.locator('#guideClose').click();
             await page.screenshot({path:'omnititan-wall-floor-preview.png',fullPage:false});
             if(errors.length)throw Error('JS errors: '+errors.join(' | '));
+            const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+            const mobileErrors=[];mobile.on('pageerror',e=>mobileErrors.push(String(e)));
+            await mobile.goto('http://127.0.0.1:8765/?guide=off',{waitUntil:'networkidle'});
+            await mobile.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'));
+            await mobile.locator('#photo').setInputFiles('assets/bathroom-preview.webp');
+            await mobile.waitForFunction(()=>image?.naturalWidth>0&&image.src.startsWith('data:image/'));
+            await mobile.locator('#sampleChoices button').first().click();
+            await mobile.waitForFunction(()=>regionStates.floor.image?.naturalWidth>0);
+            await mobile.screenshot({path:'omnititan-mobile-preview.png',fullPage:false});
+            if(mobileErrors.length)throw Error('Mobile JS errors: '+mobileErrors.join(' | '));
+            console.log('MOBILE_CUSTOM_ROOM_UPLOAD_QA_PASS');
             await browser.close();
             console.log('BROWSER_FUNCTIONAL_QA_PASS');
           })().catch(e=>{console.error(e);process.exit(1)});
@@ -88,5 +99,5 @@ jobs:
         if: always()
         with:
           name: omnititan-browser-preview
-          path: omnititan-wall-floor-preview.png
+          path: |\n            omnititan-wall-floor-preview.png\n            omnititan-mobile-preview.png
           if-no-files-found: ignore
