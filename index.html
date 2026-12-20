@@ -806,7 +806,7 @@ function mariaHandleConversation(raw){
  if(candidates.length&&(/найди|покажи|подбер|ищ|хочу|коллекц|плитк|керамогранит|модель|артикул/.test(q)||surface)){
   mariaConversation.shortlist=candidates;
   const lines=candidates.map((p,i)=>(i+1)+". "+p[0]+" — "+p[1]+", "+p[2]);
-  mariaConversationReply("Нашла в каталоге "+candidates.length+" "+(candidates.length===1?"позицию":"позиций")+": "+lines.join("; ")+". Назовите номер варианта и "+(mariaConversation.surface?"я открою примерку.":"уточните: на пол или на стену."));
+  mariaConversationReply("Нашла в каталоге "+candidates.length+" "+(candidates.length===1?"позицию":candidates.length>=2&&candidates.length<=4?"позиции":"позиций")+": "+lines.join("; ")+". Назовите номер варианта и "+(mariaConversation.surface?"я открою примерку.":"уточните: на пол или на стену."));
   return true;
  }
  if(/что ты умеешь|возможност|помощниц|консультант/.test(q)){
