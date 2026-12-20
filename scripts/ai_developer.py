@@ -41,9 +41,23 @@ def request_local_model(prompt):
                  "Content-Type": "application/json",
                  "Accept": "application/vnd.github+json",
                  "X-GitHub-Api-Version": "2022-11-28"})
-    with urllib.request.urlopen(req, timeout=180) as response:
-        result = json.load(response)
-    return result["choices"][0]["message"]["content"]
+    with urllib.request.urlopen(req, timeout=45) as response:
+        raw = response.read(100_000)
+        content_type = response.headers.get("Content-Type", "").split(";")[0].strip().lower()
+        if content_type != "application/json":
+            raise RuntimeError("MODEL_UNAVAILABLE_NON_JSON_RESPONSE")
+    try:
+        result = json.loads(raw)
+    except (ValueError, UnicodeError) as exc:
+        raise RuntimeError("MODEL_UNAVAILABLE_INVALID_JSON") from exc
+    choices = result.get("choices") if isinstance(result, dict) else None
+    if not isinstance(choices, list) or not choices:
+        raise RuntimeError("MODEL_UNAVAILABLE_NO_CHOICES")
+    message = choices[0].get("message", {})
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, str) or not content.strip():
+        raise RuntimeError("MODEL_UNAVAILABLE_EMPTY_CONTENT")
+    return content
 
 def validate():
     catalog = []
@@ -73,8 +87,7 @@ def main():
     if os.environ.get("GH_REPO") != REPO:
         raise RuntimeError("PROJECT_SCOPE_DENIED")
     validate()
-    index = int(datetime.datetime.now(datetime.timezone.utc).timestamp() // 600) % len(TASKS)
-    task = TASKS[index]
+    task = TASKS[0]  # One deterministic task per manual run; never rotate randomly.
     original = (ROOT/"index.html").read_text()
     prompt = (
         "You are editing a single-file Russian tile showroom. Return ONLY a unified diff "
