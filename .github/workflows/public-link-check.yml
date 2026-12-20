@@ -25,3 +25,10 @@ jobs:
               echo "PUBLIC_HTML_NOT_READY=$url"
             fi
           done
+          for domain in click-master.ru ageart.com.ru; do
+            origin="https://$domain"
+            code="$(curl -sS --connect-timeout 8 --max-time 12 -o /dev/null -w '%{http_code}' -X OPTIONS -H "Origin: $origin" -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' "$origin/omnititan-maria/api/maria/speech" || true)"
+            echo "MARIA_PREFLIGHT $domain $code"
+          done
+          code="$(curl -sS --connect-timeout 8 --max-time 12 -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: https://raw.githack.com' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' https://click-master.ru/omnititan-maria/api/maria/speech || true)"
+          echo "MARIA_BACKUP_CDN_PREFLIGHT=$code"
