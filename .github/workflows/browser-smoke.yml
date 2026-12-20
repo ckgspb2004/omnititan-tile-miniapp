@@ -20,6 +20,8 @@ jobs:
           node-version: '22'
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium webkit
+      - name: Install media inspection utility
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Verify Maria video has real picture and audible track
         run: |
           python3 - <<'PY'
