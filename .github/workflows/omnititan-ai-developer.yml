@@ -1,6 +1,9 @@
 name: OMNITITANALEX single local AI developer
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/omnititan-ai-developer.yml'
 permissions:
   contents: write
   pull-requests: write
