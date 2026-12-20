@@ -22,5 +22,6 @@ jobs:
             test "$(wc -c </tmp/omni-response)" -gt 100 || { echo "PUBLIC_ASSET_EMPTY $target"; exit 1; }
             echo "PUBLIC_URL_PASS $target"
           done
-          curl -L --retry 3 --silent --show-error "$base/" | grep -q 'mariaIntroVideo' || { echo "MARIA_VIDEO_NOT_LINKED"; exit 1; }
+          curl -L --retry 3 --silent --show-error -o /tmp/omni-index.html "$base/"
+          grep -q 'mariaIntroVideo' /tmp/omni-index.html || { echo "MARIA_VIDEO_NOT_LINKED"; exit 1; }
           echo "PUBLIC_SHOWROOM_AND_MARIA_PASS"
