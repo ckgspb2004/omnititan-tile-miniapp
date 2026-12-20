@@ -18,12 +18,12 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save playwright
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - name: Exercise catalog and tile preview in Chromium
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/omnititan-http.log 2>&1 &
           node <<'JS'
-          const {chromium}=require('playwright');
+          const {chromium,webkit}=require('playwright');
           const fs=require('fs');
           (async()=>{
             const files=['data/official-axima-catalog.json','data/official-china-catalog.json'];
@@ -163,6 +163,30 @@ jobs:
             if(mobileErrors.length)throw Error('Mobile JS errors: '+mobileErrors.join(' | '));
             console.log('MOBILE_CUSTOM_ROOM_UPLOAD_QA_PASS');
             await browser.close();
+            const safari=await webkit.launch({headless:true});
+            const iphone=await safari.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+            const safariErrors=[];iphone.on('pageerror',e=>safariErrors.push(String(e)));
+            await iphone.goto('http://127.0.0.1:8765/?guide=off',{waitUntil:'load'});
+            await iphone.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'),{timeout:20000});
+            await iphone.locator('#guideLaunch').click();
+            await iphone.locator('#guideQuestion').fill('на стену');
+            await iphone.locator('#guideAsk').click();
+            await iphone.waitForFunction(()=>regionStates.wall.enabled&&regionStates.wall.image?.naturalWidth>0&&document.querySelector('#guidePanel').hidden);
+            await iphone.locator('[data-stage-brand="AGE ART"]').click();
+            await iphone.locator('#stageMaterialSearch').fill('AA60912P');
+            await iphone.locator('#stageMaterials .material').first().click();
+            await iphone.waitForFunction(()=>regionStates.wall.key.includes('AA60912P')&&regionStates.wall.image?.naturalWidth>0);
+            await iphone.locator('#floorFormat').selectOption('600x600');
+            await iphone.locator('#wallFormat').selectOption('600x600');
+            await iphone.locator('#floorPackPieces').fill('4');
+            await iphone.locator('#wallPackPieces').fill('4');
+            const summary=await iphone.locator('#calcBreakdown').innerText();
+            if(!summary.includes('коробок:'))throw Error('iPhone WebKit box quantity calculation missing');
+            await iphone.locator('#requestQuoteFromCalc').click();
+            if(!await iphone.locator('#inquiryDialog').evaluate(x=>x.open))throw Error('iPhone WebKit quote did not open');
+            if(safariErrors.length)throw Error('iPhone WebKit JS errors: '+safariErrors.join(' | '));
+            console.log('IPHONE_WEBKIT_MARIA_CATALOG_TILE_CALC_QUOTE_PASS');
+            await safari.close();
             console.log('BROWSER_FUNCTIONAL_QA_PASS');
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
