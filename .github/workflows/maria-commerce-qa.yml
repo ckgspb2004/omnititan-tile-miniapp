@@ -45,8 +45,7 @@ jobs:
             if(!await page.locator('#roomSection').evaluate(x=>x.classList.contains('active')))throw Error('Room preview not opened');
             const first=await page.locator('#roomPreview').evaluate(c=>c.toDataURL());
             console.log('MARIA_FLOOR_SELECTION_PASS');
-            await page.locator('#chooseWall').click();
-            await page.locator('[data-target="catalogSection"]').click();
+            await page.locator('#roomChooseWall').click();
             await page.locator('#catalogSearch').fill('Carrara AA60902P');
             await page.locator('#products .tile-card button').first().click();
             await page.waitForFunction(()=>window.mariaApp.state.selected.wall?.name.includes('AA60902P'));
