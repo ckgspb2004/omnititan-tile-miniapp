@@ -478,8 +478,8 @@ function mariaActivateTile(p,surface){
  renderSampleChoices();
  textureButtons($("stageMaterials"));
  textureButtons($("studioMaterials"));
- $("surfaceHelp").textContent=mariaTileCaption(p);
- $("guideText").textContent="Выбрана "+p[1]+" для "+(surface==="floor"?"пола":"стены")+". В комнате можно сравнить рисунок, затем укажите размеры и получите расчёт. Изображение предварительное.";
+ $("surfaceHelp").textContent=mariaTileCaption(p)+" Для примерки требуется отдельный снимок поверхности плитки без мебели и интерьера. Загрузите его в поле «Фактура плитки» или выберите явно обозначенный демо-образец.";
+ $("guideText").textContent="Выбрана "+p[1]+" для "+(surface==="floor"?"пола":"стены")+". Для корректной примерки загрузите фотографию самой плитки без интерьера. Демо-фактуры не являются изображениями выбранного артикула. Затем можно рассчитать количество.";
  guideStep=4;
  if(!image)setImage("assets/hero-interior.webp");
  else {original=false;draw();$("studio").scrollIntoView({behavior:"smooth",block:"start"})}
