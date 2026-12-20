@@ -83,7 +83,7 @@ jobs:
             await page.locator('[data-maria-action="order"]').click();
             if(!(await page.locator('#inquiryDialog').evaluate(el=>el.open)))throw Error('Sales action did not open inquiry');
             const quote=await page.locator('#inquiryMessage').inputValue();
-            if(!quote.includes('600x600')||!quote.includes('300x600')||!quote.includes('37 шт.')||!quote.includes('202 шт.'))throw Error('Quote does not contain both formats and tile counts');
+            if(!quote.includes('600 × 600')||!quote.includes('300 × 600')||!quote.includes('37 шт.')||!quote.includes('202 шт.'))throw Error('Quote does not contain both formats and tile counts: '+JSON.stringify(quote));
             if(quote.includes('\\\\n')||!quote.includes('\nПлощадь по калькулятору:'))throw Error('Malformed quote newlines');
             await page.locator('#leadName').fill('Тестовый клиент');
             await page.locator('#leadPhone').fill('+79990001122');
