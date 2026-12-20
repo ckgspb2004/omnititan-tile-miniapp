@@ -3,6 +3,10 @@ on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/omnititan-ai-developer.yml'
+      - 'scripts/ai_developer.py'
 permissions:
   contents: write
   pull-requests: write
