@@ -722,7 +722,7 @@ function guideAnswer(){
   return;
  }
  if(/(?:^|\s)(?:axima|аксима|age art|эйдж арт|bobo|бобо)(?:\s|$)/.test(q)&&!onWall&&!onFloor){
-  const b=q.includes("slim")?"AGE ART Slim":q.includes("age art")||q.includes("эйдж арт")?"AGE ART":q.includes("bobo")||q.includes("бобо")?"BOBO":"AXIMA";
+  const b=/slim|слим/.test(q)?"AGE ART Slim":/age art|эйдж арт/.test(q)?"AGE ART":/bobo|бобо/.test(q)?"BOBO":"AXIMA";
   brand=b;window.omniTileSearch="";
   if($("stageMaterialSearch"))$("stageMaterialSearch").value="";
   if($("studioMaterialSearch"))$("studioMaterialSearch").value="";
@@ -740,7 +740,10 @@ function guideAnswer(){
  }
 
  let reply="Помогу по шагам: откройте карточку плитки, нажмите «Примерить», выберите пол или стену и передвиньте четыре точки.";
- if(/заяв|заказ|куп|менеджер|контакт|телег|цен|налич|скид|достав/.test(q)){
+ if(/площад|расч|колич|сколько|метр|квадрат|упаков|короб|поддон/.test(q)){
+  mariaOpenCalculation();
+  reply="Открыла калькулятор. Укажите длину, ширину, высоту, проёмы и запас. Для пола и стен можно выбрать разные форматы плитки. Расчёт покажет площадь и количество штук.";
+ }else if(/заяв|заказ|куп|менеджер|контакт|телег|цен|налич|скид|достав/.test(q)){
   openInquiry();reply="Открыла форму запроса. Укажите телефон и отправьте сообщение менеджеру. Наличие и цены подтвердит менеджер.";
  }else if(/стен|фартук|вертикал/.test(q)){
   mariaShowSurface("wall");
