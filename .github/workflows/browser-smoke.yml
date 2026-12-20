@@ -123,7 +123,7 @@ jobs:
             await page.locator('#guideQuestion').fill('AXIMA Livorno на пол');
             await page.locator('#guideAsk').click();
             await page.waitForFunction(()=>regionStates.floor.key.toLocaleLowerCase('ru').includes('livorno')&&document.querySelector('#guidePanel').hidden);
-            if(!await page.locator('#mariaStudioNextText').innerText().then(x=>x.includes('Livorno')))throw Error('Maria did not advance visible customer journey after SKU');
+            if(!await page.locator('#surfaceSummary').innerText().then(x=>x.includes('Livorno')))throw Error('Selected Livorno SKU missing from buyer surface summary');
             await page.locator('#mariaStudioCalc').click();
             await page.waitForFunction(()=>document.activeElement?.id==='length'&&document.querySelector('#guidePanel').hidden);
             console.log('MARIA_NAMED_SKU_TO_FLOOR_TO_CALCULATOR_PASS');
