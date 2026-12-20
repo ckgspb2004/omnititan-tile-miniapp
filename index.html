@@ -804,7 +804,7 @@ function mariaHandleConversation(raw){
  if(selected&&mariaConversation.shortlist.length){
   const p=mariaConversation.shortlist[Number(selected[1])-1];
   if(!p){mariaConversationReply("В списке нет такого номера. Выберите номер от одного до "+mariaConversation.shortlist.length+".");return true}
-  if(!mariaConversation.surface){mariaConversationReply("Вы выбрали "+p[1]+". Куда примерить плитку: на пол или на стену?");mariaConversation.shortlist=[p];return true}
+  if(!mariaConversation.surface){mariaConversationReply("Отличный вариант — "+p[1]+". Куда примерим: на пол или на стену?");mariaConversation.shortlist=[p];return true}
   mariaActivateTile(p,mariaConversation.surface);
   mariaConversationReply("Выбрана "+p[1]+", "+p[0]+", "+p[2]+". Открыла примерку на "+(mariaConversation.surface==="wall"?"стене":"полу")+". Изображение предварительное. Для расчёта спросите «сколько нужно плитки».");
   $("guidePanel").hidden=true;$("guideLaunch").hidden=false;
@@ -886,7 +886,7 @@ function guideAnswer(){
   if(matches.length){
    mariaConversation.shortlist=matches;
    mariaConversation.surface=null;
-   mariaConversationReply("Для "+(mariaConversation.room||"вашего интерьера")+" нашла "+matches.length+" "+(matches.length===1?"вариант":"варианта")+": "+matches.map((p,i)=>(i+1)+". "+p[0]+" — "+p[1]).join("; ")+". Какой понравился? Назовите номер — покажу на полу или стене.");
+   mariaConversationReply("Для "+(mariaConversation.room||"вашего интерьера")+" нашла "+matches.length+" "+(matches.length===1?"вариант":matches.length>=2&&matches.length<=4?"варианта":"вариантов")+": "+matches.map((p,i)=>(i+1)+". "+p[0]+" — "+p[1]).join("; ")+". Какой вам ближе? Назовите номер и скажите, куда примерить: на пол или стену.");
    return;
   }
   mariaConversationReply("Поняла, вам нравится такое оформление. Уточните, пожалуйста, плитка нужна на пол или на стены? Покажу варианты из нашего каталога.");
