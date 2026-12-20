@@ -132,6 +132,7 @@ jobs:
             await page.locator('#guideAsk').click();
             await page.waitForFunction(()=>document.querySelector('#guidePanel').hidden&&brand==='AGE ART');
             if(await page.locator('#stageMaterials .material').count()<30)throw Error('Maria did not open full AGE ART selection');
+            if(!await page.locator('[data-filter="AGE ART"]').evaluate(x=>x.classList.contains('active')))throw Error('Maria brand selection did not sync catalog filter');
             console.log('MARIA_BRAND_COMMAND_OPENS_FULL_CATALOG_PASS');
 
 
