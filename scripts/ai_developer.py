@@ -30,10 +30,11 @@ def request_local_model(prompt):
     body = json.dumps({
         "model": "qwen2.5-coder:7b",
         "messages": [
-            {"role": "system", "content": "Return ONLY the complete replacement <button ...> opening tag, adding one Russian aria-label attribute. Preserve every existing attribute verbatim. No explanation, markdown, or other text."},
+            {"role": "system", "content": "Return a JSON object with a single label property: a short Russian accessible action label for the supplied button."},
             {"role": "user", "content": prompt}
         ],
         "stream": False,
+        "format": {"type": "object", "properties": {"label": {"type": "string"}}, "required": ["label"], "additionalProperties": False},
         "options": {"temperature": 0, "num_predict": 700, "num_ctx": 4096}
     }).encode()
     req = urllib.request.Request(endpoint, data=body, method="POST",
@@ -44,7 +45,11 @@ def request_local_model(prompt):
     content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, str) or not content.strip():
         raise RuntimeError("LOCAL_MODEL_EMPTY_RESPONSE")
-    return content.strip().removeprefix("```diff").removeprefix("```patch").removeprefix("```").removesuffix("```").strip()
+    try:
+        parsed = json.loads(content)
+        return parsed["label"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise RuntimeError("MODEL_INVALID_STRUCTURED_LABEL") from exc
 
 def validate():
     catalog = []
