@@ -691,7 +691,30 @@ function mariaShowSurface(type){
  $("studio").scrollIntoView({behavior:"smooth",block:"start"});
 }
 function guideAnswer(){
- const q=$("guideQuestion").value.trim().toLowerCase();if(!q)return;
+ const q=$("guideQuestion").value.trim().toLocaleLowerCase("ru");if(!q)return;
+ const onWall=/стен|фартук|вертикал/.test(q),onFloor=/(?:^|[^а-яё])пол(?:$|[^а-яё])|напольн|полы|пола|полу/.test(q);
+ const found=products.filter(p=>p[1]&&p[1].toLocaleLowerCase("ru").length>=4&&q.includes(p[1].toLocaleLowerCase("ru")));
+ const named=found.length===1?found[0]:null;
+ if(named&&(onWall||onFloor)){
+  mariaActivateTile(named,onWall?"wall":"floor");
+  $("guideQuestion").value="";
+  $("guidePanel").hidden=true;$("guideLaunch").hidden=false;
+  return;
+ }
+ if(/(?:^|\\s)(?:axima|аксима|age art|эйдж арт|bobo|бобо)(?:\\s|$)/.test(q)&&!onWall&&!onFloor){
+  const b=q.includes("slim")?"AGE ART Slim":q.includes("age art")||q.includes("эйдж арт")?"AGE ART":q.includes("bobo")||q.includes("бобо")?"BOBO":"AXIMA";
+  brand=b;window.omniTileSearch="";
+  if($("stageMaterialSearch"))$("stageMaterialSearch").value="";
+  if($("studioMaterialSearch"))$("studioMaterialSearch").value="";
+  document.querySelectorAll("[data-stage-brand]").forEach(btn=>btn.classList.toggle("active",btn.dataset.stageBrand===brand));
+  textureButtons($("stageMaterials"));textureButtons($("studioMaterials"));
+  $("guideText").textContent="Открыла каталог "+brand+". Выберите коллекцию и нажмите «Примерить».";
+  $("guideQuestion").value="";
+  $("guidePanel").hidden=true;$("guideLaunch").hidden=false;
+  $("stageMaterials").scrollIntoView({behavior:"smooth",block:"start"});
+  return;
+ }
+
  let reply="Помогу по шагам: откройте карточку плитки, нажмите «Примерить», выберите пол или стену и передвиньте четыре точки.";
  if(/заяв|заказ|куп|менеджер|контакт|телег|цен|налич|скид|достав/.test(q)){
   openInquiry();reply="Открыла форму запроса. Укажите телефон и отправьте сообщение менеджеру. Наличие и цены подтвердит менеджер.";
