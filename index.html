@@ -669,7 +669,7 @@ function guideSpeechButton(label,active){
  const button=$("guideVoice");button.textContent=label;button.setAttribute("aria-pressed",String(active));
 }
 // Optional speech server. Set the HTTPS endpoint on the deployed site after the VPS service is running.
-const mariaSpeechEndpoint=String(window.MARIA_SPEECH_ENDPOINT||"").trim().replace(/\/+$/,"");
+const mariaSpeechEndpoint=String(window.MARIA_SPEECH_ENDPOINT||"https://click-master.ru/omnititan-maria").trim().replace(/\/+$/,"");
 let mariaServerAudio=null,mariaLipFrame=0;
 function mariaStopServerAudio(){
  if(mariaServerAudio){mariaServerAudio.pause();mariaServerAudio.src="";mariaServerAudio=null}
