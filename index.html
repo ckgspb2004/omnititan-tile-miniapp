@@ -545,16 +545,34 @@ function chooseGuideSurface(type){
 }
 document.getElementById("surfaceFloor").addEventListener("click",()=>chooseGuideSurface("floor"));
 document.getElementById("surfaceWall").addEventListener("click",()=>chooseGuideSurface("wall"));
+function mariaShowSurface(type){
+ chooseGuideSurface(type);
+ // A surface command is an explicit request to demonstrate the preview.
+ // Apply a clearly labeled illustrative sample only when none is selected.
+ if(!regionStates[type].enabled){
+  selectSample(type==="wall"?sampleTextures[1][1]:sampleTextures[0][1]);
+ }
+ if(!image)setImage("assets/hero-interior.webp");
+ $("surfaceHelp").textContent="Мария открыла "+(type==="wall"?"стену":"пол")+" и включила ДЕМО-фактуру. Выберите реальную коллекцию и загрузите фото поверхности плитки для точного результата.";
+ renderSampleChoices();
+ // On an iPhone the assistant covers the entire canvas; collapse it to expose the result.
+ $("guidePanel").hidden=true;
+ $("guideLaunch").hidden=false;
+ $("guideLaunch").textContent="🎧 Мария · вернуться к диалогу";
+ guideSpeaking=false;++guideSpeechRequest;
+ window.speechSynthesis?.cancel();
+ $("studio").scrollIntoView({behavior:"smooth",block:"start"});
+}
 function guideAnswer(){
  const q=$("guideQuestion").value.trim().toLowerCase();if(!q)return;
  let reply="Помогу по шагам: откройте карточку плитки, нажмите «Примерить», выберите пол или стену и передвиньте четыре точки.";
  if(/заяв|заказ|куп|менеджер|контакт|телег|цен|налич|скид|достав/.test(q)){
   openInquiry();reply="Открыла форму запроса. Укажите телефон и отправьте сообщение менеджеру. Наличие и цены подтвердит менеджер.";
  }else if(/стен|фартук|вертикал/.test(q)){
-  chooseGuideSurface("wall");if(!image)$("demoButton").click();$("studio").scrollIntoView({behavior:"smooth"});
+  mariaShowSurface("wall");
   reply="Выбрала режим «Стена». Перенесите четыре голубые точки на границы стены. Затем выберите материал и демонстрационную фактуру либо загрузите фото самой плитки. Предметы на стене пока нужно обходить вручную.";
  }else if(/(?:^|[^а-яё])пол(?:$|[^а-яё])|напольн|полы|пола|полу/.test(q)){
-  chooseGuideSurface("floor");if(!image)$("demoButton").click();$("studio").scrollIntoView({behavior:"smooth"});
+  mariaShowSurface("floor");
   reply="Выбрала режим «Пол». Переместите четыре точки на границы пола и выберите материал. Стену можно оформить отдельно.";
  }else if(/примерк|помещени/.test(q)){
   $("studio").scrollIntoView({behavior:"smooth"});reply="Загрузите фотографию комнаты и поверхность выбранной плитки, затем отметьте четырьмя точками пол или стену.";
