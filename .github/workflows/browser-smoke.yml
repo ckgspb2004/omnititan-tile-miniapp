@@ -79,6 +79,7 @@ jobs:
             console.log('MARIA_PRICE_INTENT_QA_PASS');
             if(!await page.locator('#guidePanel').isVisible())await page.locator('#guideLaunch').click();
             await page.locator('#guideQuestion').fill('Найди коллекцию Медан');
+            console.log('MARIA_SEARCH_DEBUG',JSON.stringify(await page.evaluate(()=>({candidates:mariaCatalogCandidates('Найди коллекцию Медан').map(x=>x[1]),normalized:mariaNormalize('Найди коллекцию Медан'),quantity:/площад|расч|колич|метр|квадрат|упаков|короб|поддон/.test('найди коллекцию медан'),price:/цен|стоим|стоит|рубл|достав|налич|купить|заказ/.test('найди коллекцию медан')}))));
             await page.locator('#guideAsk').click();
             if(!await page.locator('#guideText').innerText().then(x=>x.includes('Медан')))throw Error('Maria catalogue grounded search failed: '+await page.locator('#guideText').innerText());
             await page.locator('#guideQuestion').fill('1');
