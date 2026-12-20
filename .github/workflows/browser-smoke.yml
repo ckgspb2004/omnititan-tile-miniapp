@@ -50,6 +50,21 @@ jobs:
             await page.locator('#tileDetailFloor').click();
             await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0,{timeout:12000});
             if(!await page.evaluate(()=>regionStates.floor.textureKind==='catalog-illustration'))throw Error('Supplier illustration must be visibly labeled');
+            await page.locator('#guideLaunch').click();
+            await page.locator('#guideQuestion').fill('Рассчитать количество плитки');
+            await page.locator('#guideAsk').click();
+            if(!await page.locator('#guideText').innerText().then(x=>x.includes('калькулятор')))throw Error('Maria text question did not trigger calculation reply');
+            if(!await page.locator('#guideVoice').getAttribute('aria-pressed').then(x=>x==='true'||x==='false'))throw Error('Maria speech button state missing');
+            console.log('MARIA_TEXT_QUESTION_QA_PASS');
+            await page.evaluate(()=>{
+              window.SpeechRecognition=class {
+                start(){this.onresult({results:[[{transcript:'Рассчитать количество плитки'}]]})}
+              };
+            });
+            await page.locator('#guideMic').click();
+            if(!await page.locator('#guideText').innerText().then(x=>x.includes('калькулятор')))throw Error('Maria microphone recognition did not trigger calculation reply');
+            console.log('MARIA_MICROPHONE_QUESTION_QA_PASS');
+            await page.locator('#guideClose').click();
             console.log('SKU_SELECT_UPDATES_FLOOR_PASS');
             await page.locator('#sampleChoices button').first().click();
             await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0);
