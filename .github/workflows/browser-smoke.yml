@@ -120,10 +120,10 @@ jobs:
             if(!await page.evaluate(()=>regionStates.floor.enabled&&regionStates.wall.enabled))throw Error('Maria lost one of two surfaces');
             console.log('MARIA_FLOOR_WALL_TEXT_COMMANDS_PASS');
             await page.locator('#guideLaunch').click();
-            await page.locator('#guideQuestion').fill('AXIMA Мадрид на пол');
+            await page.locator('#guideQuestion').fill('AXIMA Livorno на пол');
             await page.locator('#guideAsk').click();
-            await page.waitForFunction(()=>regionStates.floor.key.toLocaleLowerCase('ru').includes('мадрид')&&document.querySelector('#guidePanel').hidden);
-            if(!await page.locator('#mariaStudioNextText').innerText().then(x=>x.includes('Мадрид')))throw Error('Maria did not advance visible customer journey after SKU');
+            await page.waitForFunction(()=>regionStates.floor.key.toLocaleLowerCase('ru').includes('livorno')&&document.querySelector('#guidePanel').hidden);
+            if(!await page.locator('#mariaStudioNextText').innerText().then(x=>x.includes('Livorno')))throw Error('Maria did not advance visible customer journey after SKU');
             await page.locator('#mariaStudioCalc').click();
             await page.waitForFunction(()=>document.activeElement?.id==='length'&&document.querySelector('#guidePanel').hidden);
             console.log('MARIA_NAMED_SKU_TO_FLOOR_TO_CALCULATOR_PASS');
