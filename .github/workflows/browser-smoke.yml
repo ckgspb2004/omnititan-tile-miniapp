@@ -80,7 +80,7 @@ jobs:
             if(!await page.locator('#guidePanel').isVisible())await page.locator('#guideLaunch').click();
             await page.locator('#guideQuestion').fill('Найди коллекцию Медан');
             await page.locator('#guideAsk').click();
-            if(!await page.locator('#guideText').innerText().then(x=>x.includes('Медан')))throw Error('Maria catalogue grounded search failed');
+            if(!await page.locator('#guideText').innerText().then(x=>x.includes('Медан')))throw Error('Maria catalogue grounded search failed: '+await page.locator('#guideText').innerText());
             await page.locator('#guideQuestion').fill('1');
             await page.locator('#guideAsk').click();
             if(!await page.locator('#guideText').innerText().then(x=>x.includes('Куда примерить')))throw Error('Maria missing follow-up surface question');
