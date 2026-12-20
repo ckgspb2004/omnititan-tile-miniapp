@@ -24,39 +24,26 @@ def run(*args, check=True):
     return subprocess.run(args, cwd=ROOT, text=True, capture_output=True, check=check)
 
 def request_local_model(prompt):
-    # GitHub Models free allowance only. No billing credentials or external subscriptions.
-    token = os.environ["GH_TOKEN"]
-    endpoint = "https://models.github.ai/inference/chat/completions"
+    # Single local Qwen coding model on an ephemeral GitHub Actions runner.
+    # No external paid inference API, token, or shared VPS RAM.
+    endpoint = "http://127.0.0.1:11434/api/chat"
     body = json.dumps({
-        "model": "openai/gpt-4o-mini",
+        "model": "qwen2.5-coder:7b",
         "messages": [
             {"role": "system", "content": "Return only a valid minimal unified diff. Never include markdown."},
             {"role": "user", "content": prompt}
         ],
-        "temperature": 0.1,
-        "max_tokens": 2500
+        "stream": False,
+        "options": {"temperature": 0.1, "num_predict": 2200, "num_ctx": 8192}
     }).encode()
     req = urllib.request.Request(endpoint, data=body, method="POST",
-        headers={"Authorization": "Bearer " + token,
-                 "Content-Type": "application/json",
-                 "Accept": "application/vnd.github+json",
-                 "X-GitHub-Api-Version": "2022-11-28"})
-    with urllib.request.urlopen(req, timeout=45) as response:
-        raw = response.read(100_000)
-        content_type = response.headers.get("Content-Type", "").split(";")[0].strip().lower()
-        if content_type != "application/json":
-            raise RuntimeError("MODEL_UNAVAILABLE_NON_JSON_RESPONSE")
-    try:
-        result = json.loads(raw)
-    except (ValueError, UnicodeError) as exc:
-        raise RuntimeError("MODEL_UNAVAILABLE_INVALID_JSON") from exc
-    choices = result.get("choices") if isinstance(result, dict) else None
-    if not isinstance(choices, list) or not choices:
-        raise RuntimeError("MODEL_UNAVAILABLE_NO_CHOICES")
-    message = choices[0].get("message", {})
+        headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=420) as response:
+        result = json.load(response)
+    message = result.get("message", {})
     content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, str) or not content.strip():
-        raise RuntimeError("MODEL_UNAVAILABLE_EMPTY_CONTENT")
+        raise RuntimeError("LOCAL_MODEL_EMPTY_RESPONSE")
     return content
 
 def validate():
