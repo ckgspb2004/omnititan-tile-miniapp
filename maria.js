@@ -96,6 +96,7 @@ async function drawRoom(){
  else{ctx.fillStyle="#284359";ctx.fillRect(0,0,canvas.width,canvas.height)}
  if(state.selected.wall||state.textures.wall)drawRegion([[.06,.07],[.43,.07],[.43,.66],[.06,.66]],wall,"#d9e0e2");
  if(state.selected.floor||state.textures.floor)drawRegion([[.06,.7],[.73,.7],[.99,.99],[.01,.99]],floor,"#a2aab3");
+ state.renderVersion=(state.renderVersion||0)+1;
 }
 function loadUploadedImage(file,cb){
  if(!file)return;
