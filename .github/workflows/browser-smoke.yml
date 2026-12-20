@@ -66,7 +66,13 @@ jobs:
             const page=await browser.newPage({viewport:{width:1440,height:900}});
             const errors=[];page.on('pageerror',e=>errors.push(String(e)));
             await page.goto('http://127.0.0.1:8765/?guide=off',{waitUntil:'networkidle'});
-            await page.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'),{timeout:20000});
+            try {
+              await page.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'),{timeout:20000});
+            } catch(e) {
+              console.log('INITIAL_RENDER_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({count:document.querySelector('#catalogueCount')?.textContent,products:document.querySelector('#products')?.children.length,search:!!document.querySelector('#catalogueSearch'),body:document.body?.textContent?.slice(-200),scripts:[...document.scripts].map(x=>x.id),ready:document.readyState}))));
+              console.log('INITIAL_RENDER_JS_ERRORS',JSON.stringify(errors));
+              throw e;
+            }
             await page.locator('#catalogueSearch').fill('эйдж арт');
             await page.waitForTimeout(150);
             if(!(await page.locator('#catalogueCount').innerText()).includes('103'))throw Error('Russian AGE ART search did not include both lines');
