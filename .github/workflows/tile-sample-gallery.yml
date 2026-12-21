@@ -17,7 +17,7 @@ jobs:
           python3 - <<'PY'
           import requests,base64,io
           from PIL import Image
-          files=['101245_1.png','101245_3.jpg','101694_1.jpg','101694_2.jpg','101694_9.jpg','100020_1.jpg','100020_2.jpg','100020_5.jpg']
+          files=['101245_1.png','101245_3.jpg','101694_1.jpg','101694_2.jpg','101694_8.jpg','101694_9.jpg','100020_1.jpg','100020_2.jpg','100020_5.jpg']
           for fn in files:
               try:
                   r=requests.get('https://ageart.ru/catalog/'+fn,timeout=20)
