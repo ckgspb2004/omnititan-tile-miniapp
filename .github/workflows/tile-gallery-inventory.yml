@@ -29,7 +29,7 @@ jobs:
               url='https://ageart.ru/katalog/'+slug
               try:
                   r=requests.get(url,timeout=20,headers={'User-Agent':'Mozilla/5.0'});print('PRODUCT',slug,r.status_code,len(r.content))
-                  m=re.search(r'gallery.{0,8}class=.gallery',r.text,re.I);ix=m.start() if m else -1;print('GALLERY_HTML',re.sub(r'\\s+',' ',r.text[max(0,ix-180):ix+2500])[:2500] if ix>=0 else 'NO GALLERY FOUND');p=Collector();p.feed(r.text)
+                  m=re.search(r'gallery.{0,8}class=.gallery',r.text,re.I);ix=m.start() if m else -1;print('GALLERY_HTML',' '.join(r.text[max(0,ix-180):ix+2500].split())[:2500] if ix>=0 else 'NO GALLERY FOUND');p=Collector();p.feed(r.text)
                   imgs=[(tag,a) for tag,a in p.images if any(x in str(a).lower() for x in ('catalog','upload','image','gallery','product','storage','slide'))]
                   print('GALLERY_IMAGES',len(imgs))
                   for tag,a in imgs[:24]:print('IMAGE',tag,str(a)[:320])
