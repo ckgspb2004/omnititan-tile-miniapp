@@ -5,22 +5,29 @@
     "AGE ART Slim|Alabastri Light rey PR21": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/7ac255836f64a119.jpg",
-      "source_image": "https://ageart.ru/catalog/101235_3.jpg",
+      "source_image": "https://ageart.ru/catalog/101235_4.jpg",
       "product_source": "https://ageart.ru/katalog/alabastri-light-rey",
       "gallery_count": 4,
-      "score": 1.315
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|Aproador Ice Gray PR38": {
-      "status": "no_surface_candidate",
-      "gallery_count": 9
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/5223a409a9b1ca3b.jpg",
+      "source_image": "https://ageart.ru/catalog/101363_10.jpg",
+      "product_source": "https://ageart.ru/katalog/aproador-ice-gray-pr38",
+      "gallery_count": 9,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|Brown Levanto SR27": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/bd251958da786f09.jpg",
-      "source_image": "https://ageart.ru/catalog/101237_3.jpg",
+      "source_image": "https://ageart.ru/catalog/101237_4.jpg",
       "product_source": "https://ageart.ru/katalog/brown-levanto",
       "gallery_count": 4,
-      "score": 1.462
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|Calacatta PN01": {
       "status": "gallery_surface_candidate",
@@ -31,8 +38,13 @@
       "score": 0.0
     },
     "AGE ART Slim|Celik Light Beige PR39": {
-      "status": "no_surface_candidate",
-      "gallery_count": 7
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/b72742532bb913e2.jpg",
+      "source_image": "https://ageart.ru/catalog/101364_6.jpg",
+      "product_source": "https://ageart.ru/katalog/celik-light-beige-pr39",
+      "gallery_count": 7,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|Como Beige D01": {
       "status": "gallery_surface_candidate",
@@ -61,22 +73,29 @@
     "AGE ART Slim|Como Granular Beige matt MD09": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/7046aacdece1dbe0.jpg",
-      "source_image": "https://ageart.ru/catalog/101718_1.png",
+      "source_image": "https://ageart.ru/catalog/101718_5.jpg",
       "product_source": "https://ageart.ru/katalog/md09",
       "gallery_count": 5,
-      "score": 5.2
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|Como Granular Greige matt MD11": {
-      "status": "no_surface_candidate",
-      "gallery_count": 5
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/71b04eb0f44cdd49.jpg",
+      "source_image": "https://ageart.ru/catalog/101720_5.jpg",
+      "product_source": "https://ageart.ru/katalog/md11",
+      "gallery_count": 5,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|Como Granular White matt MD10": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/027ae426e493ba04.jpg",
-      "source_image": "https://ageart.ru/catalog/101719_1.png",
+      "source_image": "https://ageart.ru/catalog/101719_5.jpg",
       "product_source": "https://ageart.ru/katalog/md10",
       "gallery_count": 5,
-      "score": 5.2
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|Como Greige D02": {
       "status": "gallery_surface_candidate",
@@ -95,48 +114,80 @@
       "score": 1.621
     },
     "AGE ART Slim|Grigio PN03": {
-      "status": "no_surface_candidate",
-      "gallery_count": 1
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/c3939f714987b9d0.jpg",
+      "source_image": "https://ageart.ru/catalog/100005_3.jpg",
+      "product_source": "https://ageart.ru/katalog/grigio-pn03",
+      "gallery_count": 1,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|MN23": {
       "status": "no_surface_candidate",
       "gallery_count": 2
     },
     "AGE ART Slim|MN25": {
-      "status": "no_surface_candidate",
-      "gallery_count": 2
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/b2291982618e856b.jpg",
+      "source_image": "https://ageart.ru/catalog/101757_2.jpg",
+      "product_source": "https://ageart.ru/katalog/mn25",
+      "gallery_count": 2,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|MR10": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/bdd636a48266ad47.jpg",
-      "source_image": "https://ageart.ru/catalog/101759_1.jpg",
+      "source_image": "https://ageart.ru/catalog/101759_2.jpg",
       "product_source": "https://ageart.ru/katalog/mr10",
       "gallery_count": 2,
-      "score": 2.188
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|MR11": {
-      "status": "no_surface_candidate",
-      "gallery_count": 2
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/7479116005fa7ab7.jpg",
+      "source_image": "https://ageart.ru/catalog/101758_2.jpg",
+      "product_source": "https://ageart.ru/katalog/mr11",
+      "gallery_count": 2,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|MR12": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/b349bd764f2f0037.jpg",
-      "source_image": "https://ageart.ru/catalog/101760_1.jpg",
+      "source_image": "https://ageart.ru/catalog/101760_2.jpg",
       "product_source": "https://ageart.ru/katalog/mr12",
       "gallery_count": 2,
-      "score": 2.189
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|Onyx Beige PST3": {
-      "status": "no_surface_candidate",
-      "gallery_count": 3
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/31798f35e767f2a1.jpg",
+      "source_image": "https://ageart.ru/catalog/100001_3.jpg",
+      "product_source": "https://ageart.ru/katalog/glacier-white-pst3",
+      "gallery_count": 3,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|Onyx Light PST62": {
-      "status": "no_surface_candidate",
-      "gallery_count": 2
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/eb6e3749de187d5b.jpg",
+      "source_image": "https://ageart.ru/catalog/100002_3.jpg",
+      "product_source": "https://ageart.ru/katalog/ultra-white-pst62",
+      "gallery_count": 2,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|PN23": {
-      "status": "no_surface_candidate",
-      "gallery_count": 8
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/f73288da3c8234fc.jpg",
+      "source_image": "https://ageart.ru/catalog/101717_8.jpg",
+      "product_source": "https://ageart.ru/katalog/pn23",
+      "gallery_count": 8,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|Pure Baby Blue matt C25": {
       "status": "gallery_surface_candidate",
@@ -149,10 +200,11 @@
     "AGE ART Slim|Pure Baby Cream matt C2": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/42f35ca99ebea4ab.jpg",
-      "source_image": "https://ageart.ru/catalog/101523_4.jpg",
+      "source_image": "https://ageart.ru/catalog/101523_2.jpg",
       "product_source": "https://ageart.ru/katalog/pure-baby-craem-matt-c2",
       "gallery_count": 3,
-      "score": 0.707
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|Pure Baby Green matt C29": {
       "status": "gallery_surface_candidate",
@@ -243,8 +295,13 @@
       "score": 3.575
     },
     "AGE ART Slim|Volcanics MR07 травертин texture matt": {
-      "status": "no_surface_candidate",
-      "gallery_count": 2
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/1f9f4e1c15bbfe2e.jpg",
+      "source_image": "https://ageart.ru/catalog/101735_2.jpg",
+      "product_source": "https://ageart.ru/katalog/mr07",
+      "gallery_count": 2,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART Slim|Volcanics TY1 texture matt": {
       "status": "gallery_surface_candidate",
@@ -279,32 +336,49 @@
       "score": 2.394
     },
     "AGE ART|AA120014DS": {
-      "status": "no_surface_candidate",
-      "gallery_count": 8
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/8b73c1ab16c0612c.jpg",
+      "source_image": "https://ageart.ru/catalog/101772_10.jpg",
+      "product_source": "https://ageart.ru/katalog/aa120014ds",
+      "gallery_count": 8,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|AA120015DS": {
-      "status": "no_surface_candidate",
-      "gallery_count": 7
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/432727f430960c18.jpg",
+      "source_image": "https://ageart.ru/catalog/101773_7.jpg",
+      "product_source": "https://ageart.ru/katalog/aa120015ds",
+      "gallery_count": 7,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|AA120103T": {
-      "status": "no_surface_candidate",
-      "gallery_count": 10
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/2603061425fad57a.jpg",
+      "source_image": "https://ageart.ru/catalog/101743_9.jpg",
+      "product_source": "https://ageart.ru/katalog/aa120103t",
+      "gallery_count": 10,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|AA120211AS": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/741bd9962b1967cf.jpg",
-      "source_image": "https://ageart.ru/catalog/101752_10.jpg",
+      "source_image": "https://ageart.ru/catalog/101752_9.jpg",
       "product_source": "https://ageart.ru/katalog/aa120211as",
       "gallery_count": 10,
-      "score": 0.157
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|AA120213AS": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/b041496f16302b42.jpg",
-      "source_image": "https://ageart.ru/catalog/101753_10.jpg",
+      "source_image": "https://ageart.ru/catalog/101753_9.jpg",
       "product_source": "https://ageart.ru/katalog/aa120213as",
       "gallery_count": 10,
-      "score": 0.157
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|AA120214": {
       "status": "gallery_surface_candidate",
@@ -331,12 +405,22 @@
       "score": 0.005
     },
     "AGE ART|AA120615DS": {
-      "status": "no_surface_candidate",
-      "gallery_count": 10
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/776949f0d9d576f7.jpg",
+      "source_image": "https://ageart.ru/catalog/101769_9.jpg",
+      "product_source": "https://ageart.ru/katalog/aa120615ds",
+      "gallery_count": 10,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|AA120617DS": {
-      "status": "no_surface_candidate",
-      "gallery_count": 10
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/1362d198d0ec7d22.jpg",
+      "source_image": "https://ageart.ru/catalog/101770_9.jpg",
+      "product_source": "https://ageart.ru/katalog/aa120617ds",
+      "gallery_count": 10,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|AA120872MC": {
       "status": "gallery_surface_candidate",
@@ -381,10 +465,11 @@
     "AGE ART|AA157007DS": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/2dd7618d12b5bcc7.jpg",
-      "source_image": "https://ageart.ru/catalog/101742_5.jpg",
+      "source_image": "https://ageart.ru/catalog/101742_8.jpg",
       "product_source": "https://ageart.ru/katalog/aa157007ds",
       "gallery_count": 8,
-      "score": 5.532
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|AA157008": {
       "status": "gallery_surface_candidate",
@@ -409,10 +494,11 @@
     "AGE ART|Arabescato Orobico Marmi AA120918P": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/0df732fe4fdf0c28.jpg",
-      "source_image": "https://ageart.ru/catalog/101372_2.jpg",
+      "source_image": "https://ageart.ru/catalog/101372_3.jpg",
       "product_source": "https://ageart.ru/katalog/arabescato-orobico-marmi-aa120918p",
       "gallery_count": 3,
-      "score": 1.3
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|Azul Fantastico АА120913Р": {
       "status": "gallery_surface_candidate",
@@ -457,10 +543,11 @@
     "AGE ART|Calacata Infinity AA120904P": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/92d63b0f59575ccf.jpg",
-      "source_image": "https://ageart.ru/catalog/101683_1.jpg",
+      "source_image": "https://ageart.ru/catalog/101683_2.jpg",
       "product_source": "https://ageart.ru/katalog/statuario-aa120904p",
       "gallery_count": 2,
-      "score": 2.37
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|Carrara AA60902M": {
       "status": "gallery_surface_candidate",
@@ -519,8 +606,13 @@
       "score": 0.0
     },
     "AGE ART|Grigio Orobico AA120910P": {
-      "status": "no_surface_candidate",
-      "gallery_count": 9
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/e1cf99bd171ccd41.jpg",
+      "source_image": "https://ageart.ru/catalog/101355_8.jpg",
+      "product_source": "https://ageart.ru/katalog/grigio-orobico-aa120910p",
+      "gallery_count": 9,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|Imperial Brown AA120703P": {
       "status": "gallery_surface_candidate",
@@ -549,10 +641,11 @@
     "AGE ART|Light Onyx AA960042P": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/9df899a85e137e70.jpg",
-      "source_image": "https://ageart.ru/catalog/100041_1.jpg",
+      "source_image": "https://ageart.ru/catalog/100041_2.jpg",
       "product_source": "https://ageart.ru/katalog/light-onyx-aa960042p",
       "gallery_count": 2,
-      "score": 2.007
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|Marmara White AA945007M": {
       "status": "no_surface_candidate",
@@ -575,8 +668,13 @@
       "score": 0.205
     },
     "AGE ART|PC60001 + PC60885 лепесток": {
-      "status": "no_surface_candidate",
-      "gallery_count": 1
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/3cf82695b4d503d0.jpg",
+      "source_image": "https://ageart.ru/catalog/100016_1.JPG",
+      "product_source": "https://ageart.ru/katalog/pc60001-pc60885-lepestok",
+      "gallery_count": 1,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|PC60001 + PC60885+АА120901+АА120703+Victory Dark 1,8X1,2М": {
       "status": "gallery_surface_candidate",
@@ -596,7 +694,8 @@
       "source_image": "https://ageart.ru/catalog/100015_3.jpeg",
       "product_source": "https://ageart.ru/katalog/pc60885-aa60902p",
       "gallery_count": 3,
-      "score": 0.152
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|PS11": {
       "status": "gallery_surface_candidate",
@@ -607,16 +706,22 @@
       "score": 0.0
     },
     "AGE ART|Palissandro Bronze AA120702P": {
-      "status": "no_surface_candidate",
-      "gallery_count": 4
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/e8f01655859e3dc9.jpg",
+      "source_image": "https://ageart.ru/catalog/101146_4.jpg",
+      "product_source": "https://ageart.ru/katalog/palissandro-bronze-aa120702p-1200-600",
+      "gallery_count": 4,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|Palissandro Gold AA120701P": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/8536124f596ec031.jpg",
-      "source_image": "https://ageart.ru/catalog/101145_1.jpg",
+      "source_image": "https://ageart.ru/catalog/101145_4.jpg",
       "product_source": "https://ageart.ru/katalog/palissandro-gold-aa120701p-1200-600",
       "gallery_count": 4,
-      "score": 3.9
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|Planks Grigio AA21202W": {
       "status": "no_surface_candidate",
@@ -653,10 +758,11 @@
     "AGE ART|Travertino White AA120101T": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/11d7df9f91115742.jpg",
-      "source_image": "https://ageart.ru/catalog/101704_1.jpg",
+      "source_image": "https://ageart.ru/catalog/101704_2.jpg",
       "product_source": "https://ageart.ru/katalog/travertino-white-aa120101t",
       "gallery_count": 2,
-      "score": 2.196
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|АА120901+АА120703+Victory Dark 3,4X2,8М": {
       "status": "no_surface_candidate",
@@ -667,12 +773,22 @@
       "gallery_count": 2
     },
     "AGE ART|АА120904+Victory Dark 1,3X1,3М": {
-      "status": "no_surface_candidate",
-      "gallery_count": 1
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/f1b8c093045f1dcd.jpg",
+      "source_image": "https://ageart.ru/catalog/101706_2.jpg",
+      "product_source": "https://ageart.ru/katalog/aa120904-victory-dark-1-3x1-3m",
+      "gallery_count": 1,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|АА157009DS": {
-      "status": "no_surface_candidate",
-      "gallery_count": 4
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/55b93d1dad573723.jpg",
+      "source_image": "https://ageart.ru/catalog/101766_5.jpg",
+      "product_source": "https://ageart.ru/katalog/aa157009",
+      "gallery_count": 4,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AGE ART|АА157011DS": {
       "status": "gallery_surface_candidate",
@@ -683,8 +799,13 @@
       "score": 0.0
     },
     "AGE ART|АА157012DS": {
-      "status": "no_surface_candidate",
-      "gallery_count": 8
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/9b8e2ff7079e10ef.jpg",
+      "source_image": "https://ageart.ru/catalog/101768_8.jpg",
+      "product_source": "https://ageart.ru/katalog/aa157012ds",
+      "gallery_count": 8,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AXIMA|Alicante бежевый": {
       "status": "gallery_surface_candidate",
@@ -835,8 +956,13 @@
       "score": 0.001
     },
     "AXIMA|Berlin серый": {
-      "status": "no_surface_candidate",
-      "gallery_count": 2
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/c8f68395074babee.jpg",
+      "source_image": "https://ageart.ru/catalog/101161_3.jpg",
+      "product_source": "https://ageart.ru/katalog/berlin-seryy",
+      "gallery_count": 2,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AXIMA|Bern антрацит": {
       "status": "gallery_surface_candidate",
@@ -889,10 +1015,11 @@
     "AXIMA|Brooklyn белый": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/0e82c60ae2f46e3d.jpg",
-      "source_image": "https://ageart.ru/catalog/101680_1.jpg",
+      "source_image": "https://ageart.ru/catalog/101680_2.jpg",
       "product_source": "https://ageart.ru/katalog/brooklyn-belyy",
       "gallery_count": 2,
-      "score": 1.719
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AXIMA|Dakar черный": {
       "status": "gallery_surface_candidate",
@@ -1083,8 +1210,13 @@
       "score": 0.0
     },
     "AXIMA|Manchester": {
-      "status": "no_surface_candidate",
-      "gallery_count": 2
+      "status": "gallery_surface_candidate",
+      "path": "assets/tile-surfaces/7017386c694272fe.jpg",
+      "source_image": "https://ageart.ru/catalog/101162_3.jpg",
+      "product_source": "https://ageart.ru/katalog/manchester",
+      "gallery_count": 2,
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AXIMA|Medan светло-серый": {
       "status": "gallery_surface_candidate",
@@ -1137,10 +1269,11 @@
     "AXIMA|Portland": {
       "status": "gallery_surface_candidate",
       "path": "assets/tile-surfaces/8f99150beb9d4bbb.jpg",
-      "source_image": "https://ageart.ru/catalog/101708_2.png",
+      "source_image": "https://ageart.ru/catalog/101708_3.png",
       "product_source": "https://ageart.ru/katalog/portland",
       "gallery_count": 3,
-      "score": 1.3
+      "review": "visual-slab-photo",
+      "score": 0
     },
     "AXIMA|Reims светло-серая": {
       "status": "gallery_surface_candidate",
