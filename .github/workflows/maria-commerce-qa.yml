@@ -78,6 +78,19 @@ jobs:
             await page.locator('#sendQuestion').click();
             if(!(await page.locator('#chatLog').innerText()).includes('Открыла расчёт'))throw Error('Calculator conversation response missing');
             console.log('MARIA_CONVERSATION_ACTION_PASS');
+            await page.locator('#chatQuestion').fill('Комната 4 на 3 высота 2,5 проемы 2');
+            await page.locator('#sendQuestion').click();
+            const spoken=await page.evaluate(()=>({
+              length:document.querySelector('#length').value,
+              width:document.querySelector('#width').value,
+              height:document.querySelector('#height').value,
+              openings:document.querySelector('#openings').value,
+              floor:document.querySelector('#floorArea').textContent,
+              wall:document.querySelector('#wallArea').textContent
+            }));
+            if(spoken.length!=='4'||spoken.width!=='3'||spoken.height!=='2.5'||spoken.openings!=='2'||!spoken.floor.includes('12,00')||!spoken.wall.includes('33,00'))
+              throw Error('Maria spoken room dimensions failed: '+JSON.stringify(spoken));
+            console.log('MARIA_SPOKEN_DIMENSIONS_TO_ESTIMATE_PASS');
             if(jsErrors.length)throw Error('Desktop JavaScript failures: '+jsErrors.join(' | '));
             await page.screenshot({path:'maria-desktop.png',fullPage:false});
             await browser.close();
