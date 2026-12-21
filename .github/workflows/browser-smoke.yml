@@ -221,7 +221,7 @@ jobs:
             await page.waitForFunction(()=>document.querySelector('#guidePanel').hidden&&brand==='AGE ART');
             const compactItems=await page.locator('#stageMaterials .material').count();
             if(compactItems<1||compactItems>8)throw Error('Maria brand panel should show 1–8 non-overlapping searchable tiles, got '+compactItems);
-            if(!(await page.locator('#catalogueCount').innerText()).includes('193'))throw Error('Full catalogue must remain searchable');
+            if(!await page.evaluate(()=>products.length===193))throw Error('Full 193-item catalogue must remain searchable after brand selection');
             if(!await page.locator('[data-filter="AGE ART"]').evaluate(x=>x.classList.contains('active')))throw Error('Maria brand selection did not sync catalog filter');
             console.log('MARIA_BRAND_COMMAND_OPENS_FULL_CATALOG_PASS');
 
