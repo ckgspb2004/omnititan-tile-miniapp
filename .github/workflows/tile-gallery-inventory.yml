@@ -1,0 +1,39 @@
+name: Tile source gallery inventory
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tile-gallery-inventory.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Extract product photo galleries without modifying live catalog
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re,requests,html
+          from html.parser import HTMLParser
+          class Collector(HTMLParser):
+              def __init__(self):super().__init__();self.images=[]
+              def handle_starttag(self,t,attrs):
+                  a=dict(attrs)
+                  if t in ('img','a','source'):
+                      values={k:v for k,v in a.items() if k in ('src','href','data-src','data-original','data-fancybox','data-gallery','alt','class','srcset')}
+                      if t=='img' or any('jpg' in str(v).lower() or 'png' in str(v).lower() for v in values.values()):
+                          self.images.append((t,values))
+          for slug in ['barcelona-kofeynaya','amsterdam-korichnevyy','carrara-aa60902p','light-beige-marble-aa60912p']:
+              url='https://ageart.ru/katalog/'+slug
+              try:
+                  r=requests.get(url,timeout=20,headers={'User-Agent':'Mozilla/5.0'});print('PRODUCT',slug,r.status_code,len(r.content))
+                  p=Collector();p.feed(r.text)
+                  imgs=[(tag,a) for tag,a in p.images if any(x in str(a).lower() for x in ('catalog','upload','image','gallery','product','storage','slide'))]
+                  print('GALLERY_IMAGES',len(imgs))
+                  for tag,a in imgs[:24]:print('IMAGE',tag,str(a)[:320])
+                  for pat in [r'property="og:image"[^>]*',r'gallery[^\n]{0,140}',r'photos[^\n]{0,140}']:
+                      print('MARKER',re.findall(pat,r.text,re.I)[:3])
+              except Exception as e:print('ERROR',slug,str(e)[:180])
+          PY
