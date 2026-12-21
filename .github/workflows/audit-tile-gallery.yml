@@ -1,0 +1,41 @@
+name: Review all tile photo candidates visually
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/audit-tile-gallery.yml
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  thumbnails:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip -q install pillow
+      - name: Print contact sheets from exact catalog surface images
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,io,base64
+          from PIL import Image,ImageDraw
+          r=Path('.')
+          d=json.loads((r/'data/tile-surface-gallery.json').read_text())['products']
+          items=[(key,rec) for key,rec in sorted(d.items()) if rec.get('status')=='gallery_surface_candidate']
+          print('TOTAL_SURFACE_CANDIDATES',len(items))
+          for n in range(0,len(items),16):
+              sheet=Image.new('RGB',(800,920),'#e9f0f4')
+              dr=ImageDraw.Draw(sheet)
+              for j,(key,rec) in enumerate(items[n:n+16]):
+                  x=(j%4)*200;y=(j//4)*230
+                  try:
+                      im=Image.open(r/rec['path']).convert('RGB')
+                      im.thumbnail((188,184))
+                      sheet.paste(im,(x+6+(188-im.width)//2,y+4+(184-im.height)//2))
+                  except Exception:pass
+                  dr.text((x+7,y+192),str(n+j).zfill(3)+' '+key[:25],fill='#111111')
+                  dr.text((x+7,y+207),str(rec.get('score','')),fill='#111111')
+              buffer=io.BytesIO();sheet.save(buffer,format='JPEG',quality=48,optimize=True)
+              print('CONTACT_SHEET',n//16,base64.b64encode(buffer.getvalue()).decode())
+          PY
