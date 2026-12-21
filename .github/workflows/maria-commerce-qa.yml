@@ -37,6 +37,13 @@ jobs:
             const res=await page.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'networkidle'});
             if(res.status()!==200)throw Error('Maria HTML response '+res.status());
             await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===193,{timeout:20000});
+            const trusted=await page.evaluate(()=>window.mariaApp.state.products.filter(p=>p.surface_photo).length);
+            if(trusted!==109)throw Error('Unexpected verified slab photo count: '+trusted);
+            const barcelona=await page.evaluate(()=>window.mariaApp.state.products.find(p=>p.brand==='AXIMA'&&p.name==='Barcelona кофейная'));
+            if(!barcelona?.surface_photo||barcelona.surface_photo===barcelona.image)throw Error('Barcelona has no separate slab photograph');
+            const texture=await page.request.get('http://127.0.0.1:8765/'+barcelona.surface_photo);
+            if(texture.status()!==200||!texture.headers()['content-type']?.includes('image'))throw Error('Barcelona isolated tile texture not available');
+            console.log('MARIA_109_VISUALLY_CHECKED_SLAB_PHOTOS_PASS');
             console.log('MARIA_DEDICATED_193_SKU_PASS');
             await page.locator('#catalogSearch').fill('Livorno');
             if(!await page.locator('#catalogueCount').innerText().then(x=>x.includes('из 193')))throw Error('Catalog search failed');
