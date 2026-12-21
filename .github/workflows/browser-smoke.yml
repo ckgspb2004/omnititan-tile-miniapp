@@ -76,13 +76,14 @@ jobs:
             await page.locator('#catalogueSearch').fill('эйдж арт');
             await page.waitForTimeout(150);
             if(!(await page.locator('#catalogueCount').innerText()).includes('103'))throw Error('Russian AGE ART search did not include both lines');
-            await page.locator('#catalogueSearch').fill('');
+            await page.locator('#catalogueSearch').fill('Barcelona кофейная');
+            await page.waitForTimeout(180);
             await page.locator('#products .product').first().click();
             if(!(await page.locator('#tileDetail').evaluate(el=>el.open)))throw Error('SKU card detail did not open');
             if(!(await page.locator('#tileDetailSource').getAttribute('href')).startsWith('https://'))throw Error('Missing original supplier link');
             await page.locator('#tileDetailFloor').click();
             await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0,{timeout:12000});
-            if(!await page.evaluate(()=>regionStates.floor.textureKind==='catalog-illustration'))throw Error('Supplier illustration must be visibly labeled');
+            if(!await page.evaluate(()=>regionStates.floor.textureKind==='source-gallery-surface'&&regionStates.floor.src.includes('assets/tile-surfaces/')))throw Error('Only approved real tile slab photographs may be used on floor');
             await page.locator('#guideLaunch').click();
             await page.locator('#guideQuestion').fill('Рассчитать количество плитки');
             await page.locator('#guideAsk').click();
