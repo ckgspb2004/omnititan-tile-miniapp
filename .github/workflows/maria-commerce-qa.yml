@@ -6,6 +6,8 @@ on:
       - maria.html
       - maria.css
       - maria.js
+      - data/tile-gallery-reviewed.json
+      - data/tile-surface-gallery.json
       - .github/workflows/maria-commerce-qa.yml
   workflow_dispatch:
 permissions:
