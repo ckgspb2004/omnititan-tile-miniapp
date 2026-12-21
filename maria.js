@@ -181,10 +181,34 @@ function showRecommendations(items,intro){
  if(items.length){$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts()}
 }
 function reply(text,withVoice=true){state.lastReply=text;appendMessage("maria",text);if(withVoice)speak(text.replace(/\n/g,". ").slice(0,490))}
+function applySpokenDimensions(raw){
+ const s=String(raw).toLowerCase().replace(/,/g,".").replace(/(\d)\s*(?:метров|метра|метр|м)(?=\s|$)/g,"$1");
+ const num="(\\d+(?:\\.\\d+)?)";
+ const plan=new RegExp("(?:комнат[аыуе]?|помещени[еяи]|размеры?|габариты?)\\s*(?:размером|размера|площадью|:)?\\s*"+num+"\\s*(?:на|х|×|x|\\*)\\s*"+num,"i");
+ const m=s.match(plan);
+ const height=s.match(new RegExp("(?:высот[ауы]|потолк[аиов]*)\\s*(?:потолков|равна|:)?\\s*"+num,"i"));
+ const area=s.match(new RegExp("(?:про[её]м(?:ов|ы|а)?|двери и окна)\\s*(?:площадью|:)?\\s*"+num,"i"));
+ const updates=[];
+ if(m){
+  const l=Number(m[1]),w=Number(m[2]);
+  if(l>=0.1&&l<=100&&w>=0.1&&w<=100){$("length").value=String(l);$("width").value=String(w);updates.push("размеры "+l+" × "+w+" м")}
+ }
+ if(height){const h=Number(height[1]);if(h>=0.1&&h<=20){$("height").value=String(h);updates.push("высота "+h+" м")}}
+ if(area){const a=Number(area[1]);if(a>=0&&a<=10000){$("openings").value=String(a);updates.push("проёмы "+a+" м²")}}
+ if(updates.length)calculate();
+ return updates
+}
 function handleQuestion(raw){
  const q=norm(raw);
  if(!q)return;
  appendMessage("user",raw);
+ const dimensionsUpdated=applySpokenDimensions(raw);
+ if(dimensionsUpdated.length){
+  switchTo("calcSection");
+  const totals=calculate();
+  reply("Записала: "+dimensionsUpdated.join(", ")+". Площадь пола "+formatNumber(totals.dimensions.floor)+" м², стен "+formatNumber(totals.dimensions.wall)+" м². "+(state.selected.floor||state.selected.wall?"Количество плитки пересчитано для выбранных коллекций.":"Выберите коллекции для пола и стен, и я рассчитаю количество плитки."));
+  return
+ }
  const surface=/стен|фартук/.test(q)?"wall":/(?:^| )пол(?: |$)|напольн|полы|пола|полу/.test(q)?"floor":null;
  if(surface)switchSurface(surface);
  const quantity=/рас+ч|посчит|сколько плит|колич|площад|квадрат|метр|упаков|короб|поддон/.test(q);
