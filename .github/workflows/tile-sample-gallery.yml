@@ -1,0 +1,30 @@
+name: Tile original-image contact samples
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tile-sample-gallery.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Compare original product slab image vs interior photo
+        shell: bash
+        run: |
+          python3 -m pip -q install pillow requests
+          python3 - <<'PY'
+          import requests,base64,io
+          from PIL import Image
+          files=['101245_1.png','101245_3.jpg','101694_1.jpg','101694_2.jpg','101694_9.jpg','100020_1.jpg','100020_2.jpg','100020_5.jpg']
+          for fn in files:
+              try:
+                  r=requests.get('https://ageart.ru/catalog/'+fn,timeout=20)
+                  im=Image.open(io.BytesIO(r.content)).convert('RGB')
+                  wh=im.size
+                  im.thumbnail((240,240))
+                  b=io.BytesIO();im.save(b,'JPEG',quality=60)
+                  print('SAMPLE',fn,'SIZE',wh,'JPEGBASE64',base64.b64encode(b.getvalue()).decode())
+              except Exception as e:print('SAMPLE_FAIL',fn,str(e)[:120])
+          PY
