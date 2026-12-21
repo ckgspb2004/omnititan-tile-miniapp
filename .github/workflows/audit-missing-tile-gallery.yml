@@ -1,0 +1,65 @@
+name: Audit missing official tile slab photos
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/audit-missing-tile-gallery.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip -q install pillow requests
+      - name: Compare last two images of each unapproved product gallery
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor,as_completed
+          from io import BytesIO
+          from pathlib import Path
+          from PIL import Image,ImageDraw
+          from html.parser import HTMLParser
+          import json,requests,base64
+          class Gallery(HTMLParser):
+              def __init__(self):super().__init__();self.open=False;self.urls=[]
+              def handle_starttag(self,t,attrs):
+                  a=dict(attrs)
+                  if t=="ul" and a.get("id")=="image-gallery":self.open=True
+                  if self.open and t=="li" and a.get("data-src","").startswith("https://ageart.ru/catalog/"):self.urls.append(a["data-src"])
+              def handle_endtag(self,t):
+                  if t=="ul":self.open=False
+          data=json.loads(Path('data/tile-surface-gallery.json').read_text())['products']
+          reviewed=json.loads(Path('data/tile-gallery-reviewed.json').read_text())
+          missing=[(key,rec) for key,rec in sorted(data.items()) if key not in set(reviewed['approved']) and rec.get('product_source',rec.get('status'))!='source_missing']
+          products={p['brand']+'|'+p['name']:p for f in ['data/official-axima-catalog.json','data/official-china-catalog.json'] for p in json.loads(Path(f).read_text())['products']}
+          def images(pair):
+              key,rec=pair;url=products[key].get('source','')
+              if not url.startswith('https://ageart.ru/katalog/'):return key,[]
+              try:
+                  page=requests.get(url,timeout=18);page.raise_for_status()
+                  g=Gallery();g.feed(page.text);found=[]
+                  for src in g.urls[-3:]:
+                      try:
+                          img=Image.open(BytesIO(requests.get(src,timeout=18).content)).convert('RGB')
+                          orig=img.size;img.thumbnail((125,118));found.append((src,img,orig))
+                      except Exception:pass
+                  return key,found[-2:]
+              except Exception:return key,[]
+          with ThreadPoolExecutor(max_workers=7) as ex:
+              shots=dict(ex.map(images,missing))
+          for n in range(0,len(missing),12):
+              subset=missing[n:n+12];sheet=Image.new('RGB',(800,1000),'#ecf1f4');d=ImageDraw.Draw(sheet)
+              for j,(key,rec) in enumerate(subset):
+                  x=j%3*266;y=j//3*250
+                  d.text((x+3,y+3),str(n+j).zfill(3)+' '+key[:27],fill='#111')
+                  for k,(src,img,orig) in enumerate(shots.get(key,[])):
+                      xx=x+k*131;yy=y+28;sheet.paste(img,(xx+3,yy+3))
+                      d.text((xx+3,y+155),src.split('/')[-1][:20],fill='#111')
+                      d.text((xx+3,y+169),str(orig),fill='#111')
+              out=BytesIO();sheet.save(out,format='JPEG',quality=58,optimize=True)
+              print('MISSING_TILE_CONTACT',n//12,base64.b64encode(out.getvalue()).decode())
+          print('MISSING_ITEMS',len(missing))
+          for n,(key,rec) in enumerate(missing):print('MISSING_ITEM',n,key)
+          PY
