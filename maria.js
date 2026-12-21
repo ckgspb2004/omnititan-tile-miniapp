@@ -2,7 +2,7 @@
 (()=>{
 const $=id=>document.getElementById(id);
 const formatNumber=(n,d=2)=>Number(n||0).toLocaleString("ru-RU",{minimumFractionDigits:d,maximumFractionDigits:d});
-const state={products:[],filtered:[],limit:12,surface:"floor",selected:{floor:null,wall:null},textures:{floor:null,wall:null},scene:null,sceneSrc:"assets/bathroom-preview.webp",room:null,voiceEnabled:false,audio:null,audioSource:null,audioContext:null,voiceRequest:0,lipFrame:0,speaking:false,shortlist:[],roomName:"",lastReply:"",lastAudioResult:""};
+const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floor",selected:{floor:null,wall:null},textures:{floor:null,wall:null},scene:null,sceneSrc:"assets/bathroom-preview.webp",room:null,voiceEnabled:false,audio:null,audioSource:null,audioContext:null,voiceRequest:0,lipFrame:0,speaking:false,shortlist:[],roomName:"",lastReply:"",lastAudioResult:""};
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
 const speechPanel=$("mariaPortraitBox"),soundBars=[...document.querySelectorAll("#soundBars i")];
 const imgCache=new Map();
@@ -38,7 +38,7 @@ function renderProducts(){
  const target=$("products");target.replaceChildren();
  for(const p of list.slice(0,state.limit)){
   const article=document.createElement("article");article.className="tile-card";
-  const img=new Image();img.src=p.image;img.alt="Изображение товара "+p.name+" из каталога поставщика";img.loading="lazy";img.onerror=()=>{img.onerror=null;img.src="assets/tile-grey.webp";img.alt="Демонстрационная фактура"};
+  const img=new Image();img.src=p.surface_photo||"assets/tile-grey.webp";img.alt=p.surface_photo?"Изображение поверхности плитки "+p.name+" из галереи товара":"Фотография фактуры "+p.name+" пока не загружена";img.loading="lazy";img.onerror=()=>{img.onerror=null;img.src="assets/tile-grey.webp";img.alt="Демонстрационная фактура"};
   const body=document.createElement("div");body.className="tile-card-body";
   const name=document.createElement("strong");name.textContent=p.name;
   const meta=document.createElement("small");meta.textContent=p.brand+" · "+(p.format||"Формат уточняется");
@@ -61,7 +61,7 @@ function selectTile(p,surface){
  $("wallChosen").textContent=state.selected.wall?state.selected.wall.brand+" · "+state.selected.wall.name:"Не выбраны";
  switchSurface(surface);switchTo("roomSection");
  drawRoom();calculate();
- appendMessage("maria","Выбрала "+p.brand+" «"+p.name+"» для "+(surface==="floor"?"пола":"стен")+". Это предварительная примерка по иллюстрации поставщика. Можем подобрать вторую поверхность или перейти к расчёту.");
+ appendMessage("maria","Выбрала "+p.brand+" «"+p.name+"» для "+(surface==="floor"?"пола":"стен")+". "+(p.surface_photo?"Применяю отдельную фотографию поверхности из галереи товара.":"Фотография поверхности пока не подтверждена: интерьерное фото не накладываю.")+" Можем подобрать вторую поверхность или перейти к расчёту.");
  speak("Выбрала "+p.name+" для "+(surface==="floor"?"пола":"стен")+". Можем подобрать вторую поверхность или рассчитать количество.")
 }
 async function updateScene(src){
@@ -88,14 +88,14 @@ let drawToken=0;
 async function drawRoom(){
  const token=++drawToken;
  const scene=state.scene||await loadImage(state.sceneSrc);
- const floor=state.textures.floor||await loadImage(state.selected.floor?.image||"assets/tile-grey.webp");
- const wall=state.textures.wall||await loadImage(state.selected.wall?.image||"assets/tile-beige.webp");
+ const floor=state.textures.floor||(state.selected.floor?.surface_photo?await loadImage(state.selected.floor.surface_photo):null);
+ const wall=state.textures.wall||(state.selected.wall?.surface_photo?await loadImage(state.selected.wall.surface_photo):null);
  if(token!==drawToken)return;
  ctx.clearRect(0,0,canvas.width,canvas.height);
  if(scene)ctx.drawImage(scene,0,0,canvas.width,canvas.height);
  else{ctx.fillStyle="#284359";ctx.fillRect(0,0,canvas.width,canvas.height)}
- if(state.selected.wall||state.textures.wall)drawRegion([[.06,.07],[.43,.07],[.43,.66],[.06,.66]],wall,"#d9e0e2");
- if(state.selected.floor||state.textures.floor)drawRegion([[.06,.7],[.73,.7],[.99,.99],[.01,.99]],floor,"#a2aab3");
+ if(state.selected.wall||state.textures.wall)drawRegion([[.06,.07],[.43,.07],[.43,.66],[.06,.66]],wall,"#5b6974");
+ if(state.selected.floor||state.textures.floor)drawRegion([[.06,.7],[.73,.7],[.99,.99],[.01,.99]],floor,"#4a5561");
  state.renderVersion=(state.renderVersion||0)+1;
 }
 function loadUploadedImage(file,cb){
@@ -299,6 +299,9 @@ async function init(){
   const data=await Promise.all(files.map(async url=>{const r=await fetch(url,{cache:"no-cache"});if(!r.ok)throw Error(url+" HTTP "+r.status);return r.json()}));
   const all=data.flatMap(d=>Array.isArray(d.products)?d.products:[]);
   if(!all.length)throw Error("Пустой каталог");
+  const tileInfo=await fetch("data/tile-surface-gallery.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const map=tileInfo?.products||{};
+  for(const p of all){const entry=map[productKey(p)];if(entry?.status==="gallery_surface_candidate"&&/^assets\/tile-surfaces\/[a-f0-9]{16}\.jpg$/.test(entry.path)){p.surface_photo=entry.path;state.tileSurfaceStatus[productKey(p)]=entry}}
   state.products=all;
   $("catalogCountTop").textContent=all.length+" коллекций и артикулов";
   renderProducts();calculate();drawRoom()
