@@ -38,7 +38,8 @@ function renderProducts(){
  const target=$("products");target.replaceChildren();
  for(const p of list.slice(0,state.limit)){
   const article=document.createElement("article");article.className="tile-card";
-  const img=new Image();img.src=p.surface_photo||"assets/tile-grey.webp";img.alt=p.surface_photo?"Изображение поверхности плитки "+p.name+" из галереи товара":"Фотография фактуры "+p.name+" пока не загружена";img.loading="lazy";img.onerror=()=>{img.onerror=null;img.src="assets/tile-grey.webp";img.alt="Демонстрационная фактура"};
+  const img=new Image();img.src=p.surface_photo||"assets/tile-grey.webp";img.alt=p.surface_photo?"Проверенная отдельная фотография поверхности плитки "+p.name:"Фактура "+p.name+" ещё не подтверждена";img.loading="lazy";img.onerror=()=>{img.onerror=null;img.src="assets/tile-grey.webp";img.alt="Фотография поверхности недоступна"};
+  if(!p.surface_photo){const notice=document.createElement("small");notice.className="surface-unavailable";notice.textContent="Нет подтверждённого фото поверхности";article.append(notice)}
   const body=document.createElement("div");body.className="tile-card-body";
   const name=document.createElement("strong");name.textContent=p.name;
   const meta=document.createElement("small");meta.textContent=p.brand+" · "+(p.format||"Формат уточняется");
@@ -94,8 +95,9 @@ async function drawRoom(){
  ctx.clearRect(0,0,canvas.width,canvas.height);
  if(scene)ctx.drawImage(scene,0,0,canvas.width,canvas.height);
  else{ctx.fillStyle="#284359";ctx.fillRect(0,0,canvas.width,canvas.height)}
- if(state.selected.wall||state.textures.wall)drawRegion([[.06,.07],[.43,.07],[.43,.66],[.06,.66]],wall,"#5b6974");
- if(state.selected.floor||state.textures.floor)drawRegion([[.06,.7],[.73,.7],[.99,.99],[.01,.99]],floor,"#4a5561");
+ // Never paint an invented gray tile when an authentic product surface is absent.
+ if(wall)drawRegion([[.06,.07],[.43,.07],[.43,.66],[.06,.66]],wall,"#5b6974");
+ if(floor)drawRegion([[.06,.7],[.73,.7],[.99,.99],[.01,.99]],floor,"#4a5561");
  state.renderVersion=(state.renderVersion||0)+1;
 }
 function loadUploadedImage(file,cb){
