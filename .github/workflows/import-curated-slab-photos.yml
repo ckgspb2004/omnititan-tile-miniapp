@@ -1,0 +1,48 @@
+name: Import manually curated original slab photos
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/import_curated_tile_photos.py
+      - .github/workflows/import-curated-slab-photos.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: omnititan-curated-slab-photos
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip -q install pillow requests
+      - name: Import actual reviewed slab photos
+        run: python scripts/import_curated_tile_photos.py
+      - name: Commit photo assets and audit
+        run: |
+          set -euo pipefail
+          git config user.name "omnititan-gallery-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/tile-surface-gallery.json data/tile-gallery-reviewed.json assets/tile-surfaces/
+          if git diff --cached --quiet; then
+            echo CURATED_TILE_PHOTOS_NO_CHANGES
+            exit 0
+          fi
+          git commit -m "Import second batch of manually reviewed authentic tile surfaces"
+          for i in 1 2 3; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then
+              echo CURATED_TILE_PHOTOS_PUBLISHED
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
