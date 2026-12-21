@@ -55,7 +55,7 @@ def grab(item, catalog):
         image.save(ROOT / path, format="JPEG", quality=85, optimize=True)
         return key, {"status":"gallery_surface_candidate","path":path,
                      "source_image":link,"product_source":url,
-                     "gallery_count":len(gallery),
+                     "gallery_count":len(gallery.links),
                      "review":"visual-slab-photo", "score":0}, None
     except Exception as exc:
         return key, None, str(exc)[:110]
