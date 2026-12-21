@@ -301,7 +301,9 @@ async function init(){
   if(!all.length)throw Error("Пустой каталог");
   const tileInfo=await fetch("data/tile-surface-gallery.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null);
   const map=tileInfo?.products||{};
-  for(const p of all){const entry=map[productKey(p)];if(entry?.status==="gallery_surface_candidate"&&/^assets\/tile-surfaces\/[a-f0-9]{16}\.jpg$/.test(entry.path)){p.surface_photo=entry.path;state.tileSurfaceStatus[productKey(p)]=entry}}
+  const review=await fetch("data/tile-gallery-reviewed.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const approved=new Set(review?.approved||[]);
+  for(const p of all){const key=productKey(p),entry=map[key];if(approved.has(key)&&entry?.status==="gallery_surface_candidate"&&/^assets\/tile-surfaces\/[a-f0-9]{16}\.jpg$/.test(entry.path)){p.surface_photo=entry.path;state.tileSurfaceStatus[key]=entry}}
   state.products=all;
   $("catalogCountTop").textContent=all.length+" коллекций и артикулов";
   renderProducts();calculate();drawRoom()
