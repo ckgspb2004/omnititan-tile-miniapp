@@ -8,7 +8,6 @@ on:
       - maria.js
       - data/tile-gallery-reviewed.json
       - data/tile-surface-gallery.json
-      - .github/workflows/maria-context-qa.yml
 permissions:
   contents: read
 jobs:
@@ -127,6 +126,15 @@ jobs:
             await ask('Хочу противоскользящую R11');c=await context();
             if(!c.reply.includes('не буду обещать безопасность'))throw Error('Unverified slip class claimed');
             console.log('MARIA_CONTEXT_DUAL_PLAN_NO_PRICE_OR_SAFETY_FABRICATION_PASS');
+            await ask('Покажи АА60902Р на стены');c=await context();
+            if(c.wall!=='Carrara AA60902P')throw Error('Exact standalone SKU should outrank composition '+JSON.stringify(c));
+            await ask('Покажи AXIMA серый формат 1200 на 600 на пол');c=await context();
+            if(c.target!=='floor'||!c.shortlist.length||c.preferences.floor.brand!=='AXIMA'||c.preferences.floor.format!=='600x1200')throw Error('Catalog filter context not preserved');
+            await ask('Матовые варианты на пол');c=await context();
+            if(c.shortlist.length!==0||!c.reply.includes('Точных вариантов'))throw Error('No-result combination should not fabricate matte products');
+            await ask('Любой бренд, любой формат');c=await context();
+            if(c.preferences.floor.brand||c.preferences.floor.format||c.preferences.floor.finish!=='matte'||!c.shortlist.length||!c.reply.includes('уточнит менеджер'))throw Error('Explicit filter relaxation did not retain matte preference');
+            console.log('MARIA_CONTEXT_EXACT_SKU_AND_SAFE_FILTER_RELAXATION_PASS');
             if(jsErrors.length)throw Error('Desktop JavaScript failures: '+jsErrors.join(' | '));
             await page.screenshot({path:'maria-desktop.png',fullPage:false});
             await browser.close();
