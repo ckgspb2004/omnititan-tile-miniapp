@@ -1,0 +1,22 @@
+name: Verify actual public Maria JS release
+on:
+  push:
+    branches: [maria-primary-static-readback-20261226]
+    paths: ['.github/workflows/maria-primary-static-readback-20261226.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Read deployed main file without speech or personal data
+        shell: bash
+        run: |
+          set -euo pipefail
+          f="$(mktemp)"
+          trap 'rm -f "$f"' EXIT
+          curl -fSs --max-time 20 'https://ageart.com.ru/omnititan-showroom/maria.js' -o "$f"
+          sha256sum "$f"
+          test "$(sha256sum "$f" | cut -d' ' -f1)" = '2eae7fa683a4c4b57eb62636c42be62eb3570d0d0f25620b1c3928a79b3241ad'
+          echo MARIA_PRIMARY_STATIC_EXACT_PASS
