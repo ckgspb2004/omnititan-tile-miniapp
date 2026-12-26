@@ -192,10 +192,11 @@ function matchingProducts(q,brand){
  const qt=new Set(query.split(" "));
  const names=state.products.filter(p=>!brand||p.brand===brand).map(p=>{
   const title=latin(p.name),words=title.split(" ").filter(w=>w.length>3&&!genericName.has(w));
-  const exactCode=tokenSku(p.name).some(t=>codes.has(t));
+  const productCodes=tokenSku(p.name).filter(t=>/[a-z]/.test(t)&&/\d/.test(t)&&t.length>=3);
+  const exactCode=productCodes.some(t=>codes.has(t));
   const explicit=title.length>3&&(" "+query+" ").includes(" "+title+" ");
   const part=words.filter(w=>qt.has(w)&&!/^(?:ser|bel|bezh|svetl|temn|korichnev|plitk|keramichesk)/.test(w));
-  return {p,score:(exactCode?100:0)+(explicit?40:0)+part.length*5}
+  return {p,score:(exactCode?(productCodes.length===1?130:100):0)+(explicit?40:0)+part.length*5}
  }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
  if(names[0]?.score>=40)return names.filter(x=>x.score===names[0].score).slice(0,6).map(x=>x.p);
  return names.slice(0,6).map(x=>x.p)
@@ -236,7 +237,7 @@ function recommended(p){
 }
 function showRecommendations(items,intro,target=null,pref={}){
  state.shortlist=items.slice(0,5);dlg.shortlistSurface=target;dlg.pendingChoice=null;dlg.awaiting="choice";
- if(!state.shortlist.length){state.catalogFocus=[];$("catalogSearch").value="";$("brandSelect").value="all";renderProducts();switchTo("catalogSection");reply(intro+" Точных вариантов в имеющихся данных не нашла. Можно изменить оттенок, формат или бренд. Не буду подменять свойства догадкой.");return}
+ if(!state.shortlist.length){state.catalogFocus=[];$("catalogSearch").value="";$("brandSelect").value="all";renderProducts();switchTo("catalogSection");reply(intro+" Точных вариантов в имеющихся данных не нашла. Можно изменить оттенок, убрать ограничение «любой формат» или «любой бренд». Не буду подменять свойства догадкой.");return}
  const names=state.shortlist.map((p,i)=>(i+1)+". "+p.brand+" · "+p.name+" ("+(p.format||"формат уточняется")+")");
  const warning=(pref.finish?"\nТип поверхности и пригодность для влажного пола уточнит менеджер; класс противоскольжения не подтверждён.":"");
  const next=target?"Укажите номер варианта, и я применю его "+surfaceAction(target)+".":"Укажите номер варианта и поверхность: пол или стены.";
@@ -294,6 +295,7 @@ function handleQuestion(raw){
  const price=/цен[ауые]|стоим|стоит|налич|достав|купить|заказ[а-я]*|скидк|рубл/.test(q);
  const correction=q.match(/(?:^| )не .+? а (.+)$/),fq=correction?correction[1]:q;
  const pref=preferences(fq,raw),specificPref=Object.keys(pref).some(k=>k!=="brand");
+ const clearBrand=/любой бренд|бренд неважен|без ограничени[а-я]*.*бренд/.test(q),clearFormat=/любой формат|формат неважен|без ограничени[а-я]*.*формат/.test(q),clearTone=/любой цвет|любой оттенок|цвет неважен|оттенок неважен/.test(q),relax=clearBrand||clearFormat||clearTone;
  const changes=applySpokenDimensions(raw,surface);if(changes.needsAreaSurface){dlg.awaiting="dimensions";reply("Уточните, эта площадь относится к полу или стенам? Например: «площадь пола 12 м²».");return}
  const prefix=changes.updates.length?"Записала: "+changes.updates.join(", ")+". ":"";
  if(/противоскольж|r10|r11|не скольз/.test(q)){reply(prefix+"В каталоге нет подтверждённого класса противоскольжения для каждой позиции. Для влажного пола его нужно проверить у менеджера; не буду обещать безопасность по одному названию.");return}
@@ -326,9 +328,10 @@ function handleQuestion(raw){
   if(names.length===1&&target&&(!specificPref||!pref.finish)){selectTile(names[0],target);return}
   showRecommendations(names,prefix+"Нашла позиции по названию или артикулу:",target,pref);return
  }
- if(specificPref||(/другой бренд|другого производител|другие вариант|еще вариант/.test(q)&&target)){
+ if(specificPref||relax||(/другой бренд|другого производител|другие вариант|еще вариант/.test(q)&&target)){
   const saved=target?dlg.preferences[target]:dlg.unassigned;
   const next={...saved,...pref};if(pref.tone&&!pref.brightness)delete next.brightness;
+  if(clearBrand){delete next.brand;delete next.excludeBrand}if(clearFormat)delete next.format;if(clearTone){delete next.tone;delete next.brightness}
   if(/другой бренд|другого производител/.test(q)){if(saved.brand)next.excludeBrand=saved.brand;delete next.brand}
   if(pref.brand)delete next.excludeBrand;
   if(target)dlg.preferences[target]=next;else dlg.unassigned=next;
