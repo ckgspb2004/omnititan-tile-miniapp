@@ -1,0 +1,173 @@
+name: Maria local contextual sales QA (isolated branch)
+on:
+  push:
+    branches: [maria-context-local-20261226]
+    paths:
+      - maria.html
+      - maria.css
+      - maria.js
+      - data/tile-gallery-reviewed.json
+      - data/tile-surface-gallery.json
+      - .github/workflows/maria-context-qa.yml
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Run local showroom
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+      - name: Verify Maria sales funnel and iPhone layout
+        shell: bash
+        run: |
+          node <<'JS'
+          const {chromium,webkit}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+            const page=await browser.newPage({viewport:{width:1340,height:940}});
+            await page.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8765/')?route.continue():route.abort());
+            const jsErrors=[];
+            page.on('pageerror',e=>jsErrors.push(String(e)));
+            const res=await page.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'networkidle'});
+            if(res.status()!==200)throw Error('Maria HTML response '+res.status());
+            await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===193,{timeout:20000});
+            const approved=JSON.parse(require('fs').readFileSync('data/tile-gallery-reviewed.json','utf8')).approved;
+            const trusted=await page.evaluate(()=>window.mariaApp.state.products.filter(p=>p.surface_photo).length);
+            if(trusted!==approved.length||trusted<140)throw Error('Approved slab photo mismatch '+trusted+' vs '+approved.length);
+            const barcelona=await page.evaluate(()=>window.mariaApp.state.products.find(p=>p.brand==='AXIMA'&&p.name==='Barcelona кофейная'));
+            if(!barcelona?.surface_photo||barcelona.surface_photo===barcelona.image)throw Error('Barcelona has no separate slab photograph');
+            const texture=await page.request.get('http://127.0.0.1:8765/'+barcelona.surface_photo);
+            if(texture.status()!==200||!texture.headers()['content-type']?.includes('image'))throw Error('Barcelona isolated tile texture not available');
+            console.log('MARIA_VISUALLY_CHECKED_SLAB_PHOTOS_PASS');
+            console.log('MARIA_DEDICATED_193_SKU_PASS');
+            await page.locator('#catalogSearch').fill('Livorno');
+            if(!await page.locator('#catalogueCount').innerText().then(x=>x.includes('из 193')))throw Error('Catalog search failed');
+            await page.locator('#products .tile-card button').first().click();
+            await page.waitForFunction(()=>window.mariaApp.state.selected.floor?.name==='Livorno');
+            if(!await page.locator('#roomSection').evaluate(x=>x.classList.contains('active')))throw Error('Room preview not opened');
+            await page.waitForFunction(()=>window.mariaApp.state.renderVersion>0);
+            const first=await page.locator('#roomPreview').evaluate(c=>c.toDataURL());
+            const before=await page.evaluate(()=>window.mariaApp.state.renderVersion);
+            console.log('MARIA_FLOOR_SELECTION_PASS');
+            await page.locator('#roomChooseWall').click();
+            await page.locator('#catalogSearch').fill('Carrara AA60902P');
+            await page.locator('#products .tile-card button').first().click();
+            await page.waitForFunction(()=>window.mariaApp.state.selected.wall?.name.includes('AA60902P'));
+            await page.waitForFunction(version=>window.mariaApp.state.renderVersion>version,before);
+            const second=await page.locator('#roomPreview').evaluate(c=>c.toDataURL());
+            if(first===second)throw Error('Floor/wall material change did not affect room pixels');
+            console.log('MARIA_INDEPENDENT_FLOOR_WALL_PREVIEW_PASS');
+            await page.locator('[data-target="calcSection"]').click();
+            const area=await page.locator('#floorArea').innerText();
+            if(!area.includes('12,00'))throw Error('Floor area calculation '+area);
+            const pieces=await page.locator('#floorPieces').innerText();
+            if(!pieces.includes('37 шт'))throw Error('Floor quantity calculation '+pieces);
+            await page.locator('#prepareQuote').click();
+            const quote=await page.locator('#quoteText').inputValue();
+            if(!quote.includes('Livorno')||!quote.includes('AA60902P')||!quote.includes('цену с НДС'))throw Error('Quote missing selected material and confirmation request');
+            console.log('MARIA_MATERIAL_QUANTITY_QUOTE_PASS');
+            await page.locator('#chatQuestion').fill('Сколько плитки нужно на пол?');
+            await page.locator('#sendQuestion').click();
+            if(!(await page.locator('#chatLog').innerText()).includes('Открыла расчёт'))throw Error('Calculator conversation response missing');
+            console.log('MARIA_CONVERSATION_ACTION_PASS');
+            await page.locator('#chatQuestion').fill('Комната 4 на 3 высота 2,5 проемы 2');
+            await page.locator('#sendQuestion').click();
+            const spoken=await page.evaluate(()=>({
+              length:document.querySelector('#length').value,
+              width:document.querySelector('#width').value,
+              height:document.querySelector('#height').value,
+              openings:document.querySelector('#openings').value,
+              floor:document.querySelector('#floorArea').textContent,
+              wall:document.querySelector('#wallArea').textContent
+            }));
+            if(spoken.length!=='4'||spoken.width!=='3'||spoken.height!=='2.5'||spoken.openings!=='2'||!spoken.floor.includes('12,00')||!spoken.wall.includes('33,00'))
+              throw Error('Maria spoken room dimensions failed: '+JSON.stringify(spoken));
+            console.log('MARIA_SPOKEN_DIMENSIONS_TO_ESTIMATE_PASS');
+            const ask=async q=>{await page.locator('#chatQuestion').fill(q);await page.locator('#sendQuestion').click()};
+            const context=()=>page.evaluate(()=>{const s=window.mariaApp.state;return {room:s.roomName,target:s.dialog.shortlistSurface,shortlist:s.shortlist.map(x=>x.name),filtered:s.filtered.map(x=>x.name),floor:s.selected.floor?.name,wall:s.selected.wall?.name,reply:s.lastReply,preferences:s.dialog.preferences,pendingPlan:s.dialog.pendingPlan}});
+            const previousWall=(await context()).wall;
+            await ask('Хочу светло-серую плитку на пол для ванной');
+            let c=await context();
+            if(c.room!=='ванной'||c.target!=='floor'||c.shortlist.length<2||c.shortlist.some(x=>!/светл|Light|White|Ivory/i.test(x))||c.filtered.join('|')!==c.shortlist.join('|'))throw Error('Combined room, color, surface or actual shortlist failed '+JSON.stringify(c));
+            const chosenFloor=c.shortlist[1];
+            await ask('Второй вариант');c=await context();
+            if(c.floor!==chosenFloor||c.wall!==previousWall)throw Error('Ordinal floor changed wrong surface '+JSON.stringify(c));
+            await ask('А на стены хочу бежевую');c=await context();
+            if(c.target!=='wall'||c.shortlist.length<2||c.floor!==chosenFloor||c.shortlist.some(x=>!/беж|Beige|Ivory|Cream|Sand/i.test(x)))throw Error('Wall follow-up did not preserve floor '+JSON.stringify(c));
+            const chosenWall=c.shortlist[0];
+            await ask('Эту на пол');c=await context();
+            if(c.floor!==chosenFloor||!c.reply.includes('Уточните номер'))throw Error('Ambiguous reference wrongly selected item');
+            await ask('Первый');c=await context();
+            if(c.wall!==chosenWall||c.floor!==chosenFloor)throw Error('Wall ordinal changed other surface');
+            console.log('MARIA_CONTEXT_COMBINED_ROOM_TONE_SURFACE_ORDINAL_PASS');
+            await ask('Площадь пола 18 м²');
+            let dims=await page.evaluate(()=>window.mariaApp.calculate().dimensions);
+            if(dims.floor!==18||dims.wall!==33||!dims.floorDirect)throw Error('Direct area did not remain independent '+JSON.stringify(dims));
+            await ask('Сколько плитки нужно на пол?');c=await context();
+            if(!c.reply.includes('18,00')||!c.reply.includes('шт.'))throw Error('Context quantity not calculated');
+            await page.locator('#prepareQuote').click();
+            if(!(await page.locator('#quoteText').inputValue()).includes('Площади указаны напрямую для пола'))throw Error('Direct area quote provenance missing');
+            await ask('Размеры 2,5 на 3');dims=await page.evaluate(()=>window.mariaApp.calculate().dimensions);
+            if(dims.floor!==7.5||dims.floorDirect)throw Error('Explicit dimension update did not clear prior direct area');
+            console.log('MARIA_CONTEXT_AREA_DIMENSIONS_QUANTITY_QUOTE_PASS');
+            await ask('Сколько стоит Livorno?');c=await context();
+            if(!c.reply.includes('подтверждает менеджер')||!c.reply.includes('Livorno'))throw Error('Price response did not retain exact named item');
+            await ask('Для кухни на пол серую, а на стены бежевую');c=await context();
+            if(!c.pendingPlan||c.preferences.floor.tone!=='grey'||c.preferences.wall.tone!=='beige')throw Error('Dual surface preference not independent');
+            await ask('На стены');c=await context();
+            if(c.target!=='wall'||!c.shortlist.length)throw Error('Dual plan follow-up failed');
+            await ask('Хочу противоскользящую R11');c=await context();
+            if(!c.reply.includes('не буду обещать безопасность'))throw Error('Unverified slip class claimed');
+            console.log('MARIA_CONTEXT_DUAL_PLAN_NO_PRICE_OR_SAFETY_FABRICATION_PASS');
+            if(jsErrors.length)throw Error('Desktop JavaScript failures: '+jsErrors.join(' | '));
+            await page.screenshot({path:'maria-desktop.png',fullPage:false});
+            await browser.close();
+            const safari=await webkit.launch({headless:true});
+            const mobile=await safari.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+            await mobile.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8765/')?route.continue():route.abort());
+            const errs=[];mobile.on('pageerror',e=>errs.push(String(e)));
+            await mobile.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'networkidle'});
+            await mobile.waitForFunction(()=>window.mariaApp?.state?.products?.length===193);
+            const bounds=await mobile.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,portrait:document.querySelector('.portrait-box').getBoundingClientRect().toJSON(),video:document.querySelector('#mariaIntroVideo').getBoundingClientRect().toJSON(),question:document.querySelector('#chatQuestion').getBoundingClientRect().toJSON()}));
+            console.log('MARIA_MOBILE_BOUNDS',JSON.stringify(bounds));
+            if(bounds.scroll>bounds.width+2)throw Error('Mobile horizontal scrolling');
+            if(bounds.video.width>bounds.portrait.width+2||bounds.video.height>bounds.portrait.height+2)throw Error('Portrait video overflow');
+            if(bounds.question.width<80)throw Error('Mobile chat question unavailable');
+            const askMobile=async q=>{await mobile.locator('#chatQuestion').fill(q);await mobile.locator('#sendQuestion').click()};
+            await askMobile('Хочу бежевую плитку');
+            let mc=await mobile.evaluate(()=>({target:window.mariaApp.state.dialog.shortlistSurface,list:window.mariaApp.state.shortlist.map(x=>x.name)}));
+            if(mc.target!==null||mc.list.length<2)throw Error('No explicit surface should remain unassigned');
+            const mobileChoice=mc.list[1];
+            await askMobile('Второй');
+            if(!await mobile.evaluate(()=>window.mariaApp.state.dialog.pendingChoice?.name&&!window.mariaApp.state.selected.floor&&!window.mariaApp.state.selected.wall))throw Error('Missing surface did not ask clarification');
+            await askMobile('На стены');
+            if(!await mobile.evaluate(name=>window.mariaApp.state.selected.wall?.name===name&&!window.mariaApp.state.selected.floor,mobileChoice))throw Error('Mobile contextual selection incorrect');
+            console.log('MARIA_IPHONE_WEBKIT_CONTEXT_CLARIFICATION_PASS');
+            await mobile.locator('[data-say="Рассчитать плитку"]').click();
+            if(!await mobile.locator('#calcSection').evaluate(x=>x.classList.contains('active')))throw Error('Mobile Maria calc command failed');
+            await mobile.locator('[data-target="catalogSection"]').click();
+            await mobile.locator('#products .tile-card button').first().click();
+            if(!await mobile.locator('#roomSection').evaluate(x=>x.classList.contains('active')))throw Error('Mobile selection failed');
+            if(errs.length)throw Error('Mobile JavaScript failures: '+errs.join(' | '));
+            await mobile.screenshot({path:'maria-iphone.png',fullPage:false});
+            console.log('MARIA_IPHONE_WEBKIT_SALES_PASS');
+            await safari.close();
+            console.log('MARIA_DEDICATED_COMMERCIAL_QA_PASS');
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-context-isolated-preview
+          path: |
+            maria-desktop.png
+            maria-iphone.png
+          if-no-files-found: ignore
