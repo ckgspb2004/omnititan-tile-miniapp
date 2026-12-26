@@ -1,0 +1,40 @@
+name: Maria voice endpoint diagnostic (one bounded request)
+on:
+  push:
+    branches: [maria-voice-diagnostic-20261226]
+    paths: ['.github/workflows/maria-voice-diagnostic-20261226.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Inspect established Maria speech response without any lead or customer data
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://ageart.com.ru/omnititan-maria
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          curl -sS --max-time 12 -o "$d/health" -w 'HEALTH_HTTP=%{http_code} TIME=%{time_total}\n' "$base/health" || true
+          curl -sS --max-time 12 -X OPTIONS -H 'Origin: https://ckgspb2004.github.io' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' -D "$d/options" -o /dev/null -w 'OPTIONS_HTTP=%{http_code} TIME=%{time_total}\n' "$base/api/maria/speech" || true
+          grep -iE '^access-control-allow-(origin|methods|headers):' "$d/options" || true
+          curl -sS --max-time 40 -D "$d/headers" -H 'Content-Type: application/json' -H 'Origin: https://ageart.com.ru' --data '{"text":"Здравствуйте. Я Мария."}' -o "$d/speech" -w 'SPEECH_HTTP=%{http_code} TIME=%{time_total} BYTES=%{size_download}\n' "$base/api/maria/speech" || true
+          grep -iE '^content-type:|^access-control-allow-origin:' "$d/headers" || true
+          python3 - "$d" <<'PY'
+          import base64,io,json,pathlib,sys,wave
+          d=pathlib.Path(sys.argv[1])
+          try:
+              h=json.loads((d/'health').read_bytes());print("HEALTH_STATUS",h.get("status"),"KEYS",sorted(h))
+          except Exception as e: print("HEALTH_JSON_INVALID",type(e).__name__)
+          try:
+              x=json.loads((d/'speech').read_bytes());print("SPEECH_KEYS",sorted(x))
+              a=base64.b64decode(x['audio'],validate=True)
+              with wave.open(io.BytesIO(a),'rb') as w:
+                  print("WAV_RATE",w.getframerate(),"CHANNELS",w.getnchannels(),"DURATION_S",round(w.getnframes()/w.getframerate(),3))
+              assert isinstance(x['cues'],list)
+              print("CUE_COUNT",len(x['cues']))
+          except Exception as e:
+              print("SPEECH_PAYLOAD_INVALID",type(e).__name__)
+          PY
