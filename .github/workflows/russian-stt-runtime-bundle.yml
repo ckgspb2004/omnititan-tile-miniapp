@@ -1,0 +1,91 @@
+name: Isolated Russian STT Python 3.10 offline runtime bundle
+on:
+  push:
+    branches: [russian-stt-proof]
+    paths: ['.github/workflows/russian-stt-runtime-bundle.yml']
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.10'
+      - name: Fetch exact official public runtime; no speech inference
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p wheels modelparta modelpartb proof
+          python -m pip download --no-deps --only-binary=:all: --index-url https://pypi.org/simple --dest wheels vosk==0.3.45
+          printf '%s  %s\n' '25e025093c4399d7278f543568ed8cc5460ac3a4bf48c23673ace1e25d26619f' wheels/vosk-0.3.45-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64.whl | sha256sum -c -
+          python -m pip wheel --index-url https://pypi.org/simple --wheel-dir wheels wheels/vosk-0.3.45-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64.whl
+          python - <<'PY'
+          import hashlib,zipfile,email
+          from pathlib import Path
+          records=[]
+          for p in sorted(Path("wheels").glob("*.whl")):
+              with zipfile.ZipFile(p) as z:
+                  names=[x for x in z.namelist() if x.endswith(".dist-info/METADATA")]
+                  assert len(names)==1
+                  m=email.message_from_bytes(z.read(names[0]))
+              records.append((m["Name"],m["Version"],hashlib.sha256(p.read_bytes()).hexdigest(),p.name))
+          assert len({n.lower() for n,_,_,_ in records})==len(records)
+          Path("wheels/requirements.lock").write_text("".join(f"{n}=={v} --hash=sha256:{h}\n" for n,v,h,_ in records))
+          Path("wheels/wheel-sha256.txt").write_text("".join(f"{h}  {p}\n" for _,_,h,p in records))
+          print("PY310_WHEEL_LOCK",records)
+          PY
+          python -m venv /tmp/stt-runtime-verify
+          /tmp/stt-runtime-verify/bin/python -m pip install --no-index --find-links wheels --require-hashes -r wheels/requirements.lock
+          /tmp/stt-runtime-verify/bin/python -m pip check
+          /tmp/stt-runtime-verify/bin/python -c 'import sys,vosk,importlib.metadata; print("PY310_IMPORT_OK",sys.version,importlib.metadata.version("vosk"))'
+          /tmp/stt-runtime-verify/bin/python -m pip freeze > wheels/dependencies.txt
+          du -sb /tmp/stt-runtime-verify wheels
+          curl --fail --silent --show-error --proto '=https' --max-time 120 --max-filesize 60000000 -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
+          printf '%s  %s\n' '961d5ff98a17f4aa6de69864d0aa71fa5bac682301d2b5d17a3f24c5c99a46d4' model.zip | sha256sum -c -
+          python - <<'PY'
+          import hashlib,zipfile,stat,json
+          from pathlib import Path,PurePosixPath
+          files={}
+          with zipfile.ZipFile("model.zip") as z:
+              assert sum(x.file_size for x in z.infolist())==91289240
+              for x in z.infolist():
+                  p=PurePosixPath(x.filename)
+                  assert not p.is_absolute() and ".." not in p.parts and p.parts[0]=="vosk-model-small-ru-0.22"
+                  assert not stat.S_ISLNK(x.external_attr >> 16)
+                  if not x.is_dir():
+                      with z.open(x) as f:
+                          h=hashlib.sha256()
+                          while b:=f.read(65536):h.update(b)
+                      files[PurePosixPath(*p.parts[1:]).as_posix()]=h.hexdigest()
+          manifest={"model_archive_sha256":"961d5ff98a17f4aa6de69864d0aa71fa5bac682301d2b5d17a3f24c5c99a46d4","wheel_sha256":"25e025093c4399d7278f543568ed8cc5460ac3a4bf48c23673ace1e25d26619f","vosk_version":"0.3.45","files":files}
+          Path("proof/manifest.json").write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
+          data=Path("model.zip").read_bytes()
+          a,b=data[:24000000],data[24000000:]
+          Path("modelparta/model.zip.part-a").write_bytes(a)
+          Path("modelpartb/model.zip.part-b").write_bytes(b)
+          print("MODEL_ARCHIVE_SPLIT",len(data),hashlib.sha256(data).hexdigest(),"part-a",len(a),hashlib.sha256(a).hexdigest(),"part-b",len(b),hashlib.sha256(b).hexdigest())
+          print("MODEL_MANIFEST_SHA256",hashlib.sha256(Path("proof/manifest.json").read_bytes()).hexdigest(),len(files))
+          PY
+          cp proof/manifest.json wheels/manifest.json
+          cp proof/manifest.json modelparta/manifest.json
+          printf '%s\n' 'Vosk0.3.45: https://pypi.org/project/vosk/0.3.45/' 'Model (Apache-2.0): https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip' 'No speech, credentials, user data, or inference.' > wheels/SOURCE.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: vosk-py310-linux-x64-wheels-locked
+          path: wheels
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: vosk-small-ru-022-original-zip-part-a
+          path: modelparta
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: vosk-small-ru-022-original-zip-part-b
+          path: modelpartb
+          retention-days: 1
+          if-no-files-found: error
