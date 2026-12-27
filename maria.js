@@ -2,11 +2,11 @@
 (()=>{
 const $=id=>document.getElementById(id);
 const formatNumber=(n,d=2)=>Number(n||0).toLocaleString("ru-RU",{minimumFractionDigits:d,maximumFractionDigits:d});
-const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floor",selected:{floor:null,wall:null},textures:{floor:null,wall:null},scene:null,sceneSrc:"assets/bathroom-preview.webp",room:null,voiceEnabled:false,audio:null,audioSource:null,audioContext:null,voiceRequest:0,lipFrame:0,speaking:false,shortlist:[],roomName:"",lastReply:"",lastAudioResult:"",catalogFocus:null,areaOverrides:{floor:null,wall:null},dialog:{activeSurface:null,shortlistSurface:null,pendingChoice:null,lastProduct:null,awaiting:null,preferences:{floor:{},wall:{}},unassigned:{}}};
+const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floor",selected:{floor:null,wall:null},textures:{floor:null,wall:null},scene:null,sceneSrc:"assets/bathroom-preview.webp",room:null,voiceEnabled:false,voiceOptedOut:false,voiceAbort:null,deviceUtterance:null,deviceWatchdog:0,deviceVoicePreferred:false,audio:null,audioSource:null,audioContext:null,voiceRequest:0,lipFrame:0,speaking:false,shortlist:[],roomName:"",lastReply:"",lastAudioResult:"",catalogFocus:null,areaOverrides:{floor:null,wall:null},dialog:{activeSurface:null,shortlistSurface:null,pendingChoice:null,lastProduct:null,awaiting:null,preferences:{floor:{},wall:{}},unassigned:{}}};
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
 const speechPanel=$("mariaPortraitBox"),soundBars=[...document.querySelectorAll("#soundBars i")];
 const imgCache=new Map();
-const UI_BUILD="20261227-r2";
+const UI_BUILD="20261227-r5";
 const norm=s=>String(s||"").toLocaleLowerCase("ru").replaceAll("ё","е").replace(/(\d)\s*[×хx]\s*(?=\d)/gi,"$1x").replace(/[^а-яa-z0-9]+/g," ").trim();
 const translit={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"ch",щ:"sch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya"};
 const latin=s=>norm(s).replace(/[а-я]/g,c=>translit[c]||c);
@@ -612,9 +612,12 @@ function handleQuestion(raw){
  if(/спасибо|благодар/.test(q)){reply("Рада помочь! Можем сравнить другие коллекции или рассчитать материал к заказу.");return}
  reply((state.roomName?"Продолжим подбор для "+state.roomName+". ":"")+"Уточните оттенок, коллекцию, артикул или размеры. Пол и стены могу подобрать отдельно.")
 }
-$("sendQuestion").addEventListener("click",()=>{unlockAudio();const raw=$("chatQuestion").value.trim();if(!raw)return;$("chatQuestion").value="";handleQuestion(raw)});
+function syncVoiceButton(){ $("toggleVoice").setAttribute("aria-pressed",String(state.voiceEnabled));$("toggleVoice").textContent=state.voiceEnabled?"🔈 Выключить голос":"🔊 Озвучивать ответы" }
+function activateQuestionVoice(){if(!state.voiceEnabled&&!state.voiceOptedOut){state.voiceEnabled=true;syncVoiceButton()}unlockAudio()}
+function submitQuestion(raw){if(!raw||!raw.trim())return;activateQuestionVoice();try{handleQuestion(raw)}catch(e){reply("Не удалось обработать вопрос. Попробуйте сформулировать его чуть иначе.",false);sayStatus("Не удалось обработать вопрос; можно повторить.")}}
+$("sendQuestion").addEventListener("click",()=>{const raw=$("chatQuestion").value.trim();if(!raw)return;$("chatQuestion").value="";submitQuestion(raw)});
 $("chatQuestion").addEventListener("keydown",e=>{if(e.key==="Enter")$("sendQuestion").click()});
-for(const b of document.querySelectorAll("[data-say]"))b.addEventListener("click",()=>{unlockAudio();handleQuestion(b.dataset.say)});
+for(const b of document.querySelectorAll("[data-say]"))b.addEventListener("click",()=>submitQuestion(b.dataset.say));
 let mariaLiveInit=null;
 function loadMariaLive(ctx){
  if(!ctx)return Promise.reject(Error("AudioContext unavailable"));
@@ -643,6 +646,10 @@ function unlockAudio(){
 }
 function stopSpeech(){
  state.voiceRequest++;stopSpeechRoute();
+ if(state.voiceAbort){state.voiceAbort.abort();state.voiceAbort=null}
+ if(state.deviceWatchdog){clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0}
+ if(state.deviceUtterance){try{window.speechSynthesis.cancel()}catch{}state.deviceUtterance=null}
+ $("retryVoice").hidden=true;
  if(state.audioSource){try{state.audioSource.stop()}catch{}state.audioSource.disconnect();state.audioSource=null}
  if(state.audio){state.audio.pause();state.audio=null}
  if(state.lipFrame)cancelAnimationFrame(state.lipFrame);
@@ -650,10 +657,25 @@ function stopSpeech(){
  for(const b of soundBars)b.style.height="4px";
  sayStatus("Озвучка остановлена")
 }
+function deviceRussianVoice(){try{return (window.speechSynthesis?.getVoices()||[]).find(v=>v.localService===true&&/^ru(?:[-_]|$)/i.test(v.lang))||null}catch{return null}}
+function speakDevice(text,id){
+ const voice=deviceRussianVoice(),synth=window.speechSynthesis,U=window.SpeechSynthesisUtterance;
+ if(!voice||!synth||!U||id!==state.voiceRequest||!state.voiceEnabled)return false;
+ const u=new U(String(text).slice(0,500));u.voice=voice;u.lang=voice.lang;u.rate=.94;state.deviceUtterance=u;
+ const valid=()=>id===state.voiceRequest&&state.deviceUtterance===u;
+ const failed=()=>{if(!valid())return;clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0;state.deviceUtterance=null;state.speaking=false;$("retryVoice").hidden=false;sayStatus("Не удалось включить голос устройства. Нажмите «Повторить звук».")};
+ u.onstart=()=>{if(valid()){clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0;state.speaking=true;sayStatus("Мария говорит голосом устройства")}};
+ u.onend=()=>{if(valid()){clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0;state.deviceUtterance=null;state.speaking=false;sayStatus("Ответ завершён · голос устройства")}};
+ u.onerror=failed;
+ try{sayStatus("Подключаю русский голос устройства…");synth.speak(u);if(valid()&&!state.speaking){state.deviceWatchdog=setTimeout(()=>{if(valid()&&!state.speaking){try{synth.cancel()}catch{}failed()}},4000)};return true}catch{failed();return false}
+}
+try{window.speechSynthesis?.getVoices()}catch{}
+$("retryVoice").addEventListener("click",()=>{state.voiceEnabled=true;state.voiceOptedOut=false;syncVoiceButton();unlockAudio();const text=state.lastReply||"Здравствуйте! Я Мария.";stopSpeech();const id=state.voiceRequest;if(!speakDevice(text,id)){state.deviceVoicePreferred=false;speak(text)}});
 async function speak(text){
  if(!state.voiceEnabled||!text)return;
  stopSpeech();const id=state.voiceRequest;unlockAudio();sayStatus("Мария готовит ответ…");
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),35000);
+ if(state.deviceVoicePreferred&&speakDevice(text,id))return;
+ const controller=new AbortController();state.voiceAbort=controller;const timer=setTimeout(()=>controller.abort(),20000);
  try{
   const res=await fetch(voiceEndpoint+"/api/maria/speech",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:String(text).slice(0,500)}),signal:controller.signal});
   if(!res.ok)throw Error("Speech HTTP "+res.status);
@@ -681,22 +703,21 @@ async function speak(text){
   }else{
    const audio=new Audio("data:audio/wav;base64,"+data.audio);state.audio=audio;await audio.play();state.speaking=true;sayStatus("Мария говорит");audio.onended=()=>{state.audio=null;state.speaking=false;sayStatus("Ответ завершён")}
   }
- }catch{if(id===state.voiceRequest)sayStatus("Не удалось воспроизвести голос. Ответ доступен текстом.")}
- finally{clearTimeout(timer)}
+ }catch{if(id===state.voiceRequest){state.deviceVoicePreferred=true;if(!speakDevice(text,id)){$("retryVoice").hidden=false;sayStatus("Серверный голос временно недоступен. Русский голос устройства не найден. Ответ доступен текстом.")}}}
+ finally{clearTimeout(timer);if(state.voiceAbort===controller)state.voiceAbort=null}
 }
 $("toggleVoice").addEventListener("click",()=>{
  if(state.speaking){stopSpeech();return}
- state.voiceEnabled=!state.voiceEnabled;$("toggleVoice").setAttribute("aria-pressed",String(state.voiceEnabled));
- $("toggleVoice").textContent=state.voiceEnabled?"🔈 Выключить голос":"🔊 Озвучивать ответы";
+ state.voiceEnabled=!state.voiceEnabled;state.voiceOptedOut=!state.voiceEnabled;syncVoiceButton();
  if(state.voiceEnabled){unlockAudio();speak(state.lastReply||"Здравствуйте! Я Мария. Помогу подобрать плитку для вашего интерьера.")}else stopSpeech()
 });
 $("microphone").addEventListener("click",()=>{
  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!R){reply("Голосовой ввод недоступен в этом браузере. Напишите вопрос в поле ниже.");return}
- unlockAudio();const recognition=new R();recognition.lang="ru-RU";recognition.interimResults=false;recognition.maxAlternatives=1;
+ activateQuestionVoice();const recognition=new R();recognition.lang="ru-RU";recognition.interimResults=false;recognition.maxAlternatives=1;
  $("microphone").disabled=true;$("microphone").textContent="🔴";
  const done=()=>{$("microphone").disabled=false;$("microphone").textContent="🎙"};
- recognition.onresult=e=>{const text=e.results?.[0]?.[0]?.transcript?.trim();done();if(text)handleQuestion(text)};
+ recognition.onresult=e=>{const text=e.results?.[0]?.[0]?.transcript?.trim();done();if(text)submitQuestion(text)};
  recognition.onerror=()=>{done();sayStatus("Не удалось распознать речь. Можно написать вопрос.")};
  recognition.onend=done;try{recognition.start()}catch{done()}
 });
