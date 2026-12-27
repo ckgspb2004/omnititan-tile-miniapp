@@ -44,3 +44,6 @@
 .maria-walk-card{display:flex;flex-direction:column;align-items:center;gap:5px;width:min(100%,550px);max-height:100%;color:#eaf3fc}.maria-walk-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;font-size:12px}.maria-walk-top button{white-space:nowrap;min-height:38px}#mariaIntroVideo{display:block;flex:0 1 auto;width:auto;max-width:100%;height:min(calc(100dvh - 85px),660px);max-height:calc(100vh - 85px);aspect-ratio:768/1120;object-fit:contain;object-position:center;background:#102034;border-radius:12px}.maria-walk-card small{font-size:11px;color:#b8ccdd;text-align:center}
 
 #mariaIntroVideo[hidden],#mariaRecordedFrames[hidden]{display:none!important}#mariaRecordedFrames{display:block;flex:0 1 auto;width:auto;max-width:100%;height:min(calc(100dvh - 85px),660px);max-height:calc(100vh - 85px);aspect-ratio:384/560;object-fit:contain;background:#102034;border-radius:12px}
+
+/* The recorded greeting stays skippable with a separate user-gesture voice switch. */
+.maria-walk-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}.maria-walk-actions button{padding:5px 8px;font-size:12px}.maria-walk-top>span{min-width:0;line-height:1.3}@media(max-width:360px){.maria-walk-actions button{font-size:11px;padding:4px 5px}.maria-walk-top{gap:4px}}
