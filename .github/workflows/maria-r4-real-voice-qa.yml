@@ -1,0 +1,48 @@
+name: Real public Maria voice drives r4 face
+on:
+  push:
+    branches: [maria-gnm-photo-fit-20261227]
+    paths: ['.github/workflows/maria-r4-real-voice-qa.yml']
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install standard browser QA
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Exactly one existing local speech service request from actual public r4
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import json
+          with sync_playwright() as w:
+           b=w.chromium.launch(headless=True,args=["--no-sandbox","--enable-unsafe-swiftshader","--use-angle=swiftshader","--disable-dev-shm-usage"])
+           p=b.new_page(viewport={"width":1280,"height":920})
+           seen=[];errors=[]
+           p.on("response",lambda r:seen.append((r.status,r.request.method)) if "/api/maria/speech" in r.url else None)
+           p.on("pageerror",lambda e:errors.append(str(e)))
+           p.goto("https://ageart.com.ru/omnititan-showroom/maria.html?v=20261227-r4",wait_until="domcontentloaded")
+           assert "20261227-r4" in p.locator('script[src*="maria.js"]').get_attribute("src")
+           p.wait_for_function("document.getElementById('catalogueCount').textContent.includes('193')",timeout=45000)
+           p.locator("#toggleVoice").click()
+           try:
+            p.wait_for_function("window.mariaLiveDiagnostics?.stats.audioFrames>6 && window.mariaLiveDiagnostics.stats.jawMax>.025",timeout=50000)
+            data=p.evaluate("window.mariaLiveDiagnostics.stats")
+            assert sum(1 for s,m in seen if m=="POST" and s==200)==1 and not errors
+            print("REAL_MARIA_R4_PUBLIC_SPEECH_AND_FACE_PASS",seen,"frames",data["audioFrames"],"jaw",data["jawMax"],flush=True)
+            p.locator("#toggleVoice").click()
+           except Exception:
+            print("REAL_MARIA_R4_PUBLIC_VOICE_NOT_VERIFIED",seen,p.locator("#voiceStatus").inner_text(),"page_errors",errors[:3],flush=True)
+            raise
+           finally:b.close()
+          PY
