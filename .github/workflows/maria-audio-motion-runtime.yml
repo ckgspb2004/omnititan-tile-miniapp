@@ -1,0 +1,48 @@
+name: Isolated self-hosted speech motion runtime
+on:
+  push:
+    branches: [maria-gnm-photo-fit-20261227]
+    paths: ['.github/workflows/maria-audio-motion-runtime.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Obtain exact public licensed runtime packages
+        run: |
+          mkdir -p "$RUNNER_TEMP/maria-runtime/vendor/callable" "$RUNNER_TEMP/maria-runtime/vendor/ort"
+          cd "$RUNNER_TEMP"
+          npm view callable-lipsync@0.5.0 dist.integrity
+          npm view onnxruntime-web@1.22.0 dist.integrity
+          npm pack callable-lipsync@0.5.0 --ignore-scripts --silent
+          npm pack onnxruntime-web@1.22.0 --ignore-scripts --silent
+          mkdir pack-callable pack-ort
+          tar -xzf callable-lipsync-0.5.0.tgz -C pack-callable
+          tar -xzf onnxruntime-web-1.22.0.tgz -C pack-ort
+          test "$(node -p "require('./pack-callable/package/package.json').version")" = 0.5.0
+          test "$(node -p "require('./pack-ort/package/package.json').version")" = 1.22.0
+          cp -r pack-callable/package/js pack-callable/package/models pack-callable/package/LICENSE pack-callable/package/NOTICE "$RUNNER_TEMP/maria-runtime/vendor/callable/"
+          cp pack-ort/package/dist/ort.wasm.min.mjs pack-ort/package/dist/ort-wasm-simd-threaded.mjs pack-ort/package/dist/ort-wasm-simd-threaded.wasm "$RUNNER_TEMP/maria-runtime/vendor/ort/"
+          cp pack-ort/package/LICENSE "$RUNNER_TEMP/maria-runtime/vendor/ort/"
+          find "$RUNNER_TEMP/maria-runtime" -type f -printf '%P %s\n' | sort
+      - name: Local synthetic Russian fixture, not Maria voice
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng
+          espeak-ng -v ru -s 135 -w "$RUNNER_TEMP/maria-runtime/speech-qa.wav" 'Здравствуйте. Я Мария. Помогу подобрать плитку для стен и пола.'
+          cd "$RUNNER_TEMP/maria-runtime"
+          find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/maria-runtime-sha256.txt
+          mv /tmp/maria-runtime-sha256.txt SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maria-local-speech-motion-runtime-dev-only
+          path: ${{ runner.temp }}/maria-runtime/
+          retention-days: 1
+          if-no-files-found: error
