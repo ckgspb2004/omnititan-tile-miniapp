@@ -47,6 +47,7 @@ async function index(browser,base,candidate,label){
  const {c,p,errors}=await setup(browser,base,760,candidate);
  await p.goto(base+"?guide=off&v="+(candidate?"20261227-r3":"20261227-r2"),{waitUntil:"domcontentloaded"});
  await p.waitForFunction(()=>typeof products!=="undefined"&&products.length===193,{timeout:30000});
+ await p.waitForFunction(()=>document.querySelector("#guideLaunch img")?.complete&&document.querySelector("#guideLaunch img")?.naturalWidth>0,null,{timeout:20000}).catch(async e=>{console.error("LAUNCHER_IMAGE_DIAGNOSTIC",await p.locator("#guideLaunch img").evaluate(im=>({src:im.currentSrc,complete:im.complete,natural:im.naturalWidth})));throw e;});
  const launcher=await p.locator("#guideLaunch").evaluate(b=>{const r=b.getBoundingClientRect(),im=b.querySelector("img");return {label:b.getAttribute("aria-label"),visible:!b.hidden&&r.width>0&&r.height>0,imageNatural:im?.naturalWidth||0,width:r.width,height:r.height}});
  console.log("PRESENCE_INDEX_LAUNCHER",label,JSON.stringify(launcher));assert.ok(launcher.visible&&launcher.imageNatural>0);
  await p.locator("#guideLaunch").tap();await p.waitForFunction(()=>document.querySelector("#mariaConsultDialog")?.open);
