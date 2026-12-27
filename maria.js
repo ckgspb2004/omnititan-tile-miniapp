@@ -463,15 +463,7 @@ function showRecommendations(items,intro,target=null,pref={},options={}){
  speak((intro+" Например: "+shown.join("; ")+". "+warning+next).slice(0,485));
  state.catalogFocus=state.shortlist.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();switchTo("catalogSection")
 }
-function reply(text,withVoice=true){
- state.lastReply=text;appendMessage("maria",text);
- const spoken=withVoice?text.replace(/\n/g,". ").slice(0,490):null;
- if(mariaWalkWelcome){
-  mariaWalkWelcome=false;
-  if(!mariaWalkSeen&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){playMariaWalk(spoken);return}
- }
- if(spoken)speak(spoken)
-}
+function reply(text,withVoice=true){state.lastReply=text;appendMessage("maria",text);if(withVoice)speak(text.replace(/\n/g,". ").slice(0,490))}
 function applySpokenDimensions(raw,explicitSurface){
  const s=String(raw).toLowerCase().replace(/,/g,".").replace(/(\d)\s*(?:метров|метра|метр|м)(?=\s|$)/g,"$1");
  const num="(\\d+(?:\\.\\d+)?)",sep="\\s*(?:на|х|×|x|\\*)\\s*";
@@ -639,6 +631,9 @@ function consultationAnswer(q,raw,surface,target){
 }
 function handleQuestion(raw){
  const q=norm(raw);if(!q)return;appendMessage("user",raw);
+ if(/^(?:покажи(?:те)? (?:себя|как ты (?:ходишь|идешь|двигаешься)|видеоприветствие|видео марии|мария в движении)|пройдись|покажись в движении)(?: пожалуйста)?$/.test(q)){
+  mariaWalkWelcome=false;reply("Покажу записанную сцену в шоуруме. После неё снова можем подбирать и примерять плитку.",false);playMariaWalk();return
+ }
  const room=roomOf(q),newRoom=Boolean(room&&state.roomName&&room!==state.roomName);if(room)state.roomName=room;
  const surface=surfaceOf(q);if(newRoom&&!surface)dlg.activeSurface=null;
  const target=surface==="both"?null:surface||dlg.activeSurface;
@@ -826,6 +821,12 @@ $("localVoice").addEventListener("click",()=>{
  else stopSpeech()
 });
 async function speak(text){
+ // R11 shortlist rendering deliberately sends written reply and spoken copy separately.
+ // Intercept the real spoken copy exactly once instead of interrupting it from reply().
+ if(mariaWalkWelcome){
+  mariaWalkWelcome=false;
+  if(!mariaWalkSeen&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){playMariaWalk(state.voiceEnabled&&text?text:null);return}
+ }
  if(!state.voiceEnabled||!text)return;
  stopSpeech();const id=state.voiceRequest;unlockAudio();sayStatus("Мария готовит ответ…");
  if(!state.localVoicePreferred&&state.deviceVoicePreferred&&speakDevice(text,id))return;
