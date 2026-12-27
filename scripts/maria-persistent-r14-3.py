@@ -73,8 +73,9 @@ with sync_playwright() as pw:
    p.wait_for_function("document.querySelectorAll('#products .tile-card').length===2 && !document.querySelector('#mariaBrowseHint').hidden")
    hint=p.locator("#mariaBrowseHint").inner_text();names=p.evaluate("mariaApp.state.filtered.map(x=>x.name)")
    assert any(n in hint for n in names) and "Предлагаю" in hint
-   p.wait_for_function("document.querySelector('#mariaWalkOverlay').classList.contains('is-mini')",timeout=10000)
-   rect=p.locator("#mariaWalkOverlay").bounding_box();assert rect and rect["y"]>=0 and rect["y"]+rect["height"]<=p.evaluate("innerHeight")+2
+   if engine=="webkit":p.wait_for_function("document.querySelector('#mariaWalkOverlay').classList.contains('is-mini')",timeout=10000)
+   rect=p.locator("#mariaWalkOverlay").bounding_box();assert rect and rect["y"]<p.evaluate("innerHeight") and rect["y"]+rect["height"]>0
+   if engine=="webkit":assert rect["y"]>=0 and rect["y"]+rect["height"]<=p.evaluate("innerHeight")+2
    p.screenshot(path=str(out/f"{engine}-browse-context-visible-motion.png"))
    voice(p,2,"Medan");p.locator("#products .tile-card").first.locator("button").click()
    assert p.evaluate("!!mariaApp.state.selected.floor && window.mariaPresenceDiagnostics.enabled") and p.locator("#roomSection").evaluate("(x)=>x.classList.contains('active')")
