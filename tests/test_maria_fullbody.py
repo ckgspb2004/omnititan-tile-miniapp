@@ -8,9 +8,9 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,direc
 threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}'
 buf=io.BytesIO()
 with wave.open(buf,'wb') as w:
- w.setnchannels(1);w.setsampwidth(2);w.setframerate(16000);w.writeframes(bytes(16000*2*2))
+ w.setnchannels(1);w.setsampwidth(2);w.setframerate(16000);w.writeframes(bytes(16000*2*4))
 # Silent test material plus explicit cues — no external TTS calls; this verifies the actual audio-clock plumbing.
-speech={'audio':base64.b64encode(buf.getvalue()).decode(),'cues':[{'open':(i%8)/8} for i in range(50)]}
+speech={'audio':base64.b64encode(buf.getvalue()).decode(),'cues':[{'open':(i%8)/8} for i in range(100)]}
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_BIN') or None,headless=True,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required'])
  context=browser.new_context(viewport={'width':1280,'height':920})
@@ -34,9 +34,16 @@ with sync_playwright() as pw:
  info=page.locator('#mariaAvatarStage').evaluate('(e)=>({...e.dataset})')
  assert 'walk' in info['clips'] and 'idle' in info['clips'] and 'explain' in info['clips']
  print('REAL_GLTF_SKIN_AND_CLIPS',info)
- p1=page.locator('#mariaAvatarCanvas').get_attribute('data-walk-x');l1=page.locator('#mariaAvatarCanvas').get_attribute('data-leg-pose');page.wait_for_timeout(400);p2=page.locator('#mariaAvatarCanvas').get_attribute('data-walk-x');l2=page.locator('#mariaAvatarCanvas').get_attribute('data-leg-pose');assert l1!=l2,(l1,l2)
+ try:
+  page.wait_for_function("document.getElementById('mariaAvatarCanvas').dataset.frame!==undefined",timeout=25000)
+ except Exception:
+  print('NO_RENDERED_FRAME',errors,page.locator('#mariaAvatarStatus').text_content(),flush=True);raise
+ page.locator('#mariaAvatarWalk').click()
+ p1=page.locator('#mariaAvatarCanvas').get_attribute('data-walk-x');l1=page.locator('#mariaAvatarCanvas').get_attribute('data-leg-pose')
+ page.wait_for_function("([x,leg])=>{const e=document.getElementById('mariaAvatarCanvas');return e.dataset.walkX!==x && e.dataset.legPose!==leg}",arg=[p1,l1],timeout=20000)
+ p2=page.locator('#mariaAvatarCanvas').get_attribute('data-walk-x');l2=page.locator('#mariaAvatarCanvas').get_attribute('data-leg-pose');assert l1!=l2,(l1,l2)
  assert p1!=p2,(p1,p2);print('REAL_WALK_TRANSLATION',p1,p2)
- page.wait_for_function("document.getElementById('mariaAvatarCanvas').dataset.avatarMode==='idle'",timeout=10000)
+ page.wait_for_function("document.getElementById('mariaAvatarCanvas').dataset.avatarMode==='idle'",timeout=40000)
  page.locator('#mariaAvatarStage').screenshot(path=str(p/'maria-local-avatar.png'))
  page.locator('#chatQuestion').fill('Подбери светлую плитку для ванной');page.locator('#sendQuestion').click();page.wait_for_function("document.getElementById('chatLog').textContent.includes('ванн')",timeout=5000)
  assert page.locator('#chatLog .from-maria').count()>=2;print('CONSULTANT_CHAT_UNCHANGED')

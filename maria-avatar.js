@@ -24,13 +24,13 @@
  async function createEngine(){
   const [THREE,{GLTFLoader}]=await Promise.all([import("./vendor/three.module.min.js"),import("./vendor/loaders/GLTFLoader.js")]);
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"low-power"});
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.25));renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x172635);
   const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,30);
   scene.add(new THREE.HemisphereLight(0xfce5d0,0x4d657e,2.4));
-  const key=new THREE.DirectionalLight(0xfff4e7,3.0);key.position.set(-2,3,3);key.castShadow=true;key.shadow.mapSize.set(768,768);key.shadow.camera.left=-2;key.shadow.camera.right=2;key.shadow.camera.top=2;key.shadow.camera.bottom=-2;scene.add(key);
+  const key=new THREE.DirectionalLight(0xfff4e7,3.0);key.position.set(-2,3,3);key.castShadow=true;key.shadow.mapSize.set(512,512);key.shadow.camera.left=-2;key.shadow.camera.right=2;key.shadow.camera.top=2;key.shadow.camera.bottom=-2;scene.add(key);
   const fill=new THREE.DirectionalLight(0xbad7ff,1.3);fill.position.set(2,2,2);scene.add(fill);
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(12,12),new THREE.MeshStandardMaterial({color:0x758091,roughness:.8}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
   const loaded=await new GLTFLoader().loadAsync("assets/maria-rig-preview.glb");
@@ -62,7 +62,7 @@
    if(reduced.matches){tell("Системная настройка уменьшенного движения включена.");return}
    if(speech.phase==="speaking"){tell("Мария объясняет. Прогулка доступна после ответа.");return}
    const from=actor.position.x,span=Math.max(.45,Math.min(.7,size.y*.35)),dest=from<.02?span:-span;
-   walk={from,dest,start:performance.now(),duration:Math.max(1000,Math.abs(dest-from)*1700)};
+   walk={from,dest,elapsed:0,duration:Math.max(1,Math.abs(dest-from)*1.7)};
    actor.rotation.y=dest>from?Math.PI/2.4:-Math.PI/2.4;setMode("walk");tell("Мария проходит по шоуруму.")
   }
   function explain(){if(reduced.matches)return;walk=null;actor.rotation.y=0;setMode("explain");explainUntil=performance.now()+2600}
@@ -72,7 +72,7 @@
   }
   function tick(now){
    if(!visible)return;frame=requestAnimationFrame(tick);let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;mixer.update(dt);
-   if(walk){const t=Math.min(1,(now-walk.start)/walk.duration);actor.position.x=THREE.MathUtils.lerp(walk.from,walk.dest,t);if(t>=1){walk=null;actor.rotation.y=0;setMode("idle");tell("Мария готова ответить на вопрос.")}}
+   if(walk){walk.elapsed+=dt;const t=Math.min(1,walk.elapsed/walk.duration);actor.position.x=THREE.MathUtils.lerp(walk.from,walk.dest,t);if(t>=1){walk=null;actor.rotation.y=0;setMode("idle");tell("Мария готова ответить на вопрос.")}}
    if(!walk&&mode==="explain"&&speech.phase!=="speaking"&&now>explainUntil)setMode("idle");
    const op=speech.phase==="speaking"?speech.open:0;const open=THREE.MathUtils.clamp(op,0,1);
    // Base orientation is the true rig rest; never cumulate the angle or drift.
