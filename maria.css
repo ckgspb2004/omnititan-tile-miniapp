@@ -17,3 +17,12 @@
 .avatar-pip-close{position:absolute;right:7px;top:7px;z-index:3;border:1px solid #7da5bd;border-radius:50%;width:32px;height:32px;background:#0d2137e6;color:white;font-size:23px;line-height:24px}
 .avatar-pip-close[hidden]{display:none!important}
 @media(max-width:790px){.portrait-stage{height:clamp(214px,65vw,274px)}.portrait-box.is-pip{position:fixed!important;z-index:90;top:max(12px,env(safe-area-inset-top));right:12px;width:min(47vw,190px)!important;height:190px!important;border:1px solid #73b9d8;box-shadow:0 6px 24px #000a}.portrait-box.is-pip #mariaPortrait,.portrait-box.is-pip #mariaLiveCanvas{position:absolute!important;top:0!important;left:-52.5%!important;bottom:auto!important;right:auto!important;width:205%!important;height:auto!important;max-width:none!important;object-fit:fill!important;object-position:center top!important;aspect-ratio:720/1047}}
+
+/* Isolated body layer: exact portrait and transparent r8 head use the same projection. */
+#bodyStatus[hidden],#mariaBodyCanvas[hidden]{display:none!important}
+#bodyStatus{display:block;font-size:11px;color:#afd8ed;line-height:1.4}
+.portrait-stage.show-full{height:clamp(430px,57vh,500px)}
+#mariaBodyCanvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:0}
+.portrait-box.is-pip #mariaBodyCanvas,.portrait-box.video-playing #mariaBodyCanvas,.portrait-box:not(.show-full) #mariaBodyCanvas{display:none!important}
+@media(max-width:790px){.portrait-stage.show-full{height:clamp(380px,65vh,500px)}}
+@media(max-height:540px){.portrait-stage.show-full{height:min(420px,72vh)}}

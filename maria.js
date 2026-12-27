@@ -6,7 +6,7 @@ const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floo
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
 const speechPanel=$("mariaPortraitBox"),soundBars=[...document.querySelectorAll("#soundBars i")];
 const imgCache=new Map();
-const UI_BUILD="20261227-r6";
+const UI_BUILD="20261227-body-r1";
 const norm=s=>String(s||"").toLocaleLowerCase("ru").replaceAll("ё","е").replace(/(\d)\s*[×хx]\s*(?=\d)/gi,"$1x").replace(/[^а-яa-z0-9]+/g," ").trim();
 const translit={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"ch",щ:"sch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya"};
 const latin=s=>norm(s).replace(/[а-я]/g,c=>translit[c]||c);
@@ -14,10 +14,57 @@ const productKey=p=>p.brand+"|"+p.name;
 const parseFormat=p=>{const m=String(p?.format||"").match(/(\d{2,4})\s*[×xх*]\s*(\d{2,4})/i);return m?{a:+m[1],b:+m[2]}:null};
 function sayStatus(text){$("voiceStatus").textContent=text}
 let avatarInView=true,avatarPipDismissed=false,avatarTalking=false;
+let mariaBody=null,mariaBodyCanvas=null,mariaBodyGeneration=0,mariaBodyLoading=null,mariaBodySpeech=false,mariaBodyTimer=0;
 function setAvatarStatus(text){$("avatarStatus").textContent=text}
 function setAvatarTalking(talking){avatarTalking=talking;if(!talking)avatarPipDismissed=false;refreshAvatarPip()}
-function refreshAvatarPip(){const pip=avatarTalking&&!avatarInView&&!avatarPipDismissed&&window.matchMedia("(max-width:790px)").matches;speechPanel.classList.toggle("is-pip",pip);$("avatarPipClose").hidden=!pip}
-$("portraitMode").addEventListener("click",()=>{const full=speechPanel.classList.toggle("show-full");$("portraitMode").setAttribute("aria-pressed",String(full));$("portraitMode").textContent=full?"Крупный план":"В полный рост"});
+function refreshAvatarPip(){const pip=avatarTalking&&!avatarInView&&!avatarPipDismissed&&window.matchMedia("(max-width:790px)").matches;speechPanel.classList.toggle("is-pip",pip);$("avatarPipClose").hidden=!pip;syncMariaBodyMotion()}
+function bodyStatus(text){const el=$("bodyStatus");if(el)el.textContent=text}
+function syncMariaBodyMotion(){
+ if(!mariaBody)return;
+ const eligible=mariaBodySpeech&&speechPanel.classList.contains("show-full")&&!speechPanel.classList.contains("is-pip")&&!document.hidden;
+ const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ if(eligible&&!reduced){mariaBody.start();bodyStatus("Фигура 2,5D движется во время речи")}
+ else{mariaBody.stop();bodyStatus(reduced?"Статичная фигура · уменьшенное движение":"Фигура 2,5D готова к речи")}
+}
+function setMariaBodySpeech(active,delay=0){
+ if(mariaBodyTimer){clearTimeout(mariaBodyTimer);mariaBodyTimer=0}
+ mariaBodySpeech=false;
+ if(active&&delay>0){mariaBodyTimer=setTimeout(()=>{mariaBodyTimer=0;if(state.speaking){mariaBodySpeech=true;syncMariaBodyMotion()}},Math.ceil(delay*1000))}
+ else mariaBodySpeech=active;
+ syncMariaBodyMotion()
+}
+function unloadMariaBody(){
+ ++mariaBodyGeneration;mariaBodyLoading=null;
+ const b=mariaBody,c=mariaBodyCanvas;mariaBody=null;mariaBodyCanvas=null;window.mariaBodyDiagnostics=null;
+ if(b)try{b.destroy()}catch{}
+ if(c){try{c.remove();c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext()}catch{}}
+}
+function loadMariaBody(){
+ if(!speechPanel.classList.contains("show-full"))return;
+ if(mariaBody){syncMariaBodyMotion();return}
+ if(mariaBodyLoading)return;
+ const generation=++mariaBodyGeneration;
+ const canvas=document.createElement("canvas");canvas.id="mariaBodyCanvas";canvas.hidden=true;canvas.width=720;canvas.height=1047;
+ canvas.setAttribute("aria-hidden","true");speechPanel.insertBefore(canvas,$("soundBars"));mariaBodyCanvas=canvas;
+ bodyStatus("Загружаю движения фигуры…");
+ const fail=()=>{if(generation!==mariaBodyGeneration)return;unloadMariaBody();bodyStatus("Полный рост · фото, движения недоступны")};
+ canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();fail()},{once:true});
+ mariaBodyLoading=(async()=>{
+  try{
+   const m=await import("./assets/maria-body-proof/body.js?v=20261227-body-r1");
+   const b=await m.mountMariaBody(canvas);
+   if(generation!==mariaBodyGeneration||!speechPanel.classList.contains("show-full")){try{b.destroy();canvas.remove();canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext()}catch{}return}
+   mariaBody=b;window.mariaBodyDiagnostics={canvas,avatar:b};canvas.hidden=false;syncMariaBodyMotion();
+  }catch{fail()}
+ })().finally(()=>{if(generation===mariaBodyGeneration)mariaBodyLoading=null})
+}
+document.addEventListener("visibilitychange",syncMariaBodyMotion);
+$("portraitMode").addEventListener("click",()=>{
+ const full=speechPanel.classList.toggle("show-full");$("portraitStage").classList.toggle("show-full",full);
+ $("portraitMode").setAttribute("aria-pressed",String(full));$("portraitMode").textContent=full?"Крупный план":"В полный рост";
+ $("bodyStatus").hidden=!full;
+ if(full)loadMariaBody();else unloadMariaBody()
+});
 $("avatarPipClose").addEventListener("click",()=>{avatarPipDismissed=true;refreshAvatarPip()});
 if("IntersectionObserver" in window){try{new IntersectionObserver(entries=>{avatarInView=entries[0].intersectionRatio>=.45;refreshAvatarPip()},{threshold:[0,.45,1]}).observe($("portraitStage"))}catch{}}
 function switchTo(id){
@@ -679,7 +726,7 @@ function unlockAudio(){
  }catch{}
 }
 function stopSpeech(){
- state.voiceRequest++;stopSpeechRoute();setAvatarTalking(false);if(window.mariaLiveDiagnostics)setAvatarStatus(avatarReadyLabel());
+ state.voiceRequest++;setMariaBodySpeech(false);stopSpeechRoute();setAvatarTalking(false);if(window.mariaLiveDiagnostics)setAvatarStatus(avatarReadyLabel());
  if(state.voiceAbort){state.voiceAbort.abort();state.voiceAbort=null}
  if(state.deviceWatchdog){clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0}
  if(state.deviceUtterance){try{window.speechSynthesis.cancel()}catch{}state.deviceUtterance=null}
@@ -759,13 +806,13 @@ async function speak(text){
    if(!route)source.connect(state.audioContext.destination);
    state.liveAvatarRoute=route;
    setAvatarStatus(route?.mode==="full"?"Живая мимика · синхронно с речью":route?.mode==="basic"?"Лёгкая мимика по звуку · не точная артикуляция":avatarUnavailableLabel());setAvatarTalking(Boolean(route));
-   state.audioSource=source;state.speaking=true;const start=state.audioContext.currentTime;source.start();
-   source.onended=()=>{const finish=()=>{if(id===state.voiceRequest){stopSpeechRoute();state.audioSource=null;state.speaking=false;setAvatarTalking(false);if(window.mariaLiveDiagnostics)setAvatarStatus(avatarReadyLabel());sayStatus("Ответ завершён");for(const b of soundBars)b.style.height="4px";if(avatar&&!avatar.isPrepared())setTimeout(()=>{if(id===state.voiceRequest&&!state.speaking)warmMariaHeavy(avatar,state.audioContext)},150)}};
+   state.audioSource=source;state.speaking=true;const start=state.audioContext.currentTime;source.start();setMariaBodySpeech(true,route?.delay||0);
+   source.onended=()=>{const finish=()=>{if(id===state.voiceRequest){setMariaBodySpeech(false);stopSpeechRoute();state.audioSource=null;state.speaking=false;setAvatarTalking(false);if(window.mariaLiveDiagnostics)setAvatarStatus(avatarReadyLabel());sayStatus("Ответ завершён");for(const b of soundBars)b.style.height="4px";if(avatar&&!avatar.isPrepared())setTimeout(()=>{if(id===state.voiceRequest&&!state.speaking)warmMariaHeavy(avatar,state.audioContext)},150)}};
    if(route)state.liveAvatarFinish=setTimeout(finish,Math.ceil(route.delay*1000)+80);else finish()};
    const animate=()=>{if(id!==state.voiceRequest||state.audioSource!==source)return;const t=Math.max(0,state.audioContext.currentTime-start-(route?.delay||0));const cue=data.cues[Math.min(data.cues.length-1,Math.max(0,Math.floor(t/.04)))];const openness=Number(cue?.open||0);soundBars.forEach((b,i)=>b.style.height=(4+Math.round(openness*(11+(i%3)*2)))+"px");state.lipFrame=requestAnimationFrame(animate)};
    animate();sayStatus(isLocal?"Мария говорит новым голосом · нажмите для остановки":"Мария говорит · нажмите для остановки")
   }else{
-   const audio=new Audio("data:audio/wav;base64,"+data.audio);state.audio=audio;await audio.play();state.speaking=true;sayStatus(isLocal?"Мария говорит новым голосом":"Мария говорит");audio.onended=()=>{state.audio=null;state.speaking=false;sayStatus("Ответ завершён")}
+   const audio=new Audio("data:audio/wav;base64,"+data.audio);state.audio=audio;await audio.play();state.speaking=true;setMariaBodySpeech(true);sayStatus(isLocal?"Мария говорит новым голосом":"Мария говорит");audio.onended=()=>{setMariaBodySpeech(false);state.audio=null;state.speaking=false;sayStatus("Ответ завершён")}
   }
  }catch{if(id===state.voiceRequest){state.deviceVoicePreferred=true;if(!speakDevice(text,id)){$("retryVoice").hidden=false;sayStatus("Серверный голос временно недоступен. Русский голос устройства не найден. Ответ доступен текстом.")}}}
  finally{clearTimeout(timer);if(state.voiceAbort===controller)state.voiceAbort=null}
