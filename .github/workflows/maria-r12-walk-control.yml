@@ -1,0 +1,26 @@
+name: R12 recorded welcome CONTROL ONLY - synthetic color bars, missing source fallback
+on:
+  push:
+    branches: [maria-r12-walk-control-20261227]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Create synthetic non-person control-only clip, never commit or deploy it
+        run: |
+          test ! -e assets/maria-approved-walk-20261227.mp4
+          ffmpeg -v error -f lavfi -i testsrc2=size=480x720:rate=24 -t 2.5 -an -c:v libx264 -pix_fmt yuv420p assets/maria-approved-walk-20261227.mp4
+          node --check maria.js
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium webkit
+          python scripts/maria-r12-walk-control-proof.py
+          rm -f assets/maria-approved-walk-20261227.mp4
