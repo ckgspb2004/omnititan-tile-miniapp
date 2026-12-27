@@ -66,15 +66,18 @@ with sync_playwright() as pw:
    assert p.evaluate("mariaApp.state.selected.floor===null && mariaApp.state.selected.wall===null")
    p.screenshot(path=str(out/f"{engine}-new-offer-nonmodal-motion.png"))
    d2=complete(p,2);real_voice(p,2,"миллиметров");p.evaluate("mariaApp.stopSpeech()")
-   # A further offer keeps the card actionable while the clip is running.
-   ask(p,"Хочу светлую плитку 1200х600");d3=movement(p,3)
-   assert d3["inline"] and p.locator("#products .tile-card").count()>=2
+   # A same exact recommendation must not start another recording.
+   ask(p,"Покажи плитку AGE ART 1200х200");d3=complete(p,3);real_voice(p,3,"тысяча двести на двести миллиметров");p.evaluate("mariaApp.stopSpeech()")
+   ask(p,"Покажи плитку AGE ART 1200х200");assert diag(p)["sequence"]==3 and not p.locator("#mariaWalkOverlay").is_visible();real_voice(p,4,"тысяча двести на двести миллиметров");p.evaluate("mariaApp.stopSpeech()")
+   # A further different offer keeps the card actionable while the clip runs.
+   ask(p,"Хочу светлую плитку 1200х600, любой бренд");d4=movement(p,4)
+   assert d4["inline"] and p.locator("#products .tile-card").count()>=2
    p.locator("#products .tile-card").first.locator("button").click()
    assert p.evaluate("!!mariaApp.state.selected.floor") and p.locator("#roomSection").evaluate("(x)=>x.classList.contains('active')")
    assert diag(p)["reason"]=="cancel" and not p.locator("#mariaWalkOverlay").is_visible()
    p.evaluate("mariaApp.stopSpeech()")
    no_external(ext,tts,err)
-   row={"engine":engine,"initial":d1,"next_offer":d2,"third_offer_interrupted_by_real_card":diag(p),"normal_voice":True,"no_external":True,"catalogue":193,"selected":p.evaluate("mariaApp.state.selected.floor.name")}
+   row={"engine":engine,"initial":d1,"next_offer":d2,"same_offer_no_repeat":True,"new_offer_interrupted_by_real_card":diag(p),"normal_voice":True,"no_external":True,"catalogue":193,"selected":p.evaluate("mariaApp.state.selected.floor.name")}
    (out/f"{engine}.json").write_text(json.dumps(row,ensure_ascii=False,indent=2));print("MOTION_R14_2_NORMAL_PASS",json.dumps(row,ensure_ascii=False),flush=True)
   except Exception:
    p.screenshot(path=str(out/f"{engine}-failure.png"));print("MOTION_DIAG",engine,diag(p),p.evaluate("({status:document.querySelector('#mariaWalkProgress').textContent,spoken:window.__spoken,offer:mariaApp.state.shortlist,voice:window.mariaLocalVoiceDiagnostics||null})"),ext,tts,err,flush=True);raise
