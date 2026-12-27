@@ -1,0 +1,62 @@
+name: GNM development anatomical rig export
+on:
+  push:
+    branches: [maria-gnm-photo-fit-20261227]
+    paths: ['.github/workflows/maria-gnm-rig-export.yml']
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      JAX_PLATFORMS: cpu
+      CUDA_VISIBLE_DEVICES: ""
+      OMP_NUM_THREADS: "4"
+      TF_NUM_INTRAOP_THREADS: "4"
+      TF_NUM_INTEROP_THREADS: "2"
+      XLA_PYTHON_CLIENT_PREALLOCATE: "false"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: google/GNM
+          ref: 69a73d4e70c0daacdb2af9e71cc8e52260868781
+          path: upstream-gnm
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify exact existing project photo and official source; install isolated dependency set
+        run: |
+          test "$(git hash-object assets/maria-alex-approved-20261227.webp)" = a0b6d1ba8e904dfcfc238011e6ffa22aceb48ba1
+          test "$(git -C upstream-gnm rev-parse HEAD)" = 69a73d4e70c0daacdb2af9e71cc8e52260868781
+          python -m pip install --no-cache-dir "./upstream-gnm[predict-all]"
+      - name: Capture actual fitted vertices and full anatomical expression rig
+        run: |
+          export XDG_CACHE_HOME="$RUNNER_TEMP/gnm-cache"
+          export GNM_CACHE_DIR="$RUNNER_TEMP/gnm-cache"
+          export GNM_PREDICTION_CACHE_DIR="$RUNNER_TEMP/gnm-cache/prediction"
+          export GNM_EXPORT_DIR="$RUNNER_TEMP/gnm-export"
+          python - <<'PY'
+          from PIL import Image
+          import os
+          Image.open("assets/maria-alex-approved-20261227.webp").convert("RGB").save(os.path.join(os.environ["RUNNER_TEMP"],"approved-maria.png"))
+          PY
+          python tests/maria_gnm_prepare_export.py upstream-gnm "$GNM_EXPORT_DIR"
+          /usr/bin/time -f "GNM_RIG_FIT_ELAPSED_SEC %e MAX_RSS_KB %M" timeout 720 python "$GNM_EXPORT_DIR/fit_export.py" --input="$RUNNER_TEMP/approved-maria.png" --output="$RUNNER_TEMP/fit.png" --landmark_preset=edge_xxs
+          python tests/maria_gnm_export_openxr.py "$GNM_EXPORT_DIR"
+          cp upstream-gnm/LICENSE "$GNM_EXPORT_DIR/LICENSE-GNM"
+      - name: Preserve only numeric development rig for visual QA, no photo/audio or final publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: maria-gnm-numeric-rig-development-only
+          path: |
+            ${{ runner.temp }}/gnm-export/maria-gnm-development-rig.npz
+            ${{ runner.temp }}/gnm-export/manifest.json
+            ${{ runner.temp }}/gnm-export/LICENSE-GNM
+          if-no-files-found: error
+          retention-days: 1
