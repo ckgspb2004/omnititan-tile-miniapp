@@ -22,7 +22,7 @@ const wait=page=>page.waitForFunction(()=>window.mariaApp?.state?.products?.leng
   if(name==='iphone'){
    await page.waitForFunction(()=>!document.getElementById('mariaMobileDock').hidden);
    const bounds=await page.evaluate(()=>({dock:document.querySelector('#mariaMobileDock').getBoundingClientRect().toJSON(),canvas:document.querySelector('#roomPreview').getBoundingClientRect().toJSON(),width:innerWidth,height:innerHeight,scroll:document.documentElement.scrollWidth}));
-   assert(bounds.dock.width<=bounds.width+1);assert(bounds.scroll<=bounds.width+2);assert(bounds.dock.height<=100);assert(bounds.dock.bottom<=bounds.height+1);
+   assert(bounds.dock.width<=bounds.width+1);assert(bounds.scroll<=bounds.width+2);assert(bounds.dock.height<=100);assert(bounds.dock.bottom<=bounds.height+1);assert(bounds.canvas.bottom<=bounds.dock.top+1);
    await page.screenshot({path:'maria-iphone-room.jpg',quality:80});
    await page.locator('#mariaDockAsk').click();
    assert.equal(await page.locator('#chatQuestion').evaluate(el=>document.activeElement===el),true);
