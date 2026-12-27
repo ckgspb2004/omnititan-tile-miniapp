@@ -3,7 +3,7 @@ const base=new URL(options.base||'./',import.meta.url);
 const file=n=>new URL(n,base).href;
 const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:true,preserveDrawingBuffer:false});
 if(!gl)throw Error('WEBGL2_REQUIRED');
-const [m,buf]=await Promise.all([fetch(file('rig.json')).then(r=>r.json()),fetch(file('rig.bin')).then(r=>r.arrayBuffer())]);
+const [m,buf]=await Promise.all([fetch(file('rig.json')).then(r=>{if(!r.ok)throw Error('RIG_JSON_HTTP_'+r.status);return r.json()}),fetch(file('rig.bin')).then(r=>{if(!r.ok)throw Error('RIG_BINARY_HTTP_'+r.status);return r.arrayBuffer()})]);
 const field=(k,C=Float32Array)=>new C(buf,m.fields[k].offset,m.fields[k].count);
 const pos=field('positions'),uv=field('uv'),groups=field('groups'),indices=field('indices',Uint32Array),morph=field('morphs'),v=new Float32Array(pos),N=pos.length/3,L=pos.length,W=m.width,H=m.height;
 if(N!==17821||m.names.length!==68||indices.length!==35324*3||m.cameraPosition.some(x=>Math.abs(x)>1e-6)||m.cameraRotation.some(x=>Math.abs(x)>1e-6))throw Error('RIG_CONTRACT');
@@ -27,7 +27,7 @@ gl.uniform2fv(u('uF'),m.focal);gl.uniform2fv(u('uC'),m.principal);gl.uniform2f(u
 async function texture(file,unit,name){const img=new Image();img.src=new URL(file,base).href;await img.decode();const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.uniform1i(u(name),unit);return t}
 await texture('approved.webp',0,'uPhoto');await texture('reference-mouth.webp',1,'uMouth');await texture('reference-eyes.webp',2,'uEyes');
 gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.clearColor(0,0,0,0);
-const weights=new Float32Array(68),nameIdx=Object.fromEntries(m.names.map((n,i)=>[n,i])),stats={frames:0,animatedFrames:0,jawMax:0,renderMs:[],audioFrames:0,networkErrors:0};
+const weights=new Float32Array(68),nameIdx=Object.fromEntries(m.names.map((n,i)=>[n,i])),stats={frames:0,animatedFrames:0,jawMax:0,renderMs:[],audioFrames:0,basicAudioFrames:0,basicSignalFrames:0,basicEnergyMax:0,basicJawMax:0,networkErrors:0,mode:'idle',heavyState:'not-started',rigMounted:true};
 function setWeights(obj){weights.fill(0);for(const [n,k] of Object.entries(obj)){if(nameIdx[n]!==undefined)weights[nameIdx[n]]=Math.max(0,Math.min(1,k))}}
 function render(){const t=performance.now();v.set(pos);let active=0;for(let j=0;j<68;j++){const w=weights[j];if(w<.005)continue;active++;const off=j*L;for(let k=0;k<L;k++)v[k]+=morph[off+k]*w;}
 const oral=new Float32Array(12);for(let j=0;j<3;j++){oral[j*4]=10000;oral[j*4+1]=10000;oral[j*4+2]=-10000;oral[j*4+3]=-10000}for(let i=0;i<N;i++){let g=groups[i]|0;if(g<3)continue;let j=(g-3)*4,z=v[i*3+2],xp=m.focal[0]*v[i*3]/z+m.principal[0],yp=m.focal[1]*v[i*3+1]/z+m.principal[1];oral[j]=Math.min(oral[j],xp);oral[j+1]=Math.min(oral[j+1],yp);oral[j+2]=Math.max(oral[j+2],xp);oral[j+3]=Math.max(oral[j+3],yp);}
@@ -36,26 +36,79 @@ stats.frames++;if(active>0)stats.animatedFrames++;stats.jawMax=Math.max(stats.ja
 const map={browDownLeft:['brow_lowerer_l'],browDownRight:['brow_lowerer_r'],browInnerUp:['inner_brow_raiser_l','inner_brow_raiser_r'],browOuterUpLeft:['outer_brow_raiser_l'],browOuterUpRight:['outer_brow_raiser_r'],cheekPuff:['cheek_puff_l','cheek_puff_r'],cheekSquintLeft:['cheek_raiser_l'],cheekSquintRight:['cheek_raiser_r'],eyeBlinkLeft:['eyes_closed_l'],eyeBlinkRight:['eyes_closed_r'],eyeLookDownLeft:['eyes_look_down_l'],eyeLookDownRight:['eyes_look_down_r'],eyeLookInLeft:['eyes_look_right_l'],eyeLookInRight:['eyes_look_left_r'],eyeLookOutLeft:['eyes_look_left_l'],eyeLookOutRight:['eyes_look_right_r'],eyeLookUpLeft:['eyes_look_up_l'],eyeLookUpRight:['eyes_look_up_r'],eyeSquintLeft:['lid_tightener_l'],eyeSquintRight:['lid_tightener_r'],eyeWideLeft:['upper_lid_raiser_l'],eyeWideRight:['upper_lid_raiser_r'],jawForward:['jaw_thrust'],jawLeft:['jaw_sideways_left'],jawRight:['jaw_sideways_right'],jawOpen:['jaw_drop'],mouthClose:['lips_toward'],mouthDimpleLeft:['dimpler_l'],mouthDimpleRight:['dimpler_r'],mouthFrownLeft:['lip_corner_depressor_l'],mouthFrownRight:['lip_corner_depressor_r'],mouthFunnel:['lip_funneler_lb','lip_funneler_lt','lip_funneler_rb','lip_funneler_rt'],mouthLeft:['mouth_left'],mouthLowerDownLeft:['lower_lip_depressor_l'],mouthLowerDownRight:['lower_lip_depressor_r'],mouthPressLeft:['lip_pressor_l'],mouthPressRight:['lip_pressor_r'],mouthPucker:['lip_pucker_l','lip_pucker_r'],mouthRight:['mouth_right'],mouthRollLower:['lip_suck_lb','lip_suck_rb'],mouthRollUpper:['lip_suck_lt','lip_suck_rt'],mouthShrugLower:['chin_raiser_b'],mouthShrugUpper:['chin_raiser_t'],mouthSmileLeft:['lip_corner_puller_l'],mouthSmileRight:['lip_corner_puller_r'],mouthStretchLeft:['lip_stretcher_l'],mouthStretchRight:['lip_stretcher_r'],mouthUpperUpLeft:['upper_lip_raiser_l'],mouthUpperUpRight:['upper_lip_raiser_r'],noseSneerLeft:['nose_wrinkler_l'],noseSneerRight:['nose_wrinkler_r'],tongueOut:['tongue_out']};
 function arkit(w,ns){const out={};for(let i=0;i<ns.length;i++)for(const n of map[ns[i]]||[])out[n]=Math.max(out[n]||0,w[i]*(n==='jaw_drop'?1.1:1));setWeights(out)}
 
-let ctx=null,lip=null,preparePromise=null,raf=0,active=null;
-async function prepare(audioContext){
- if(ctx&&ctx!==audioContext){stop();if(lip)lip.dispose();lip=null;preparePromise=null}
+let ctx=null,lip=null,preparePromise=null,raf=0,active=null,generation=0;
+function useContext(audioContext){
+ if(ctx&&ctx!==audioContext){stop();generation++;if(lip)lip.dispose();lip=null;preparePromise=null;stats.heavyState='not-started'}
  ctx=audioContext;
+}
+async function prepare(audioContext){
+ useContext(audioContext);
+ if(gl.isContextLost())throw Error('WEBGL_CONTEXT_LOST');
  if(lip)return true;
- if(!preparePromise)preparePromise=(async()=>{const {LipSyncNode}=await import(file('vendor/callable/js/web.js'));const node=await LipSyncNode.create(audioContext,{model:'tiny',ahead:.32,seed:1,base:file('vendor/callable/models/'),ort:file('vendor/ort/ort.wasm.min.mjs'),wasmPaths:file('vendor/ort/')});lip=node;return true})().catch(e=>{preparePromise=null;throw e});
+ if(!preparePromise){
+  const g=generation;stats.heavyState='loading';
+  preparePromise=(async()=>{const {LipSyncNode}=await import(file('vendor/callable/js/web.js'));const node=await LipSyncNode.create(audioContext,{model:'tiny',ahead:.32,seed:1,base:file('vendor/callable/models/'),ort:file('vendor/ort/ort.wasm.min.mjs'),wasmPaths:file('vendor/ort/')});if(g!==generation||gl.isContextLost()){node.dispose();return false}lip=node;stats.heavyState='ready';return true})().catch(e=>{if(g===generation){preparePromise=null;stats.heavyState='failed'}throw e});
+ }
  return preparePromise
 }
 function stop(){
  if(raf)cancelAnimationFrame(raf);raf=0;
- if(active){try{active.source.disconnect(lip.input)}catch{}active=null}
- if(lip){try{lip.halt()}catch{}try{lip.output.disconnect(ctx.destination)}catch{}}
- setWeights({});render();canvas.dataset.live='idle';
+ const old=active;active=null;
+ if(old?.mode==='basic'){
+  try{old.source.disconnect(old.analyser)}catch{}
+  try{old.analyser.disconnect(ctx.destination)}catch{}
+ }else if(old?.mode==='full'&&lip){
+  try{old.source.disconnect(lip.input)}catch{}
+  try{lip.halt()}catch{}
+  try{lip.output.disconnect(ctx.destination)}catch{}
+ }
+ setWeights({});if(!gl.isContextLost())render();stats.mode='idle';canvas.dataset.live='idle';canvas.dataset.mode='idle';
 }
 function connect(source){
  if(!lip||!ctx)throw Error('AVATAR_NOT_PREPARED');
- stop();lip.start();try{source.connect(lip.input);lip.output.connect(ctx.destination)}catch(e){try{source.disconnect(lip.input)}catch{}try{lip.output.disconnect(ctx.destination)}catch{}try{lip.halt()}catch{}throw e}const token={source};active=token;canvas.dataset.live='speaking';
- function loop(){if(active!==token)return;const w=lip.weights();if(w){arkit(w,lip.names);stats.audioFrames++}render();raf=requestAnimationFrame(loop)}
+ if(gl.isContextLost())throw Error('WEBGL_CONTEXT_LOST');
+ stop();lip.start();try{source.connect(lip.input);lip.output.connect(ctx.destination)}catch(e){try{source.disconnect(lip.input)}catch{}try{lip.output.disconnect(ctx.destination)}catch{}try{lip.halt()}catch{}throw e}const token={source,mode:'full'};active=token;stats.mode='full';canvas.dataset.live='speaking';canvas.dataset.mode='full';
+ function loop(){if(active!==token||gl.isContextLost())return;const w=lip.weights();if(w){arkit(w,lip.names);stats.audioFrames++}render();raf=requestAnimationFrame(loop)}
  raf=requestAnimationFrame(loop);
- return {delay:lip.delay||0,stop:()=>{if(active===token)stop()}};
+ return {delay:lip.delay||0,mode:'full',stop:()=>{if(active===token)stop()}};
 }
-render();canvas.dataset.live='idle';return {prepare,connect,stop,stats,gl:()=>({error:gl.getError(),renderer:gl.getParameter(gl.RENDERER)})}
+// True waveform-driven lightweight morphs, not phoneme or viseme recognition.
+// The actual audible AudioBufferSource passes through the same analyser once.
+function connectBasic(source,audioContext){
+ useContext(audioContext);
+ if(gl.isContextLost())throw Error('WEBGL_CONTEXT_LOST');
+ stop();
+ const analyser=audioContext.createAnalyser();analyser.fftSize=512;
+ const samples=new Float32Array(analyser.fftSize),byteSamples=new Uint8Array(analyser.fftSize);
+ try{source.connect(analyser);analyser.connect(audioContext.destination)}catch(e){try{source.disconnect(analyser)}catch{}try{analyser.disconnect(audioContext.destination)}catch{}throw e}
+ const token={source,analyser,mode:'basic'};active=token;stats.mode='basic';canvas.dataset.live='speaking';canvas.dataset.mode='basic';
+ let envelope=0;
+ function loop(){
+  if(active!==token||gl.isContextLost())return;
+  let power=0;
+  if(typeof analyser.getFloatTimeDomainData==='function'){
+   analyser.getFloatTimeDomainData(samples);
+   for(let i=0;i<samples.length;i++)power+=samples[i]*samples[i]
+  }else{
+   analyser.getByteTimeDomainData(byteSamples);
+   for(let i=0;i<byteSamples.length;i++){const x=(byteSamples[i]-128)/128;power+=x*x}
+  }
+  const rms=Math.sqrt(power/samples.length),target=Math.max(0,Math.min(.68,(rms-.012)*5.2));
+  envelope+=(target-envelope)*(target>envelope?.46:.24);
+  const jaw=envelope<.008?0:envelope;
+  setWeights({jaw_drop:jaw,lower_lip_depressor_l:jaw*.16,lower_lip_depressor_r:jaw*.16,lip_stretcher_l:jaw*.08,lip_stretcher_r:jaw*.08});
+  stats.basicAudioFrames++;if(rms>.012)stats.basicSignalFrames++;stats.basicEnergyMax=Math.max(stats.basicEnergyMax,rms);stats.basicJawMax=Math.max(stats.basicJawMax,jaw);
+  render();raf=requestAnimationFrame(loop)
+ }
+ raf=requestAnimationFrame(loop);
+ return {delay:0,mode:'basic',stop:()=>{if(active===token)stop()}};
+}
+canvas.addEventListener('webglcontextlost',event=>{
+ event.preventDefault();const source=active?.source;stop();stats.rigMounted=false;canvas.dataset.live='unavailable';
+ // Preserve actual sound rather than pretending a lost 3D layer is still working.
+ if(source&&ctx){try{source.connect(ctx.destination)}catch{}}
+ if(typeof options.onContextLost==='function')options.onContextLost();
+});
+render();canvas.dataset.live='idle';canvas.dataset.mode='idle';
+return {prepare,connect,connectBasic,stop,isPrepared:()=>Boolean(lip)&&!gl.isContextLost(),isUsable:()=>!gl.isContextLost(),stats,gl:()=>({error:gl.getError(),renderer:gl.getParameter(gl.RENDERER)})}
 }
