@@ -1,0 +1,79 @@
+name: R15 integrated real native motion, keyboard and dialogue proof
+on:
+  push:
+    branches: [maria-r15-integrated-qa-20261227]
+    paths: ['.github/workflows/maria-r15-integrated-qa.yml']
+permissions:
+  contents: write
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify disjoint exact merge and materialize previously verified native animation
+        shell: bash
+        run: |
+          set -euo pipefail
+          B=3963dc4c3ee775e9e3eab0f7b0d2a89fef43a386
+          M=2971b83507e13e9377b5af9e6de573761c09ccf7
+          D=2f555f8d160aea98827710187429722f637539ba
+          A=add65dddbdbba3ef7dbedfe82b0293b6b177c9e5
+          git fetch --depth=1 origin "$B" "$M" "$D" "$A"
+          git checkout "$A" -- assets/maria-approved-walk-native-20261227.webp assets/maria-approved-walk-native-20261227.json
+          test "$(sha256sum assets/maria-approved-walk-native-20261227.webp | cut -d' ' -f1)" = e93b667044870b8723456d0a641f90014478d1e1a5fbca40fb09dc2ca8619b2b
+          test "$(git hash-object maria.js)" = f814ee8f138e71cc044e57fca9d9f1b045e35300
+          test "$(git hash-object maria.html)" = 63f2460ffd859f0fec26c468cd86cb05e8c4b5ce
+          test "$(git hash-object maria.css)" = b6b553ac544b89b5bf99cf25ca39b607a1155390
+          test "$(git hash-object index.html)" = 25d6f7c61d1ccbdbec050eb299f741413c62e78c
+          python - <<'PY'
+          import subprocess,pathlib
+          def read(ref):return subprocess.check_output(["git","show",ref+":maria.js"]).decode()
+          base=read("3963dc4c3ee775e9e3eab0f7b0d2a89fef43a386");motion=read("2971b83507e13e9377b5af9e6de573761c09ccf7");dialogue=read("2f555f8d160aea98827710187429722f637539ba")
+          regions=[("function suggestWhileBrowsing(){","function suggestWhileBrowsing(){","function clearBrowseHint"),("function recommended(p,excluded=new Set()){","// The current catalogue contains finish/format","function reply"),("function consultationAnswer(","function consultationAnswer(","function handleQuestion(raw)"),("function handleQuestion(raw){","function handleQuestion(raw){","function syncVoiceButton()")]
+          def sl(src,start,end):
+              a=src.index(start);b=src.index(end,a+len(start));return src[a:b]
+          merged=motion
+          for x,y,z in regions:
+              original=sl(base,x,z);other=sl(motion,x,z);replacement=sl(dialogue,y,z)
+              assert original==other,("REGION_CONFLICT",x)
+              merged=merged.replace(original,replacement,1)
+              print("R15_DISJOINT_REGION_VERIFIED",x,len(original),len(replacement))
+          assert merged==pathlib.Path("maria.js").read_text(), "MERGED_BYTES_MISMATCH"
+          PY
+      - name: Actual mobile combined acceptance
+        run: |
+          node --check maria.js
+          python -m pip install playwright pillow
+          python -m playwright install --with-deps webkit
+          python scripts/maria-r15-integrated-proof.py
+      - name: Stage only verified production changes on clean ready branch, never main
+        shell: bash
+        run: |
+          set -euo pipefail
+          B=3963dc4c3ee775e9e3eab0f7b0d2a89fef43a386
+          git fetch --depth=1 origin refs/heads/maria-r15-integrated-ready-20261227
+          test "$(git rev-parse FETCH_HEAD)" = "$B"
+          dest="$RUNNER_TEMP/r15-ready"
+          git worktree add --detach "$dest" "$B"
+          mkdir -p "$dest/assets"
+          for f in maria.js maria.html maria.css index.html assets/maria-approved-walk-native-20261227.webp assets/maria-approved-walk-native-20261227.json; do cp "$f" "$dest/$f"; done
+          git -C "$dest" config user.name "github-actions[bot]"
+          git -C "$dest" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$dest" add -- maria.js maria.html maria.css index.html assets/maria-approved-walk-native-20261227.webp assets/maria-approved-walk-native-20261227.json
+          test "$(git -C "$dest" diff --cached --name-only | wc -l)" -eq 6
+          git -C "$dest" diff --cached --name-only
+          git -C "$dest" commit -m "Verified R15 native motion, keyboard safety and varied grounded dialogue"
+          git -C "$dest" push origin HEAD:refs/heads/maria-r15-integrated-ready-20261227
+          git -C "$dest" rev-parse HEAD | tee r15-integrated-proof/ready-head.txt
+          git -C "$dest" ls-tree HEAD -- maria.js maria.html maria.css index.html assets/maria-approved-walk-native-20261227.webp assets/maria-approved-walk-native-20261227.json | tee r15-integrated-proof/ready-blobs.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-r15-integrated-proof
+          path: r15-integrated-proof
+          retention-days: 1
+          if-no-files-found: warn
