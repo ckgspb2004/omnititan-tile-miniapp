@@ -159,10 +159,14 @@ def sanitize_message(raw, candidates, previous_field):
     require(not re.search(r"[@:/\\]|(?:\d[\s()+-]*){6,}|(?:^|\s)(?:телефон|почта|емейл|адрес|улица|проспект|инн|паспорт|снилс|карта|email|https?|www|номер телефона)(?:\s|$)", q),
             "private_or_unsupported_text", 422)
     # Replace exact known public product names by transient canonical positions.
-    for index, p in sorted(enumerate(candidates, 1), key=lambda x: -len(x[1].name)):
-        for name in (canonical(p.brand + " " + p.name), canonical(p.name)):
-            if name:
-                q = re.sub(r"(?<![а-яa-z0-9])"+re.escape(name)+r"(?![а-яa-z0-9])", " "+str(index)+" ", q)
+    aliases={}
+    for index,p in enumerate(candidates,1):
+        for name in (canonical(p.brand+" "+p.name),canonical(p.name)):
+            if name:aliases.setdefault(name,set()).add(index)
+    for name,positions in sorted(aliases.items(),key=lambda x:-len(x[0])):
+        if len(positions)==1:
+            q=re.sub(r"(?<![а-яa-z0-9])"+re.escape(name)+r"(?![а-яa-z0-9])",
+                     " "+str(next(iter(positions)))+" ",q)
     require(re.fullmatch(r"[а-яa-z0-9\s?!.,;—–-]+", q, flags=re.IGNORECASE) is not None,
             "private_or_unsupported_text", 422)
     words = re.findall(r"[а-яa-z]+|\d+", q)
@@ -181,6 +185,9 @@ def sanitize_message(raw, candidates, previous_field):
     else:
         raise Rejection("unsupported_intent", 422)
     allowed_ids = [candidates[i-1].identifier for i in ordinals] if ordinals else [x.identifier for x in candidates]
+    # Never let the model pick a materially ambiguous reference on its own.
+    if ("spec" in possible and len(allowed_ids)!=1) or ("compare" in possible and len(allowed_ids)!=2):
+        possible=("clarify",)
     return {"canonical_tokens": tokens, "allowed_intents": possible,
             "allowed_ids": allowed_ids, "field": field}, ordinals
 
