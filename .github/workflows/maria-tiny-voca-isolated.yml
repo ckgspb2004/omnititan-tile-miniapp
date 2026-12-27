@@ -1,0 +1,178 @@
+name: Isolated tiny-voca Russian female speech proof
+on:
+  push:
+    branches: [maria-tiny-voca-isolated-20261227]
+    paths: ['.github/workflows/maria-tiny-voca-isolated.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pin and fetch public open-licensed model and package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/voca-proof/pack" "$RUNNER_TEMP/voca-proof/proof" "$RUNNER_TEMP/voca-proof/dist"
+          cd "$RUNNER_TEMP/voca-proof"
+          git init upstream
+          git -C upstream remote add origin https://github.com/yilbegan/tiny-voca-ru.git
+          git -C upstream fetch --depth 1 origin ce5da767253437bc7dba4c1bf1d6cfc11091b865
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = ce5da767253437bc7dba4c1bf1d6cfc11091b865
+          python -m pip download --no-deps --only-binary=:all: tiny-voca-ru==0.2.3 -d dist
+          WHEEL="$(find dist -maxdepth 1 -name 'tiny_voca_ru-*.whl' -print -quit)"
+          test -n "$WHEEL"
+          sha256sum "$WHEEL"
+          python -m pip install "$WHEEL[onnx]"
+          python - <<'PY'
+          from huggingface_hub import HfApi, hf_hub_download
+          from pathlib import Path
+          import hashlib,json,shutil
+          api=HfApi()
+          repo="egnch/tiny-voca-ru"
+          info=api.model_info(repo, files_metadata=True, token=False)
+          assert isinstance(info.sha,str) and len(info.sha)==40
+          assert info.card_data.license=="apache-2.0", info.card_data.license
+          print("MODEL_REVISION",info.sha, "LICENSE",info.card_data.license)
+          selected=["onnx/model.onnx","onnx/model.json","onnx/omograph.onnx"]
+          files={i.rfilename:i for i in info.siblings}
+          root=Path("pack")
+          meta={"repository":repo,"revision":info.sha,"license":info.card_data.license,"files":{}}
+          for name in selected:
+              f=files[name]
+              dest=root/name;dest.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copyfile(hf_hub_download(repo_id=repo, filename=name, revision=info.sha, token=False),dest)
+              content=dest.read_bytes()
+              digest=hashlib.sha256(content).hexdigest()
+              assert len(content)==f.size and len(content)<50_000_000
+              if f.lfs: assert digest==f.lfs.sha256
+              meta["files"][name]={"bytes":len(content),"sha256":digest}
+              print("PINNED_MODEL_FILE",name,len(content),digest)
+          Path("proof/model-manifest.json").write_text(json.dumps(meta,ensure_ascii=False,indent=2))
+          PY
+          cp upstream/LICENSE upstream/NOTICE pack/
+          cp upstream/src/tiny_voca_ru/frontend/data/LICENSE-ruaccent pack/
+          cp "$WHEEL" pack/
+          python -m pip freeze > proof/package-versions.txt
+      - name: Isolated actual CPU synthesis and waveform QA
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/voca-proof"
+          python - <<'PY'
+          import os,time,resource,hashlib,json
+          import numpy as np
+          import soundfile as sf
+          from tiny_voca_ru import Synthesizer
+          from tiny_voca_ru.frontend import phonemize
+          from pathlib import Path
+          # Restrict process to 2 cores (same number as existing VPS).
+          cpus=sorted(os.sched_getaffinity(0));os.sched_setaffinity(0,cpus[:2]);assert len(os.sched_getaffinity(0))<=2
+          start=time.perf_counter()
+          synth=Synthesizer(Path("pack/onnx"),backend="onnx")
+          cold=time.perf_counter()-start
+          assert synth.sample_rate==24000 and "F" in synth.voices
+          phrases=[
+          "Здравствуйте! Я помогу подобрать керамогранит для вашего интерьера.",
+          "Какой цвет плитки вы предпочитаете? Светлый бежевый или серый?",
+          "Для ванной комнаты потребуется двенадцать квадратных метров плитки. Давайте подберём подходящий вариант."
+          ]
+          rows=[]
+          for i,text in enumerate(phrases,1):
+              start=time.perf_counter()
+              result=synth.synthesize(text,voice="F",speed=1.02,pitch_shift=0,pitch_range=1,stress="lite")
+              elapsed=time.perf_counter()-start
+              data=np.asarray(result.audio,dtype=np.float32)
+              assert data.ndim==1 and np.isfinite(data).all()
+              sec=len(data)/result.sample_rate
+              peak=float(np.max(np.abs(data)));rms=float(np.sqrt(np.mean(data**2)))
+              assert sec>1 and sec<25 and .005<rms<.7 and peak<2.0
+              p=Path(f"proof/sample-female-{i}.wav")
+              sf.write(p,np.clip(data,-1,1),result.sample_rate,subtype="PCM_16")
+              info=sf.info(p)
+              assert info.channels==1 and info.samplerate==24000 and info.subtype=="PCM_16"
+              row={"text":text,"seconds":sec,"elapsed_seconds":elapsed,"rtf":elapsed/sec,"peak":peak,"rms":rms,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()}
+              rows.append(row)
+              print("CPU_FEMALE_AUDIO_PASS",i,json.dumps(row,ensure_ascii=False),flush=True)
+          proof={"model_load_sec":cold,"cpu_affinity":len(os.sched_getaffinity(0)),"max_rss_kib":resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,"samples":rows}
+          Path("proof/cpu-results.json").write_text(json.dumps(proof,ensure_ascii=False,indent=2))
+          print("CPU_SUMMARY",json.dumps(proof,ensure_ascii=False))
+          PY
+          bash upstream/web/build_assets.sh pack/onnx
+          cp -a upstream/web/public pack/browser-demo
+          find pack -type f -print0 | sort -z | xargs -0 sha256sum > proof/bundle-sha256.txt
+          du -ab pack | sort -n | tail -20
+      - name: End-to-end browser WASM proof on local origin
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/voca-proof"
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium webkit
+          cat > browser_probe.py <<'PY'
+          import time,json,wave,io,hashlib,base64
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+          from functools import partial
+          from threading import Thread
+          server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(Path("pack/browser-demo").resolve())))
+          Thread(target=server.serve_forever,daemon=True).start()
+          url=f"http://127.0.0.1:{server.server_port}/"
+          phrase="Здравствуйте! Я помогу подобрать керамогранит для вашего интерьера."
+          results=[]
+          with sync_playwright() as p:
+              for engine in ("chromium","webkit"):
+                  b=getattr(p,engine).launch()
+                  opts=dict(viewport={"width":390,"height":844},device_scale_factor=2,has_touch=True) if engine=="webkit" else {}
+                  page=b.new_page(**opts)
+                  errors=[];failed=[]
+                  page.on("pageerror",lambda e:errors.append(str(e)))
+                  page.on("requestfailed",lambda r:failed.append(r.failure))
+                  t=time.perf_counter()
+                  page.goto(url,wait_until="domcontentloaded")
+                  page.wait_for_selector("#speak:not([disabled])",timeout=120000)
+                  load=time.perf_counter()-t
+                  page.locator("#text").fill(phrase)
+                  t=time.perf_counter()
+                  page.locator("#speak").click()
+                  page.wait_for_function("document.querySelector('#audio').src.startsWith('blob:') && !document.querySelector('#result').hidden",timeout=75000)
+                  elapsed=time.perf_counter()-t
+                  b64=page.evaluate("""async () => {const arr=new Uint8Array(await (await fetch(document.querySelector('#audio').src)).arrayBuffer());let s='';for(let i=0;i<arr.length;i+=8192)s+=String.fromCharCode(...arr.subarray(i,i+8192));return btoa(s)}""")
+                  raw=base64.b64decode(b64)
+                  with wave.open(io.BytesIO(raw)) as a:
+                      duration=a.getnframes()/a.getframerate()
+                      assert a.getframerate()==24000 and a.getnchannels()==1 and a.getsampwidth()==2 and duration>1
+                  assert not errors,errors
+                  out=Path(f"proof/browser-{engine}.wav");out.write_bytes(raw)
+                  row={"engine":engine,"duration":duration,"cold_load_sec":load,"elapsed_sec":elapsed,"bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),"errors":errors,"failed_requests":failed}
+                  results.append(row)
+                  Path("proof/browser-results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2))
+                  print("BROWSER_WASM_RUSSIAN_AUDIO_PASS",row,flush=True)
+                  b.close()
+          server.shutdown()
+          PY
+          python browser_probe.py
+      - name: Preserve isolated test evidence and candidate package
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tiny-voca-russian-voice-proof
+          path: |
+            ${{ runner.temp }}/voca-proof/proof
+            ${{ runner.temp }}/voca-proof/pack
+          if-no-files-found: error
+          retention-days: 1
