@@ -1,0 +1,31 @@
+name: Maria R13 real Russian tile dimension speech proof
+on:
+  push:
+    branches: [maria-dimensions-r13-20261227]
+    paths: ['.github/workflows/maria-tts-dimensions-r13-qa.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          node --check maria.js
+          node scripts/maria-tts-dimensions-r13.mjs
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium webkit
+          python scripts/maria-tts-dimensions-r13.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-r13-dimensions-real-proof
+          path: dimensions-proof
+          retention-days: 1
+          if-no-files-found: warn
