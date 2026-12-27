@@ -1,0 +1,22 @@
+name: Maria public Telegram recovery verification
+on:
+  push:
+    branches: [maria-telegram-public-recovery-20261227]
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          git fetch --no-tags --depth=1 origin e7d79851733f61dd73e099d052adcc485c8336ba
+          git show e7d79851733f61dd73e099d052adcc485c8336ba:maria.html >/tmp/old-maria.html
+          npm install --no-save playwright
+          npx playwright install webkit
+          if ! node -e 'require("playwright").webkit.launch().then(b=>b.close()).catch(e=>{console.error(e.message);process.exit(1)})'; then npx playwright install-deps webkit; fi
+      - run: node tests/maria-incident-public.cjs
