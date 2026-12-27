@@ -25,11 +25,14 @@ try:
     for label in ["jaw","smile","blink"]:
      changed=int(np.any(neutral!=np.asarray(Image.open(out/(name+"-"+label+".png")).convert("RGB")),axis=-1).sum());assert changed>8,(label,changed)
      print("BROWSER_MORPH_RENDER",name,label,changed,flush=True)
-    page.locator("#reset").click()\n    page.evaluate("Object.assign(window.qa.stats,{frames:0,animatedFrames:0,jawMax:0,renderMs:[],audioFrames:0,networkErrors:0})")\n    page.locator("#speak").click()
+    page.locator("#reset").click()
+    page.evaluate("Object.assign(window.qa.stats,{frames:0,animatedFrames:0,jawMax:0,renderMs:[],audioFrames:0,networkErrors:0})")
+    page.locator("#speak").click()
     page.wait_for_function("window.qa.stats.audioFrames>10 && window.qa.stats.animatedFrames>5 && window.qa.stats.jawMax>0.025",timeout=60000)
     page.locator("#stage").screenshot(path=str(out/(name+"-speech.png")))
     page.wait_for_function("window.qa.getState().status==='Тест речи закончен'",timeout=30000)
-    stats=page.evaluate("window.qa.stats")\n    assert stats["audioFrames"]>10 and stats["animatedFrames"]>5 and stats["jawMax"]>.025,stats
+    stats=page.evaluate("window.qa.stats")
+    assert stats["audioFrames"]>10 and stats["animatedFrames"]>5 and stats["jawMax"]>.025,stats
     state=page.evaluate("window.qa.getState()");print("BROWSER_REAL_AUDIO_MOTION",name,stats["audioFrames"],stats["jawMax"],stats["animatedFrames"],"delay",state["delay"],"channels",len(state["modelNames"]),"median_render_ms",float(np.median(stats["renderMs"])),flush=True)
     assert len(state["modelNames"])>=50 and stats["networkErrors"]==0 and not errors and not external,(name,errors,external)
     print("BROWSER_LOCAL_AVATAR_PASS",name,flush=True)
