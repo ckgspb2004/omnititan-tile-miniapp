@@ -1,0 +1,30 @@
+name: Maria R11 practical consultant two-browser acceptance
+on:
+  push:
+    branches: [maria-consultant-r11-20261227]
+    paths: ['.github/workflows/maria-consultant-r11-qa.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          node --check maria.js
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium webkit
+          python scripts/maria-consultant-r11-proof.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-consultant-r11-proof
+          path: consultant-proof
+          retention-days: 1
+          if-no-files-found: error
