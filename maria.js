@@ -139,8 +139,8 @@ function switchSurface(surface){
  $("chooseFloor").setAttribute("aria-pressed",String(surface==="floor"));
  $("chooseWall").setAttribute("aria-pressed",String(surface==="wall"));
 }
-$("chooseFloor").addEventListener("click",()=>{switchSurface("floor");renderProducts()});
-$("chooseWall").addEventListener("click",()=>{switchSurface("wall");renderProducts()});
+$("chooseFloor").addEventListener("click",()=>{switchSurface("floor");renderProducts();suggestWhileBrowsing()});
+$("chooseWall").addEventListener("click",()=>{switchSurface("wall");renderProducts();suggestWhileBrowsing()});
 // The mobile catalogue is below the full-height figure. Show a compact,
 // first-screen preview of the SAME real shortlist, not another dialogue or
 // automatic material choice. All three buttons navigate to their real card.
@@ -190,8 +190,29 @@ function renderProducts(){
  $("loadMore").hidden=!state.catalogFocus&&list.length<=state.limit;
  $("loadMore").textContent=state.catalogFocus?"Показать весь каталог":"Показать ещё"
 }
-$("catalogSearch").addEventListener("input",()=>{hideMariaQuickOffer();state.catalogFocus=null;state.limit=12;renderProducts()});
-$("brandSelect").addEventListener("change",()=>{hideMariaQuickOffer();state.catalogFocus=null;state.limit=12;renderProducts()});
+// Browsing itself is useful context: give a concise grounded suggestion from
+// the current results, without changing filters, selecting a tile, or sending a lead.
+function suggestWhileBrowsing(){
+ const hint=$("mariaBrowseHint");if(!hint)return;
+ clearTimeout(browseHintTimer);
+ const list=state.filtered,chosen=list.filter(p=>p.surface_photo).slice(0,2),actual=chosen.length?chosen:list.slice(0,2);
+ const key=JSON.stringify([$("catalogSearch").value,$("brandSelect").value,state.surface,actual.map(productKey)]);
+ if(!actual.length){hint.hidden=false;hint.textContent="По этому запросу ничего не найдено. Попробуйте другой оттенок или название.";return}
+ const names=actual.map(p=>p.name+" ("+(p.format||"формат уточняется")+")").join("; ");
+ const text="Мария: "+(chosen.length?"Предлагаю сравнить по проверенным фото: ":"Предлагаю посмотреть позиции; фото поверхности уточняется: ")+names+". Что примерим "+(state.surface==="floor"?"на пол":"на стены")+"?";
+ hint.hidden=false;hint.textContent=text;
+ if(key===lastBrowseHintKey)return;
+ browseHintTimer=setTimeout(()=>{
+  if(key===lastBrowseHintKey)return;
+  lastBrowseHintKey=key;ensureMariaPresence();
+  if(state.voiceEnabled&&!state.speaking&&state.voiceAbort===null){
+   speak("Нашла "+actual.map(spokenProductSize).join("; ")+". Что примерим "+(state.surface==="floor"?"на пол":"на стены")+"?")
+  }
+ },850)
+}
+function clearBrowseHint(){clearTimeout(browseHintTimer);const hint=$("mariaBrowseHint");if(hint)hint.hidden=true}
+$("catalogSearch").addEventListener("input",()=>{hideMariaQuickOffer();state.catalogFocus=null;state.limit=12;renderProducts();suggestWhileBrowsing()});
+$("brandSelect").addEventListener("change",()=>{hideMariaQuickOffer();state.catalogFocus=null;state.limit=12;renderProducts();suggestWhileBrowsing()});
 $("loadMore").addEventListener("click",()=>{if(state.catalogFocus){state.catalogFocus=null;state.limit=12}else state.limit+=12;renderProducts()});
 function loadImage(src){
  if(imgCache.has(src))return imgCache.get(src);
@@ -205,7 +226,7 @@ function loadImage(src){
  return promise;
 }
 function selectTile(p,surface){
- hideMariaQuickOffer();state.userEngaged=true;activateQuestionVoice();state.dialog.starterOffer=false;state.selected[surface]=p;state.dialog.lastProduct=p;state.dialog.activeSurface=surface;state.dialog.pendingChoice=null;state.dialog.awaiting=null;state.dialog.consultation={kind:"selected",products:[p],surface,field:null};
+ hideMariaQuickOffer();clearBrowseHint();state.userEngaged=true;activateQuestionVoice();state.dialog.starterOffer=false;state.selected[surface]=p;state.dialog.lastProduct=p;state.dialog.activeSurface=surface;state.dialog.pendingChoice=null;state.dialog.awaiting=null;state.dialog.consultation={kind:"selected",products:[p],surface,field:null};
  const key=productKey(p);state.textures[surface]=null;
  $("floorChosen").textContent=state.selected.floor?state.selected.floor.brand+" · "+state.selected.floor.name:"Не выбран";
  $("wallChosen").textContent=state.selected.wall?state.selected.wall.brand+" · "+state.selected.wall.name:"Не выбраны";
@@ -527,7 +548,7 @@ function recommendationContext(target,pref,starter=false){
  return "";
 }
 function showRecommendations(items,intro,target=null,pref={},options={}){
- dlg.starterOffer=Boolean(options.starter);state.shortlist=items.slice(0,5);dlg.shortlistSurface=target;dlg.pendingChoice=null;dlg.awaiting="choice";dlg.consultation={kind:"shortlist",products:[...state.shortlist],surface:target,field:null,pref:{...pref}};
+ clearBrowseHint();dlg.starterOffer=Boolean(options.starter);state.shortlist=items.slice(0,5);dlg.shortlistSurface=target;dlg.pendingChoice=null;dlg.awaiting="choice";dlg.consultation={kind:"shortlist",products:[...state.shortlist],surface:target,field:null,pref:{...pref}};
  if(!state.shortlist.length){state.catalogFocus=[];$("catalogSearch").value="";$("brandSelect").value="all";renderProducts();switchTo("catalogSection");reply(intro+" Точных вариантов в имеющихся данных не нашла. Можно изменить оттенок, убрать ограничение «любой формат» или «любой бренд». Не буду подменять свойства догадкой.");return}
  const names=state.shortlist.map((p,i)=>(i+1)+". "+p.brand+" · "+p.name+" ("+(p.format||"формат уточняется")+")");
  const warning=recommendationContext(target,pref,options.starter);
@@ -815,7 +836,7 @@ function syncVoiceButton(){
 function activateQuestionVoice(){if(!state.voiceEnabled&&!state.voiceOptedOut){state.voiceEnabled=true;syncVoiceButton()}unlockAudio()}
 function submitQuestion(raw){
  if(!raw||!raw.trim())return;
- hideMariaQuickOffer();state.userEngaged=true;
+ hideMariaQuickOffer();clearBrowseHint();state.userEngaged=true;
  if(mariaWalkActive&&!mariaWalkPersistent)finishMariaWalk("cancel",false);
  mariaWalkWelcome=false;
  activateQuestionVoice();
@@ -879,7 +900,7 @@ function unlockAudio(){
  }catch{}
 }
 function stopSpeech(){
- if(mariaWalkActive)finishMariaWalk("cancel",false);
+ if(mariaWalkActive&&!mariaWalkPersistent)finishMariaWalk("cancel",false);
  state.voiceRequest++;setMariaBodySpeech(false);stopSpeechRoute();setAvatarTalking(false);if(window.mariaLiveDiagnostics)setAvatarStatus(avatarReadyLabel());
  if(state.voiceAbort){state.voiceAbort.abort();state.voiceAbort=null}
  if(state.deviceWatchdog){clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0}
