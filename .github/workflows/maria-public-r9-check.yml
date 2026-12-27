@@ -1,0 +1,30 @@
+name: Public R9 exact bytes and real mobile body proof
+on:
+  push:
+    branches: [maria-public-r9-check-20261227]
+    paths: ['.github/workflows/maria-public-r9-check.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          node --check maria.js
+          python -m pip install playwright pillow numpy
+          python -m playwright install --with-deps webkit
+          python scripts/maria-r9-public-proof.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-r9-public-proof
+          path: r9-proof
+          retention-days: 1
+          if-no-files-found: error
