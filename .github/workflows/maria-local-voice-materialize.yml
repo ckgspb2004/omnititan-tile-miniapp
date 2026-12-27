@@ -1,0 +1,104 @@
+name: Materialize exact tested Maria voice candidate (isolated branch only)
+on:
+  push:
+    branches: [maria-local-voice-r7-20261227]
+    paths: ['.github/workflows/maria-local-voice-materialize.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  materialize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      BASE: '10f1f7f73b51704ba4b88b1163db3942c94c4ce8'
+      TESTED: 'd99b696a42ece266f879a63542e632305a9dd4f2'
+      READY_BRANCH: 'maria-local-voice-r7-ready-20261227'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Verify successful exact test before materializing
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$TESTED"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/52137747545" --jq '.conclusion')" = success
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/52137747545" --jq '.head_sha')" = "$TESTED"
+          test -z "$(git ls-remote origin "refs/heads/$READY_BRANCH")"
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52137747545
+          github-token: ${{ github.token }}
+          pattern: maria-local-voice-r7-*
+          path: ${{ runner.temp }}/tested-voice-candidate
+      - name: Build exact scoped ready branch from r6 and verify bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DOWNLOAD="$RUNNER_TEMP/tested-voice-candidate"
+          export READY="$RUNNER_TEMP/ready-maria-voice"
+          git worktree add --detach "$READY" "$BASE"
+          python - <<'PY'
+          from pathlib import Path
+          import os,json,hashlib,shutil,subprocess
+          downloaded=Path(os.environ["DOWNLOAD"]);ready=Path(os.environ["READY"])
+          proof=downloaded/"maria-local-voice-r7-proof"
+          results=json.loads((proof/"integration-results.json").read_text())
+          assert {r["engine"] for r in results}=={"webkit","chromium"},results
+          for r in results:
+              assert r["voice"]["engine"]=="tiny-voca-ru" and r["voice"]["modelRevision"]=="406538817cc365e55b6571c12b81ca74e4cb878c"
+              assert r["voice"]["sampleRate"]==24000 and r["voice"]["samples"]>24000 and r["frames"]>5 and r["jaw"]>.015
+              assert not r["external"] and not r["voice_requests"] and not r["pageerrors"]
+          rows=json.loads((proof/"runtime-manifest.json").read_text())
+          assert len(rows)==23 and len({r["path"] for r in rows})==23
+          runtime={r["path"]:r for r in rows}
+          sources={"maria.js","maria.html","index.html"}
+          files={}
+          for group in ("model","pyodide","ort","source"):
+              root=downloaded/f"maria-local-voice-r7-{group}"
+              assert root.is_dir(),root
+              for p in root.rglob("*"):
+                  if not p.is_file():continue
+                  assert not p.is_symlink()
+                  relative=p.relative_to(root).as_posix()
+                  assert relative not in files
+                  assert relative in runtime or relative in sources,relative
+                  files[relative]=p
+          assert set(files)==set(runtime)|sources,(set(files)-set(runtime)-sources,set(runtime)-set(files))
+          for name,p in files.items():
+              b=p.read_bytes()
+              if name in runtime:
+                  r=runtime[name]
+                  assert p.stat().st_size==r["bytes"] and hashlib.sha256(b).hexdigest()==r["sha256"],name
+              if name in sources or name=="assets/maria-voice/voice-local.js" or name in ["assets/maria-voice/vendor/pyodide/LICENSE","assets/maria-voice/vendor/ort/LICENSE","assets/maria-voice/vendor/ort/ThirdPartyNotices.txt"]:
+                  original=subprocess.check_output(["git","show",f'{os.environ["TESTED"]}:{name}'])
+                  assert b==original,name
+              dest=ready/name
+              assert dest.resolve().is_relative_to(ready.resolve())
+              dest.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(p,dest)
+          for name,sha in [("assets/maria-voice/vendor/pyodide/LICENSE","a612ad9813b006ce81d1ee438dd784da99a54007"),("assets/maria-voice/vendor/ort/LICENSE","48bc6bb4996ac924359e8e28b9ae88970e5ed3fc"),("assets/maria-voice/vendor/ort/ThirdPartyNotices.txt","6a11f414361bdab073199488d946c69461d93f94")]:
+              assert subprocess.check_output(["git","hash-object",str(ready/name)]).decode().strip()==sha
+          (Path(os.environ["RUNNER_TEMP"])/"expected-maria-voice-paths.json").write_text(json.dumps(sorted(files)))
+          print("VERIFIED_TESTED_ARTIFACTS",len(files),"files",sum(p.stat().st_size for p in files.values()),"bytes")
+          PY
+          git -C "$READY" add -- maria.js maria.html index.html assets/maria-voice
+          python - <<'PY'
+          import os,json,subprocess,pathlib
+          ready=os.environ["READY"]
+          expected=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"expected-maria-voice-paths.json").read_text())
+          staged=subprocess.check_output(["git","-C",ready,"diff","--cached","--name-only"]).decode().splitlines()
+          assert sorted(staged)==expected,(staged,expected)
+          print("READY_SCOPE_PATHS",len(staged));print("\n".join(staged))
+          PY
+          test -z "$(git ls-remote origin "refs/heads/$READY_BRANCH")"
+          git -C "$READY" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Maria: tested self-hosted Russian neural voice, synchronized avatar and safe fallback"
+          test "$(git -C "$READY" rev-parse HEAD^)" = "$BASE"
+          git -C "$READY" diff --stat "$BASE" HEAD
+          candidate="$(git -C "$READY" rev-parse HEAD)"
+          git -C "$READY" push origin "HEAD:refs/heads/$READY_BRANCH"
+          test "$(git ls-remote origin "refs/heads/$READY_BRANCH" | cut -f1)" = "$candidate"
+          echo "READY_CANDIDATE_HEAD $candidate BASE $BASE BRANCH $READY_BRANCH"
