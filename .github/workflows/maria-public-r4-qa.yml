@@ -2,7 +2,7 @@ name: Actual public Maria r4 verification
 on:
   push:
     branches: [maria-gnm-photo-fit-20261227]
-    paths: ['.github/workflows/maria-public-r4-qa.yml']
+    paths: ['.github/workflows/maria-public-r4-qa.yml','tests/maria-gnm-browser/public_r4.py']
 permissions:
   contents: read
   actions: read
