@@ -1,0 +1,46 @@
+name: Maria local 3D browser audio QA
+on:
+  push:
+    branches: [maria-gnm-photo-fit-20261227]
+    paths: ['.github/workflows/maria-gnm-browser-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: maria-gnm-numeric-rig-development-only
+          run-id: 52126325673
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/rig
+      - uses: actions/download-artifact@v4
+        with:
+          name: maria-local-speech-motion-runtime-dev-only
+          run-id: 52128297261
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/motion
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact motion artifact and prepare isolated prototype
+        run: |
+          (cd "$RUNNER_TEMP/motion" && sha256sum -c SHA256SUMS)
+          python -m pip install numpy pillow playwright
+          python -m playwright install --with-deps chromium webkit
+          python tests/maria-gnm-browser/prepare.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/rig" "$RUNNER_TEMP/motion" "$RUNNER_TEMP/web"
+      - name: Actual offline browser face and Russian synthetic audio interaction
+        run: python tests/maria-gnm-browser/qa.py "$RUNNER_TEMP/web" "$RUNNER_TEMP/qa"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-browser-development-qa-only
+          path: ${{ runner.temp }}/qa/
+          retention-days: 1
+          if-no-files-found: warn
