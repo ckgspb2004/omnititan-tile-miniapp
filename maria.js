@@ -6,7 +6,7 @@ const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floo
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
 const speechPanel=$("mariaPortraitBox"),soundBars=[...document.querySelectorAll("#soundBars i")];
 const imgCache=new Map();
-const UI_BUILD="20261227-presence-r1";
+const UI_BUILD="20261227-native-motion-r1";
 const norm=s=>String(s||"").toLocaleLowerCase("ru").replaceAll("ё","е").replace(/(\d)\s*[×хx]\s*(?=\d)/gi,"$1x").replace(/[^а-яa-z0-9]+/g," ").trim();
 const translit={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"ch",щ:"sch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya"};
 const latin=s=>norm(s).replace(/[а-я]/g,c=>translit[c]||c);
@@ -62,11 +62,11 @@ function sayStatus(text){$("voiceStatus").textContent=text}
 let avatarInView=true,avatarPipDismissed=false,avatarTalking=false;
 let initialWelcomeRendering=false,catalogLoading=true,pendingInitialQuestions=[];
 let mariaWalkInline=false,mariaWalkSequence=0,lastOfferMotionSignature="";
-let mariaPresenceEnabled=!window.matchMedia("(prefers-reduced-motion: reduce)").matches,mariaWalkPersistent=false,mariaPresenceLoop=0,mariaPresenceCycles=0,mariaPresencePreferFrames=false;
+let mariaPresenceEnabled=!window.matchMedia("(prefers-reduced-motion: reduce)").matches,mariaWalkPersistent=false,mariaPresenceLoop=0,mariaPresenceCycles=0,mariaPresencePreferFrames=false,mariaPresenceForceCanvas=false;
 let browseHintTimer=0,lastBrowseHintKey="";
 window.mariaPresenceDiagnostics={enabled:mariaPresenceEnabled,completedCycles:0};
 const mariaWalkHome=$("mariaWalkOverlay")?.parentElement;
-let mariaWalkActive=false,mariaWalkSeen=false,mariaWalkWelcome=false,mariaWalkPendingSpeech=null,mariaWalkTimer=0,mariaWalkGeneration=0,mariaWalkFrameRequest=0,mariaWalkFrameMode=false;
+let mariaWalkActive=false,mariaWalkSeen=false,mariaWalkWelcome=false,mariaWalkPendingSpeech=null,mariaWalkTimer=0,mariaWalkGeneration=0,mariaWalkFrameRequest=0,mariaWalkFrameTimer=0,mariaWalkImageTimer=0,mariaWalkFrameMode=false;
 let mariaBody=null,mariaBodyCanvas=null,mariaBodyGeneration=0,mariaBodyLoading=null,mariaBodySpeech=false,mariaBodyTimer=0;
 function setAvatarStatus(text){$("avatarStatus").textContent=mariaPresenceEnabled&&(mariaWalkPersistent||mariaPresenceLoop)?"Записанное движение · живой голос отдельно":text}
 function setAvatarTalking(talking){avatarTalking=talking;if(!talking)avatarPipDismissed=false;refreshAvatarPip()}
@@ -195,18 +195,24 @@ function renderProducts(){
 function suggestWhileBrowsing(){
  const hint=$("mariaBrowseHint");if(!hint)return;
  clearTimeout(browseHintTimer);
- const list=state.filtered,chosen=list.filter(p=>p.surface_photo).slice(0,2),actual=chosen.length?chosen:list.slice(0,2);
- const key=JSON.stringify([$("catalogSearch").value,$("brandSelect").value,state.surface,actual.map(productKey)]);
- if(!actual.length){hint.hidden=false;hint.textContent="По этому запросу ничего не найдено. Попробуйте другой оттенок или название.";return}
+ const target=state.surface,list=state.filtered;
+ if(!list.length){hint.hidden=false;hint.textContent="По этому запросу ничего не найдено. Попробуйте другой оттенок или название.";return}
+ const seen=priorOffers(target),fresh=list.filter(p=>!seen.has(productKey(p)));
+ if(!fresh.length){hint.hidden=false;hint.textContent="Мария: эти позиции мы уже смотрели. Можно вернуться к ним или изменить фильтр.";return}
+ const photographed=fresh.filter(p=>p.surface_photo);
+ const actual=variedProducts(photographed.length>=2?photographed:fresh,target,2);
+ const key=JSON.stringify([$("catalogSearch").value,$("brandSelect").value,target,actual.map(productKey)]);
  const names=actual.map(p=>p.name+" ("+(p.format||"формат уточняется")+")").join("; ");
- const text="Мария: "+(chosen.length?"Предлагаю сравнить по проверенным фото: ":"Предлагаю посмотреть позиции; фото поверхности уточняется: ")+names+". Что примерим "+(state.surface==="floor"?"на пол":"на стены")+"?";
+ const text="Мария: "+(actual.every(p=>p.surface_photo)?"Предлагаю сравнить по проверенным фото: ":"Предлагаю посмотреть позиции; не все фото поверхности подтверждены: ")+names+". Что примерим "+surfaceAction(target)+"?";
  hint.hidden=false;hint.textContent=text;
  if(key===lastBrowseHintKey)return;
  browseHintTimer=setTimeout(()=>{
   if(key===lastBrowseHintKey)return;
-  lastBrowseHintKey=key;ensureMariaPresence();
+  lastBrowseHintKey=key;
+  const bucket=offerSeen[offerBucket(target)];for(const p of actual)bucket.add(productKey(p));
+  ensureMariaPresence();
   if(state.voiceEnabled&&!state.speaking&&state.voiceAbort===null){
-   speak("Нашла "+actual.map(spokenProductSize).join("; ")+". Что примерим "+(state.surface==="floor"?"на пол":"на стены")+"?")
+   speak("По фильтру нашла "+(actual.length===1?"ещё одну позицию":"ещё две позиции")+". Сравните варианты в подсказке. Что примерим "+surfaceAction(target)+"?")
   }
  },850)
 }
@@ -505,60 +511,100 @@ function preferences(q,raw){
 function preferenceLabel(p){
  const a=[];if(p.tone)a.push(toneRules.find(x=>x[0]===p.tone)?.[3]);if(p.brightness)a.push(p.brightness==="light"?"светлый оттенок":"тёмный оттенок");if(p.style)a.push(styleRules.find(x=>x[0]===p.style)?.[3]);if(p.finish)a.push(p.finish==="matte"?"с матовым обозначением":"с полированной поверхностью в данных");if(p.format)a.push(p.format.replace("x"," × ")+" мм");if(p.brand)a.push(p.brand);return a.filter(Boolean).join(", ")
 }
-function recommended(p,excluded=new Set()){
+// The current catalogue contains finish/format, but no confirmed use class.
+// A matt label can conflict with the finish field. Rank visual choices, never
+// assert that a tile is certified for a floor, wet area, or a wall.
+const offerSeen={floor:new Set(),wall:new Set(),general:new Set()};
+function offerBucket(target){return target==="floor"?"floor":target==="wall"?"wall":"general"}
+function priorOffers(target,extra=new Set(),cross=true){
+ const key=offerBucket(target),out=new Set(extra);
+ for(const v of offerSeen[key])out.add(v);
+ if(cross&&key!=="general")for(const k of ["floor","wall","general"])if(k!==key)for(const v of offerSeen[k])out.add(v);
+ return out
+}
+function finishEvidence(x){
+ const label=/(?:^| )(?:matt|matte|матов[а-я]*)(?: |$)/.test(norm(x.name)),meta=norm(x.surface);
+ return {matte:label||/матов/.test(meta),polished:!label&&/полирован/.test(meta),conflict:label&&/полирован/.test(meta)}
+}
+function collectionFamily(x){
+ const words=norm(x.name).split(" ").filter(t=>!/[0-9]/.test(t)&&!genericName.has(t)&&!/^(?:matt|matte|texture|light|dark|beige|white|grey|gray|сер[а-я]*|беж[а-я]*|светл[а-я]*|темн[а-я]*|кофейн[а-я]*|полирован[а-я]*)$/.test(t));
+ return x.brand+"|"+(words[0]||norm(x.name))
+}
+function eligibleProducts(p={},excluded=new Set()){
  return state.products.filter(x=>{
   if(excluded.has(productKey(x)))return false;
-  const name=norm(x.name),fmt=parseFormat(x);
+  const name=norm(x.name),fmt=parseFormat(x),finish=finishEvidence(x);
   if(p.brand&&x.brand!==p.brand||p.excludeBrand&&x.brand===p.excludeBrand)return false;
   if(p.tone&&!toneRules.find(y=>y[0]===p.tone)?.[2].test(name))return false;
   if(p.brightness&&!toneRules.find(y=>y[0]===p.brightness)?.[2].test(name))return false;
   if(p.style&&!styleRules.find(y=>y[0]===p.style)?.[2].test(name))return false;
-  const matte=/(?:^| )(?:matt|matte|матов[а-я]*)(?: |$)/.test(name);
-  if(p.finish==="matte"&&!matte&&!/матов/.test(norm(x.surface)))return false;
-  if(p.finish==="polished"&&(matte||!/полирован/.test(norm(x.surface))))return false;
+  if(p.finish==="matte"&&!finish.matte)return false;
+  if(p.finish==="polished"&&!finish.polished)return false;
   if(p.format&&(!fmt||[fmt.a,fmt.b].sort((a,b)=>a-b).join("x")!==p.format))return false;
   return true
- }).sort((a,b)=>Number(Boolean(b.surface_photo))-Number(Boolean(a.surface_photo))).slice(0,5)
+ })
 }
-// A consultant starts with real photographed examples, not an invented price,
-// stock claim or auto-selection. The exact catalogue remains authoritative.
-function starterProducts(pref={},excluded=new Set()){
- const pool=recommendedStarterPool(pref).filter(x=>!excluded.has(productKey(x)));
- const result=[];
- const matches=p=>pool.filter(x=>p(x)&&!result.includes(x));
- const pick=p=>{const x=matches(p)[0];if(x)result.push(x)};
- pick(x=>x.brand==="AXIMA"&&/светло.сер|светло.беж/.test(norm(x.name))&&/600\s*[×xх]\s*600/.test(x.format||""));
- pick(x=>x.brand==="AGE ART"&&/travertin|marble|carrara/.test(norm(x.name))&&/1200\s*[×xх]\s*600/.test(x.format||""));
- pick(x=>x.brand==="AXIMA"&&/светло.беж|бел/.test(norm(x.name))&&/1200\s*[×xх]\s*600/.test(x.format||""));
- for(const x of pool){if(result.length===3)break;if(!result.includes(x))result.push(x)}
- return result;
+function surfaceScore(x,target){
+ const f=finishEvidence(x),fmt=parseFormat(x),rect=fmt&&fmt.a!==fmt.b;
+ return (x.surface_photo?12:0)+(target==="floor"?(f.matte?24:0)+(rect?0:2):target==="wall"?(f.polished?14:0)+(rect?6:0):0)
 }
-function recommendedStarterPool(pref){
- if(Object.keys(pref).length)return recommended(pref).filter(x=>x.surface_photo);
- return state.products.filter(x=>x.surface_photo&&parseFormat(x));
+function variedProducts(pool,target,limit=5){
+ const sorted=[...pool].sort((a,b)=>surfaceScore(b,target)-surfaceScore(a,target));
+ const result=[],families=new Set(),brands=new Set();
+ // Diversify after surface ranking: distinct families first, using another
+ // brand when its evidence score is comparable. Never substitute constraints.
+ while(result.length<limit){
+  const avail=sorted.filter(x=>!result.includes(x)&&!families.has(collectionFamily(x)));
+  if(!avail.length)break;
+  const best=surfaceScore(avail[0],target);
+  const x=avail.find(x=>!brands.has(x.brand)&&surfaceScore(x,target)>=best-8)||avail[0];
+  result.push(x);families.add(collectionFamily(x));brands.add(x.brand)
+ }
+ for(const x of sorted){if(result.length>=limit)break;if(!result.includes(x))result.push(x)}
+ return result
+}
+function recommended(p={},excluded=new Set(),target=null){return variedProducts(eligibleProducts(p,excluded),target,5)}
+function starterProducts(pref={},excluded=new Set(),target=null){
+ const pool=eligibleProducts(pref,excluded),photo=pool.filter(x=>x.surface_photo&&parseFormat(x));
+ // For a floor, the matt designation is only a visual preference. If a
+ // photographed candidate has contradictory finish metadata, say so in text.
+ return variedProducts(photo.length>=3?photo:pool,target,3)
 }
 function consultStarter(intro,target=null,pref={},excluded=new Set()){
- const items=starterProducts(pref,excluded);
- if(!items.length){showRecommendations(recommended(pref,excluded),intro,target,pref);return}
- showRecommendations(items,intro,target,pref,{starter:true});
+ const combined=priorOffers(target,excluded);
+ const items=starterProducts(pref,combined,target);
+ showRecommendations(items,intro,target,pref,{starter:true,excluded:combined});
 }
-function recommendationContext(target,pref,starter=false){
- if(target==="floor")return state.roomName==="ванной"?"Для мокрого пола менеджер должен подтвердить класс противоскольжения. Пока это визуальные варианты. ":"";
- if(pref.finish)return"Тип поверхности и пригодность для проекта уточнит менеджер; класс противоскольжения не подтверждён. ";
- return "";
+function recommendationContext(target,pref,starter=false,items=[]){
+ const conflict=items.some(x=>finishEvidence(x).conflict);
+ const facts=conflict?"У отдельных позиций обозначение matt в названии расходится с полем поверхности каталога. Финиш уточним. ":"";
+ if(target==="floor")return facts+(state.roomName==="ванной"?"Для мокрого пола класс противоскольжения не подтверждён; его и пригодность проверит менеджер. ":"Это визуальный подбор пола; пригодность и класс противоскольжения не подтверждены. ");
+ if(target==="wall")return facts+"Это визуальные варианты для стен; пригодность к монтажу подтверждает менеджер. ";
+ return facts+(pref.finish?"Тип поверхности уточнит менеджер. ":"")
 }
 function showRecommendations(items,intro,target=null,pref={},options={}){
- clearBrowseHint();dlg.starterOffer=Boolean(options.starter);state.shortlist=items.slice(0,5);dlg.shortlistSurface=target;dlg.pendingChoice=null;dlg.awaiting="choice";dlg.consultation={kind:"shortlist",products:[...state.shortlist],surface:target,field:null,pref:{...pref}};
- if(!state.shortlist.length){state.catalogFocus=[];$("catalogSearch").value="";$("brandSelect").value="all";renderProducts();switchTo("catalogSection");reply(intro+" Точных вариантов в имеющихся данных не нашла. Можно изменить оттенок, убрать ограничение «любой формат» или «любой бренд». Не буду подменять свойства догадкой.");return}
+ clearBrowseHint();dlg.starterOffer=Boolean(options.starter);state.shortlist=items.slice(0,5);const bucket=offerSeen[offerBucket(target)];for(const p of state.shortlist)bucket.add(productKey(p));dlg.shortlistSurface=target;dlg.pendingChoice=null;dlg.awaiting="choice";dlg.consultation={kind:"shortlist",products:[...state.shortlist],surface:target,field:null,pref:{...pref}};
+ if(!state.shortlist.length){state.catalogFocus=[];$("catalogSearch").value="";$("brandSelect").value="all";renderProducts();switchTo("catalogSection");reply(intro+" Новых точных вариантов с этими условиями больше нет. Можем изменить оттенок или формат, либо вернуться к уже показанным.");return}
  const names=state.shortlist.map((p,i)=>(i+1)+". "+p.brand+" · "+p.name+" ("+(p.format||"формат уточняется")+")");
- const warning=recommendationContext(target,pref,options.starter);
+ const warning=recommendationContext(target,pref,options.starter,state.shortlist);
  const next=target?"Какой вариант примерим "+surfaceAction(target)+"? Можно назвать номер или попросить другой оттенок.":"Что подбираем сначала: пол или стены? Можно выбрать номер либо назвать комнату, оттенок и размер.";
- const shown=state.shortlist.slice(0,3).map(spokenProductSize);
+ const toneOfName=p=>{
+  const n=norm(p.name);
+  const labels=[[/крем|(?:^| )cream(?: |$)/,"кремовый"],[/беж|(?:^| )beige(?: |$)/,"бежевый"],[/бел|(?:^| )(?:white|bianco)(?: |$)/,"белый"],[/сер[а-я]*|(?:^| )(?:grey|gray|grigio)(?: |$)/,"серый"],[/черн|(?:^| )(?:black|nero)(?: |$)/,"чёрный"],[/кофейн|(?:^| )coffee(?: |$)/,"кофейный"],[/син[а-я]*|(?:^| )blue(?: |$)/,"синий"],[/розов|(?:^| )pink(?: |$)/,"розовый"],[/зел[а-я]*|(?:^| )green(?: |$)/,"зелёный"],[/светл|(?:^| )light(?: |$)/,"светлый"],[/темн|(?:^| )dark(?: |$)/,"тёмный"]];
+  return labels.find(([re])=>re.test(n))?.[1]||null
+ };
  reply(intro+"\n"+names.join("\n")+(warning?"\n"+warning.trim():"")+"\n"+next,false);
- // Explicitly pronounce the format, not the digits embedded in an article.
+ // Product names, SKUs and finish discrepancies remain exact in the cards.
+ // Russian speech refers to visible card order and literal colour words only.
+ const count=state.shortlist.length,one=toneOfName(state.shortlist[0]),two=count>1?toneOfName(state.shortlist[1]):null;
+ const isNew=/другие|ещ[её]|ещё не показывала/i.test(intro);
  const greeting=/^Здравствуйте/i.test(intro)?"Здравствуйте! Я Мария. ":"";
- const question=target?"Какой вариант примерим "+surfaceAction(target)+"?":"Что подбираем сначала: пол или стены?";
- const spoken=greeting+"Предлагаю "+shown.join("; ")+". "+warning+question;
+ const firstSentence=isNew?"Вот другие коллекции. ":target==="floor"?"Для пола я собрала отдельные варианты. ":target==="wall"?"Для стен — отдельная подборка. ":"Покажу несколько коллекций. ";
+ const colours=one&&two&&one!==two?"По названиям первый вариант — "+one+", второй — "+two+". ":one?"Первый вариант по названию — "+one+". ":"";
+ const size=pref.format&&state.shortlist[0].format?"Формат — "+state.shortlist[0].format+". ":"";
+ const caveat=target==="floor"?(state.roomName==="ванной"?"Пригодность для мокрого пола уточним. ":"Пригодность для пола ещё нужно проверить. "):"";
+ const question=target?"Какой "+(count===1?"вариант":"из вариантов")+" примерим "+surfaceAction(target)+"?":"С чего начнём: с пола или стен?";
+ const spoken=greeting+firstSentence+colours+size+caveat+question;
  state.catalogFocus=state.shortlist.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();switchTo("catalogSection");showMariaQuickOffer(state.shortlist);
  // A new meaningful offer gets exactly one reuse of the owner-approved muted
  // recording. Cards stay usable; real voice begins after the recording.
@@ -696,16 +742,16 @@ function consultationAnswer(q,raw,surface,target){
  }
  const suitability=/подойдет ли|подходит ли|можно ли.*(?:ванн|душ|пол|стен|кухн)|(?:в ванную|на пол|на стены).*(?:можно|подойд)/.test(q);
  const commerce=/цен[ауые]|стоим|стоит|налич|достав|скидк|рубл|дороже|дешевле/.test(q);
- const alternative=/^(?:нет )?(?:мне )?(?:не нравится|не этот|не эта|не такое|не такую|другой вариант|другую пожалуйста|другие варианты|еще варианты)(?: |$)/.test(q);
+ const alternative=/(?:^| )(?:не нравится|не этот|не эта|не такое|не такую|другой вариант|другую пожалуйста|другие варианты|еще варианты|еще вариант|что нибудь другое|другие коллекции|новые варианты)(?: |$)/.test(q);
  if(alternative&&!compare&&!field&&!commerce&&!Object.keys(preferences(q,raw)).length){
   const last=dlg.consultation;
   const t=surface==="both"?null:surface||last?.surface||target;
+  if(t){dlg.activeSurface=t;switchSurface(t)}
   const pref=last?.kind==="shortlist"?last.pref: t?dlg.preferences[t]:dlg.unassigned;
-  if(dlg.starterOffer){const shown=new Set(distinctProducts([...state.shortlist,...(last?.products||[])]).map(productKey));consultStarter("Конечно, вот ещё коллекции с фотографиями для сравнения.",t,pref||{},shown);return true}
-  if(!t||!pref||!Object.keys(pref).length){reply("Конечно, покажу другой вариант. "+(t?"Для "+surfaceName(t)+" оставим тот же оттенок или изменим цвет, формат или бренд?":"Для какой поверхности подберём другую плитку — пол или стены?"));return true}
-  const exclusions=new Set(distinctProducts([...state.shortlist,...(last?.products||[]),state.selected[t]]).map(productKey));
-  const items=recommended(pref,exclusions);
-  showRecommendations(items,"Показываю другие позиции с теми же условиями для "+surfaceName(t)+".",t,pref);return true
+  const shown=priorOffers(t,new Set(distinctProducts([...state.shortlist,...(last?.products||[]),state.selected[t]]).map(productKey)));
+  const current=pref||{};
+  if(dlg.starterOffer){consultStarter("Вот другие коллекции, которые ещё не показывала.",t,current,shown);return true}
+  showRecommendations(recommended(current,shown,t),"Посмотрим другие позиции с теми же условиями"+(t?" для "+surfaceName(t):"")+".",t,current);return true
  }
  if(!compare&&!field&&!suitability&&!(commerce&&(/(?:перв|втор|трет|четверт|пят)[а-я]*|у нее|у него|у этой|у этого/.test(q))))return false;
  const ref=consultationReference(q,surface,compare);const items=ref.items;
@@ -767,8 +813,8 @@ function handleQuestion(raw){
   dlg.pendingPlan=false;chooseReference(choice,surface||(sameList?dlg.shortlistSurface:dlg.consultation.kind==="comparison"?dlg.consultation.surface:null)||null);return
  }
  if(number!==null&&state.shortlist.length){chooseReference(state.shortlist[number-1],surface||dlg.shortlistSurface||null);return}
- const onlySurface=surface&&surface!=="both"&&!specificPref&&!pref.brand&&!quantity&&!price&&!room&&/^(?:(?:а|теперь|давай|лучше)\s+)?(?:на\s+)?(?:пол|стен[а-я]*)(?:\s+пожалуйста)?$/.test(q);
- if(onlySurface&&dlg.pendingPlan){dlg.pendingPlan=false;const next={...dlg.unassigned,...dlg.preferences[surface]};dlg.preferences[surface]=next;dlg.unassigned={};showRecommendations(recommended(next),"Подбираю для "+surfaceName(surface)+": "+(preferenceLabel(next)||"варианты каталога")+".",surface,next);return}
+ const onlySurface=surface&&surface!=="both"&&!specificPref&&!pref.brand&&!quantity&&!price&&!room&&(/^(?:(?:а|теперь|давай|лучше)\s+)*(?:на\s+)?(?:пол|стен[а-я]*)(?:\s+пожалуйста)?$/.test(q)||/(?:подбер[а-я]*|покаж[а-я]*|предлож[а-я]*|посовет[а-я]*|выбер[а-я]*|хочу плитк|какую плитк)/.test(q));
+ if(onlySurface&&dlg.pendingPlan){dlg.pendingPlan=false;const next={...dlg.unassigned,...dlg.preferences[surface]};dlg.preferences[surface]=next;dlg.unassigned={};showRecommendations(recommended(next,priorOffers(surface),surface),"Подбираю для "+surfaceName(surface)+": "+(preferenceLabel(next)||"варианты каталога")+".",surface,next);return}
  if(onlySurface&&dlg.pendingChoice){selectTile(dlg.pendingChoice,surface);return}
  if(/(?:этот|эту|тот же|такой же|такую же|ее|его)(?: |$)/.test(q)&&surface&&surface!=="both"&&!specificPref){
   const same=/тот же|такой же|такую же/.test(q);
@@ -776,11 +822,13 @@ function handleQuestion(raw){
   chooseReference(dlg.pendingChoice||(same?dlg.lastProduct:null)||(state.shortlist.length===1&&dlg.awaiting==="choice"?state.shortlist[0]:null)||dlg.lastProduct,surface);return
  }
  if(onlySurface&&dlg.awaiting==="choice"&&state.shortlist.length){
-  dlg.shortlistSurface=surface;
+  const previousSurface=dlg.shortlistSurface;
   const shared={...dlg.unassigned,...dlg.preferences[surface]};dlg.preferences[surface]=shared;dlg.unassigned={};
-  if(dlg.starterOffer){dlg.starterOffer=false;consultStarter("Теперь покажу варианты для "+surfaceName(surface)+(state.roomName?" "+state.roomName:"")+".",surface,shared);return}
+  if(previousSurface!==surface||dlg.starterOffer){
+   consultStarter("Для "+surfaceName(surface)+" покажу отдельные коллекции"+(state.roomName?" для "+state.roomName:"")+".",surface,shared);return
+  }
   if(state.shortlist.length===1){selectTile(state.shortlist[0],surface);return}
-  reply("Хорошо, варианты для "+surfaceName(surface)+". "+recommendationContext(surface,shared)+"Выберите номер из нашего списка.");return}
+  reply("Выберите один из вариантов для "+surfaceName(surface)+". "+recommendationContext(surface,shared,false,state.shortlist));return}
  if(changes.updates.length&&!specificPref&&!pref.brand){calculationReply(prefix,target);return}
  const names=matchingProducts(fq,pref.brand);
  if(price&&!quantity&&!specificPref){switchTo("calcSection");const item=names.length===1?names[0]:dlg.lastProduct;reply(prefix+"Актуальные цены, наличие, тон и калибр подтверждает менеджер. "+(item?"Позиция: "+item.brand+" «"+item.name+"». ":"")+"Я могу сформировать запрос с количеством. Нажмите «Подготовить запрос менеджеру»." );return}
@@ -796,7 +844,7 @@ function handleQuestion(raw){
   if(pref.brand)delete next.excludeBrand;
   if(target)dlg.preferences[target]=next;else dlg.unassigned=next;
   const context=(state.roomName?"Для "+state.roomName+" ":"")+ (target?"на "+(target==="floor"?"пол":"стены"):"");
-  showRecommendations(recommended(next),prefix+(context?context.trim()+": ":"")+"По каталогу подобрала "+(preferenceLabel(next)||"другие")+" варианты.",target,next);return
+  showRecommendations(recommended(next,priorOffers(target),target),prefix+(context?context.trim()+": ":"")+"По каталогу подобрала "+(preferenceLabel(next)||"другие")+" варианты.",target,next);return
  }
  if(pref.brand&&/покажи|открой|каталог|плитк|бренд|производител/.test(q)){
   if(target)dlg.preferences[target].brand=pref.brand;
@@ -816,7 +864,7 @@ function handleQuestion(raw){
  if(/заявк|коммерческ|предложен|менеджер/.test(q)){switchTo("calcSection");reply("Откройте расчёт и нажмите «Подготовить запрос менеджеру». Сформирую готовый текст с артикулами, количеством и условиями для проверки.");return}
  if(/^(?:нет спасибо|спасибо не надо|не надо|не сейчас|пока не нужно|пока)$/i.test(q)){dlg.starterOffer=false;reply("Конечно, не тороплю. Каталог и расчёт остаются под рукой, когда захотите продолжить.");return}
  if(/^(?:привет[а-я]*|здравств[а-я]*|добрый (?:день|вечер)|доброе утро|здравия)(?: |$)/.test(q)||/что умеешь|помоги|помощ|как работа|что (?:можешь )?предложить|что посоветуешь|что порекомендуешь|покажи что нибудь|нужна плитка|хочу плитку/.test(q)){
-  if(state.selected.floor||state.selected.wall||state.roomName&&state.shortlist.length){reply("Я рядом. "+(state.roomName?"Продолжим подбор для "+state.roomName+". ":"")+"Можем посмотреть другой оттенок, примерить материал на оставшуюся поверхность или рассчитать количество. Что удобнее?");return}
+  if(!/что (?:можешь )?предложить|что посоветуешь|что порекомендуешь|покажи что нибудь/.test(q)&&(state.selected.floor||state.selected.wall||state.roomName&&state.shortlist.length)){reply("Я рядом. "+(state.roomName?"Продолжим подбор для "+state.roomName+". ":"")+"Можем посмотреть другой оттенок, примерить материал на оставшуюся поверхность или рассчитать количество. Что удобнее?");return}
   if(state.welcomeShown&&dlg.starterOffer&&state.shortlist.length){
    if(/^(?:привет[а-я]*|здравств[а-я]*|добрый (?:день|вечер)|доброе утро|здравия)(?: )?$/.test(q)){reply("Рада видеть вас! Уже показала варианты с фотографиями. С чего начнём: с пола или стен?");return}
    const previous=new Set(state.shortlist.map(productKey));
@@ -1026,37 +1074,78 @@ $("microphone").addEventListener("click",()=>{
  recognition.onend=done;try{recognition.start()}catch{done()}
 });
 // A recorded welcome clip is never represented as live speech or continuously walking.
+function renderMariaWalkCompactStatus(){
+ const label=$("mariaWalkProgress"),box=$("mariaWalkOverlay");if(!label||!box)return;
+ const full=label.dataset.fullText||"Записанное движение";let short=full;
+ if(box.classList.contains("is-mini")){
+  const seconds=full.match(/(\d+) из 5 секунд/),frame=full.match(/кадр (\d+) из 124/);
+  if(seconds)short="Видео "+seconds[1]+"/5 с";
+  else if(frame)short="Кадр "+frame[1]+"/124";
+  else if(/не загруз|ошибка/i.test(full))short="Запись не загрузилась";
+  else if(/загруж|запуск|задерж/i.test(full))short="Загрузка записи";
+  else short=box.classList.contains("is-keyboard")?"Запись движения":"Запись · голос отдельно";
+ }
+ label.textContent=short;label.title=full;
+}
 function setMariaWalkProgress(text,brief=text){
  const status=$("walkStatus"),overlay=$("mariaWalkProgress"),quick=$("mariaQuickMotionStatus");
  if(status){status.hidden=false;status.textContent=text}
- if(overlay)overlay.textContent=text;
+ if(overlay){overlay.dataset.fullText=text;renderMariaWalkCompactStatus()}
  if(quick)quick.textContent=brief;
 }
 // Keep the real media element at the body root for the entire recording.
 // A fixed child of a transformed/backdrop-filtered portrait can be clipped on
 // iOS. Position from the current visual viewport rather than a 45% visibility
 // heuristic; never display a half-offscreen full-height recording.
-let mariaWalkLayoutFrame=0;
+// Do not cover an active text input when Telegram's keyboard resizes only
+// the visual viewport (and sometimes reports viewport height separately).
 function layoutMariaWalk(){
  const overlay=$("mariaWalkOverlay"),portrait=$("portraitStage");if(!overlay||!portrait||!mariaWalkInline)return;
- const v=window.visualViewport,vx=v?.offsetLeft||0,vy=v?.offsetTop||0,vw=v?.width||innerWidth,vh=v?.height||innerHeight;
- const safe=8,r=portrait.getBoundingClientRect();
- const fits=r.top>=vy+safe&&r.left>=vx+safe&&r.bottom<=vy+vh-safe&&r.right<=vx+vw-safe;
- const w=fits?r.width:Math.min(vw*.42,168,Math.max(72,vw-2*safe)),h=fits?r.height:Math.min(vh*.48,255,Math.max(80,vh-2*safe));
- const x=fits?r.left:vx+vw-w-safe,y=fits?r.top:vy+safe;
- overlay.classList.toggle("is-mini",!fits);
+ const v=window.visualViewport,vx=v?.offsetLeft||0,vy=v?.offsetTop||0,vw=v?.width||innerWidth;
+ const tg=window.Telegram?.WebApp,tgH=Number(tg?.viewportHeight),baseH=v?.height||innerHeight;
+ const vh=Number.isFinite(tgH)&&tgH>60?Math.min(baseH,tgH):baseH;
+ const safe=8,r=portrait.getBoundingClientRect(),active=document.activeElement;
+ const input=active instanceof HTMLElement&&active.matches("input:not([type=button]):not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]")?active:null;
+ const protect=input?(input.closest(".chat-composer,.search-bar")||input).getBoundingClientRect():null;
+ const typing=Boolean(protect&&protect.bottom>vy&&protect.top<vy+vh);
+ const fits=!typing&&r.top>=vy+safe&&r.left>=vx+safe&&r.bottom<=vy+vh-safe&&r.right<=vx+vw-safe;
+ let w=fits?r.width:Math.min(vw*.42,168,Math.max(72,vw-2*safe)),h=fits?r.height:Math.min(vh*.48,255,Math.max(80,vh-2*safe));
+ let x=fits?r.left:vx+vw-w-safe,y=fits?r.top:vy+safe,tooSmall=false;
+ if(typing){
+  const spaceAbove=Math.max(0,Math.min(vh,protect.top-vy)-2*safe);
+  const spaceBelow=Math.max(0,vy+vh-Math.max(vy,protect.bottom)-2*safe);
+  const useAbove=spaceAbove>=spaceBelow,available=useAbove?spaceAbove:spaceBelow;
+  h=Math.min(h,available);w=Math.min(w,Math.max(72,h*.74));
+  x=vx+vw-w-safe;y=useAbove?vy+safe:Math.max(vy,protect.bottom)+safe;
+  // When there is literally no room, give typing priority. Motion resumes
+  // visibly when keyboard closes; never hide the customer's input.
+  if(h<100){
+   const leftGap=Math.max(0,protect.left-vx-2*safe),rightGap=Math.max(0,vx+vw-protect.right-2*safe);
+   if(Math.max(leftGap,rightGap)>=90){
+    const useLeft=leftGap>=rightGap;w=Math.min(Math.max(leftGap,rightGap),168,vw*.42);h=Math.min(vh-2*safe,255,w*1.55);
+    x=useLeft?vx+safe:protect.right+safe;y=vy+safe
+   }
+  }
+  tooSmall=h<70||w<60;
+ }
+ overlay.classList.toggle("is-mini",!fits);overlay.classList.toggle("is-keyboard",typing);overlay.classList.toggle("is-keyboard-tiny",tooSmall);
  overlay.style.setProperty("--maria-walk-x",Math.round(x)+"px");overlay.style.setProperty("--maria-walk-y",Math.round(y)+"px");
- overlay.style.setProperty("--maria-walk-w",Math.floor(w)+"px");overlay.style.setProperty("--maria-walk-h",Math.floor(h)+"px")
+ overlay.style.setProperty("--maria-walk-w",Math.floor(w)+"px");overlay.style.setProperty("--maria-walk-h",Math.floor(h)+"px");
+ renderMariaWalkCompactStatus();if(tooSmall&&$("mariaQuickMotionStatus"))$("mariaQuickMotionStatus").textContent="Движение свёрнуто на время ввода; вернётся после клавиатуры"
 }
-function scheduleMariaWalkLayout(){if(mariaWalkLayoutFrame)return;mariaWalkLayoutFrame=requestAnimationFrame(()=>{mariaWalkLayoutFrame=0;layoutMariaWalk()})}
+// Layout updates do not depend on requestAnimationFrame: keyboard/low-power
+// WebViews may throttle it to a few callbacks or suspend it while typing.
+function scheduleMariaWalkLayout(){layoutMariaWalk()}
 window.addEventListener("scroll",scheduleMariaWalkLayout,{passive:true,capture:true});window.addEventListener("resize",scheduleMariaWalkLayout,{passive:true});
 window.visualViewport?.addEventListener("resize",scheduleMariaWalkLayout,{passive:true});window.visualViewport?.addEventListener("scroll",scheduleMariaWalkLayout,{passive:true});
+document.addEventListener("focusin",scheduleMariaWalkLayout);document.addEventListener("focusout",()=>setTimeout(scheduleMariaWalkLayout,0));
+try{window.Telegram?.WebApp?.onEvent?.("viewportChanged",scheduleMariaWalkLayout)}catch{}
 function setMariaWalkPresentation(inline){
  const overlay=$("mariaWalkOverlay");if(!overlay)return;
  if(overlay.parentElement!==mariaWalkHome)mariaWalkHome?.append(overlay);
  mariaWalkInline=inline;overlay.classList.toggle("is-inline",inline);
  if(inline){overlay.setAttribute("role","region");overlay.removeAttribute("aria-modal");layoutMariaWalk()}
- else{overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.classList.remove("is-mini");for(const k of ["x","y","w","h"])overlay.style.removeProperty("--maria-walk-"+k)}
+ else{overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.classList.remove("is-mini","is-keyboard","is-keyboard-tiny");for(const k of ["x","y","w","h"])overlay.style.removeProperty("--maria-walk-"+k)}
 }
 function syncMariaMotionButtons(){
  const active=mariaPresenceEnabled;
@@ -1073,7 +1162,7 @@ function setMariaPresenceEnabled(enabled){
   if(mariaPresenceLoop){clearTimeout(mariaPresenceLoop);mariaPresenceLoop=0}
   if(mariaWalkActive||mariaWalkPersistent)finishMariaWalk("pause",false);
   else setMariaWalkProgress("Движение остановлено. Можно включить по желанию.","Движение выключено")
- }else{mariaPresencePreferFrames=false;ensureMariaPresence()}
+ }else{mariaPresencePreferFrames=false;mariaPresenceForceCanvas=false;ensureMariaPresence()}
  syncMariaMotionButtons()
 }
 function toggleMariaPresence(){setMariaPresenceEnabled(!mariaPresenceEnabled)}
@@ -1087,6 +1176,9 @@ function finishMariaWalk(reason,resume){
  ++mariaWalkGeneration;mariaWalkActive=false;
  if(mariaWalkTimer){clearInterval(mariaWalkTimer);mariaWalkTimer=0}
  if(mariaWalkFrameRequest){cancelAnimationFrame(mariaWalkFrameRequest);mariaWalkFrameRequest=0}
+ if(mariaWalkFrameTimer){clearTimeout(mariaWalkFrameTimer);mariaWalkFrameTimer=0}
+ if(mariaWalkImageTimer){clearTimeout(mariaWalkImageTimer);mariaWalkImageTimer=0}
+ const image=$("mariaNativeRecordedAnimation");if(image){image.onload=image.onerror=null;image.hidden=true;image.removeAttribute("src")}
  const diag=window.mariaRecordedWalkDiagnostics;
  if(diag){diag.complete=reason==="end";diag.reason=reason}
  const video=$("mariaIntroVideo"),pending=mariaWalkPendingSpeech;mariaWalkPendingSpeech=null;
@@ -1119,17 +1211,45 @@ function finishMariaWalk(reason,resume){
 }
 // Only real decoded consecutive frames from the owner-approved 124-frame, 24-fps MP4.
 // A stalled native decoder is replaced once; no generated pose or fake speaking.
+// The native animated image is an exact lossless conversion of the 124
+// existing approved frame-sheet crops. Its browser image animation does not
+// depend on JS rAF or on HTMLVideoElement autoplay policy.
+function startMariaNativeAnimation(id,cause="native-error"){
+ if(!mariaWalkPersistent||mariaPresenceForceCanvas){startMariaRecordedFrames(id,cause);return}
+ if(!mariaWalkActive||id!==mariaWalkGeneration||mariaWalkFrameMode)return;
+ mariaWalkFrameMode=true;if(mariaWalkTimer){clearInterval(mariaWalkTimer);mariaWalkTimer=0}
+ const video=$("mariaIntroVideo"),canvas=$("mariaRecordedFrames"),img=$("mariaNativeRecordedAnimation"),diag=window.mariaRecordedWalkDiagnostics;
+ if(!img){mariaWalkFrameMode=false;startMariaRecordedFrames(id,cause);return}
+ try{video.pause();video.removeAttribute("src");video.load()}catch{}
+ setMariaWalkProgress("Загружаю записанную анимацию без звука…","Загружаю записанную анимацию");
+ diag.mode="native-animated-loading";diag.fallbackCause=cause;diag.fallbackAtMs=performance.now()-diag.requestedAt;diag.sourceFrameCount=124;diag.framesDrawn=null;
+ const active=()=>mariaWalkActive&&mariaWalkPersistent&&id===mariaWalkGeneration;
+ const ok=()=>{if(!active())return;if(mariaWalkImageTimer){clearTimeout(mariaWalkImageTimer);mariaWalkImageTimer=0}
+  if(img.naturalWidth!==192||img.naturalHeight!==280){fail();return}
+  diag.mode="native-animated-webp";diag.nativeImageLoaded=true;diag.actualFrameCounterAvailable=false;window.mariaPresenceDiagnostics.nativeAnimationLoaded=true;
+  video.hidden=true;canvas.hidden=true;img.hidden=false;setMariaWalkProgress("Записанная анимация · голос звучит отдельно","Мария показывает записанное движение");layoutMariaWalk()
+ };
+ const fail=()=>{if(!active())return;if(mariaWalkImageTimer){clearTimeout(mariaWalkImageTimer);mariaWalkImageTimer=0}
+  img.onload=img.onerror=null;img.hidden=true;img.removeAttribute("src");mariaWalkFrameMode=false;mariaPresenceForceCanvas=true;diag.nativeImageLoaded=false;startMariaRecordedFrames(id,"animated-image-unavailable")
+ };
+ img.onload=ok;img.onerror=fail;img.hidden=true;img.removeAttribute("src");img.src="assets/maria-approved-walk-native-20261227.webp?v=exact-r1";
+ mariaWalkImageTimer=setTimeout(fail,7000);
+}
+// Last fallback: advance according to monotonic elapsed time, not one frame
+// per rAF callback. If a battery-saving WebView throttles timers, skip only
+// overdue recorded frames and report the actual number displayed (never 124
+// unless 124 really were displayed).
 async function startMariaRecordedFrames(id,cause="native-error"){
  if(!mariaWalkActive||id!==mariaWalkGeneration||mariaWalkFrameMode)return;
- mariaWalkFrameMode=true;
- if(mariaWalkTimer){clearInterval(mariaWalkTimer);mariaWalkTimer=0}
+ mariaWalkFrameMode=true;if(mariaWalkTimer){clearInterval(mariaWalkTimer);mariaWalkTimer=0}
  const video=$("mariaIntroVideo"),canvas=$("mariaRecordedFrames"),ctx=canvas.getContext("2d",{alpha:false});
  if(!ctx){finishMariaWalk("error",true);return}
  try{video.pause();video.removeAttribute("src");video.load()}catch{}
- setMariaWalkProgress(cause==="recorded-repeat"?"Повторяю сохранённое движение · голос отдельно":"Видео не запустилось · загружаю сохранённые кадры. Можно остановить.",cause==="recorded-repeat"?"Мария в движении":"Загружаю сохранённые кадры");
+ setMariaWalkProgress("Загружаю сохранённые кадры · можно остановить.","Загружаю сохранённые кадры");
  const diag=window.mariaRecordedWalkDiagnostics;
- diag.fallbackCause=cause;diag.fallbackAtMs=performance.now()-diag.requestedAt;diag.mode="recorded-frames";diag.framesDrawn=0;diag.lastFrame=-1;diag.peakDecodedSheets=0;
+ diag.fallbackCause=cause;diag.fallbackAtMs=performance.now()-diag.requestedAt;diag.mode="recorded-frames";diag.framesDrawn=0;diag.lastFrame=-1;diag.skippedFrames=0;diag.peakDecodedSheets=0;
  const cache=new Map(),period=1000/24,active=()=>mariaWalkActive&&mariaWalkFrameMode&&id===mariaWalkGeneration;
+ let started=0,last=-1;
  function getSheet(i){
   if(cache.has(i))return cache.get(i);
   const p=new Promise((resolve,reject)=>{
@@ -1138,31 +1258,29 @@ async function startMariaRecordedFrames(id,cause="native-error"){
    img.onerror=()=>{clearTimeout(timer);reject(Error("recorded-frame-unavailable"))};
    img.src="assets/maria-approved-walk-frames/frame-"+String(i+1).padStart(2,"0")+".webp"
   });
-  // Observe prefetch failures until the sheet becomes current.
   p.catch(()=>{});cache.set(i,p);diag.peakDecodedSheets=Math.max(diag.peakDecodedSheets,cache.size);return p
  }
  const failed=()=>{if(active()){cache.clear();finishMariaWalk("error",true)}};
- async function draw(i,due,sheet){
-  if(!active()){cache.clear();return}
-  if(i>=124){cache.clear();finishMariaWalk("end",true);return}
+ const schedule=delay=>{if(active())mariaWalkFrameTimer=setTimeout(tick,Math.max(1,delay))};
+ async function tick(){
+  mariaWalkFrameTimer=0;if(!active()){cache.clear();return}
+  if(last===123){cache.clear();finishMariaWalk("end",true);return}
+  const i=started===0?0:Math.min(123,Math.max(last+1,Math.floor((performance.now()-started)/period)));
   const si=Math.floor(i/8),slot=i%8;
   try{
-   if(slot===0||!sheet){
-    for(const key of cache.keys())if(key<si)cache.delete(key);
-    sheet=await getSheet(si);
-    if(!active()){cache.clear();return}
-    if(si<15)getSheet(si+1)
-   }
+   for(const key of cache.keys())if(key!==si&&key!==si+1)cache.delete(key);
+   const sheet=await getSheet(si);if(!active())return;
+   if(si<15)getSheet(si+1);
    ctx.drawImage(sheet,(slot%4)*384,Math.floor(slot/4)*560,384,560,0,0,384,560);
-   if(i===0){video.hidden=true;canvas.hidden=false;diag.startedAt=performance.now()}
-   diag.framesDrawn++;diag.lastFrame=i;if(i===0||i%24===0||i===123)setMariaWalkProgress("Записанное движение · кадр "+(i+1)+" из 124","Мария показывает записанное движение");if(i===123)diag.finishedDrawingAt=performance.now();
-   const nextDue=Math.max(due+period,performance.now()+1);
-   const advance=t=>{if(!active()){cache.clear();return}if(t<nextDue){mariaWalkFrameRequest=requestAnimationFrame(advance);return}draw(i+1,nextDue,slot===7?null:sheet)};
-   mariaWalkFrameRequest=requestAnimationFrame(advance)
+   if(started===0){started=performance.now();video.hidden=true;canvas.hidden=false;diag.startedAt=started}
+   diag.skippedFrames+=Math.max(0,i-last-1);last=i;diag.framesDrawn++;diag.lastFrame=i;
+   if(i===0||Math.floor(i/24)!==Math.floor((i-1)/24)||i===123)setMariaWalkProgress("Записанное движение · кадр "+(i+1)+" из 124","Мария показывает записанное движение");
+   if(i===123){diag.finishedDrawingAt=performance.now();schedule(period);return}
+   schedule(started+(i+1)*period-performance.now())
   }catch{failed()}
  }
- setTimeout(()=>{if(active()&&diag.framesDrawn===0)setMariaWalkProgress("Кадры ещё загружаются. Можно пропустить и продолжить подбор.","Кадры ещё загружаются")},4000);
- try{const first=await getSheet(0);if(active()){getSheet(1);draw(0,performance.now(),first)}else cache.clear()}catch{failed()}
+ setTimeout(()=>{if(active()&&diag.framesDrawn===0)setMariaWalkProgress("Кадры ещё загружаются. Можно остановить.","Кадры ещё загружаются")},4000);
+ tick()
 }
 async function playMariaWalk(afterSpeech=null,inline=false,persistent=false){
  if(mariaWalkActive){if(!persistent)finishMariaWalk("skip",true);return}
@@ -1173,30 +1291,31 @@ async function playMariaWalk(afterSpeech=null,inline=false,persistent=false){
  $("playIntro").textContent="■ Пропустить видео";
  setMariaWalkProgress("Запускаю записанное движение · голос отдельно","Запускаю записанное движение");syncMariaMotionButtons();
  setAvatarStatus("Записанное движение · голос отдельно");if(!state.speaking)sayStatus(state.voiceEnabled?"Мария готова предложить варианты голосом":"Мария показывает записанное движение · включите голос");
- $("mariaRecordedFrames").hidden=true;video.hidden=false;
+ $("mariaRecordedFrames").hidden=true;$("mariaNativeRecordedAnimation").hidden=true;video.hidden=false;
  video.muted=true;video.defaultMuted=true;video.volume=0;video.loop=false;video.playsInline=true;
  window.mariaRecordedWalkDiagnostics={mode:"native",inline,persistent,sequence:++mariaWalkSequence,requestedAt:performance.now(),nativeLast:0,framesDrawn:0,complete:false,reason:null};
  window.mariaPresenceDiagnostics.lastSequence=mariaWalkSequence;
  let last=0,lastAt=performance.now(),startAt=lastAt,lastShown=-1;
- if(persistent&&mariaPresencePreferFrames){startMariaRecordedFrames(id,"recorded-repeat");return}
+ if(persistent&&mariaPresencePreferFrames){startMariaNativeAnimation(id,"recorded-repeat");return}
  video.src=video.dataset.walkSrc;
  mariaWalkTimer=setInterval(()=>{
   if(!mariaWalkActive||id!==mariaWalkGeneration||mariaWalkFrameMode)return;
   const now=performance.now(),t=video.currentTime;
   if(document.hidden){lastAt=now;startAt=now;return}
   if(t>last+.035){last=t;lastAt=now;window.mariaRecordedWalkDiagnostics.nativeLast=t;const seconds=Math.floor(t);if(seconds!==lastShown){lastShown=seconds;setMariaWalkProgress("Записанное движение · "+seconds+" из 5 секунд","Мария показывает записанное движение")}}
-  if((video.readyState>=2&&now-lastAt>900)||now-lastAt>2000)startMariaRecordedFrames(id,"native-stall");
+  if((video.readyState>=2&&now-lastAt>900)||now-lastAt>2000)startMariaNativeAnimation(id,"native-stall");
   else if(last===0&&now-startAt>800)setMariaWalkProgress("Запуск видео задерживается. Можно пропустить.","Запуск движения задерживается")
  },200);
- try{await video.play()}catch{if(id===mariaWalkGeneration)startMariaRecordedFrames(id,"play-rejected")}
+ try{await video.play()}catch{if(id===mariaWalkGeneration)startMariaNativeAnimation(id,"play-rejected")}
 }
 $("playIntro").addEventListener("click",toggleMariaPresence);
 $("mariaQuickMotion")?.addEventListener("click",toggleMariaPresence);
+$("mariaWalkRestart")?.addEventListener("click",()=>{const wasImage=window.mariaRecordedWalkDiagnostics?.mode==="native-animated-webp";if(mariaPresenceLoop){clearTimeout(mariaPresenceLoop);mariaPresenceLoop=0}if(mariaWalkActive||mariaWalkPersistent)finishMariaWalk("restart",false);mariaPresenceEnabled=true;mariaPresencePreferFrames=true;mariaPresenceForceCanvas=wasImage;ensureMariaPresence();syncMariaMotionButtons()});
 $("mariaWalkSkip").addEventListener("click",()=>{if(mariaWalkPersistent)setMariaPresenceEnabled(false);else finishMariaWalk("skip",true)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&mariaWalkActive){if(mariaWalkPersistent)setMariaPresenceEnabled(false);else finishMariaWalk("skip",true)}});
 $("mariaIntroVideo").addEventListener("playing",()=>{if(mariaWalkActive&&!mariaWalkFrameMode)setMariaWalkProgress("Записанное движение · видео","Мария показывает записанное движение")});
 $("mariaIntroVideo").addEventListener("ended",()=>{if(mariaWalkActive&&!mariaWalkFrameMode){window.mariaRecordedWalkDiagnostics.nativeLast=$("mariaIntroVideo").currentTime;finishMariaWalk("end",true)}});
-$("mariaIntroVideo").addEventListener("error",()=>{if(mariaWalkActive&&!mariaWalkFrameMode)startMariaRecordedFrames(mariaWalkGeneration,"native-error")});
+$("mariaIntroVideo").addEventListener("error",()=>{if(mariaWalkActive&&!mariaWalkFrameMode)startMariaNativeAnimation(mariaWalkGeneration,"native-error")});
 let pendingShowroomContext=null;
 function importShowroomSelection(input){
  if(!input||typeof input!=="object")return;

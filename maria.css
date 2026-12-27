@@ -89,3 +89,16 @@
    Explicit visual-viewport coordinates apply both inline-sized and compact. */
 #mariaWalkOverlay.is-inline,#mariaWalkOverlay.is-inline.is-mini{position:fixed!important;inset:auto!important;left:var(--maria-walk-x,8px)!important;top:var(--maria-walk-y,8px)!important;width:var(--maria-walk-w,150px)!important;height:var(--maria-walk-h,225px)!important;max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;z-index:1100!important;pointer-events:none}
 #mariaWalkOverlay.is-inline .maria-walk-actions{pointer-events:auto}
+
+#mariaNativeRecordedAnimation[hidden]{display:none!important}
+#mariaNativeRecordedAnimation{display:block;flex:0 1 auto;width:auto;max-width:100%;height:min(calc(100dvh - 85px),660px);max-height:calc(100vh - 85px);aspect-ratio:192/280;object-fit:contain;object-position:center;background:#102034;border-radius:12px}
+#mariaWalkOverlay.is-inline #mariaNativeRecordedAnimation{height:min(calc(100% - 68px),420px)!important;max-height:calc(100% - 68px)!important;max-width:100%;width:auto;object-fit:contain}
+#mariaWalkOverlay.is-inline.is-mini #mariaNativeRecordedAnimation{height:calc(100% - 63px)!important;max-height:calc(100% - 63px)!important}
+#mariaWalkProgress{display:block;max-width:100%;overflow-wrap:anywhere;white-space:normal;line-height:1.2;text-align:center}
+#mariaWalkOverlay.is-mini #mariaWalkProgress{font-size:10px}
+#mariaWalkOverlay.is-keyboard .maria-walk-top>span,#mariaWalkOverlay.is-keyboard #mariaWalkVoice{display:none}
+#mariaWalkOverlay.is-keyboard .maria-walk-actions{display:flex;flex-wrap:nowrap;justify-content:flex-end;gap:3px}
+#mariaWalkOverlay.is-keyboard .maria-walk-actions button{min-height:22px;font-size:10px;padding:2px 5px}
+#mariaWalkOverlay.is-keyboard #mariaIntroVideo,#mariaWalkOverlay.is-keyboard #mariaRecordedFrames,#mariaWalkOverlay.is-keyboard #mariaNativeRecordedAnimation{height:calc(100% - 42px)!important;max-height:calc(100% - 42px)!important;border-radius:6px}
+#mariaWalkOverlay.is-keyboard #mariaWalkProgress{font-size:9px;min-height:10px}
+#mariaWalkOverlay.is-keyboard-tiny{visibility:hidden!important;pointer-events:none!important}
