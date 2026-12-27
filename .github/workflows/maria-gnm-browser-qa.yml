@@ -2,7 +2,7 @@ name: Maria local 3D browser audio QA
 on:
   push:
     branches: [maria-gnm-photo-fit-20261227]
-    paths: ['.github/workflows/maria-gnm-browser-qa.yml']
+    paths: ['.github/workflows/maria-gnm-browser-qa.yml','tests/maria-gnm-browser/qa.py']
 permissions:
   contents: read
   actions: read
