@@ -1,0 +1,62 @@
+name: Private-output GNM approved portrait fit
+on:
+  push:
+    branches: [maria-gnm-photo-fit-20261227]
+    paths: ['.github/workflows/maria-gnm-photo-fit.yml']
+permissions:
+  contents: read
+jobs:
+  cpu-fit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      JAX_PLATFORMS: cpu
+      CUDA_VISIBLE_DEVICES: ""
+      OMP_NUM_THREADS: "4"
+      TF_NUM_INTRAOP_THREADS: "4"
+      TF_NUM_INTEROP_THREADS: "2"
+      XLA_PYTHON_CLIENT_PREALLOCATE: "false"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact approved public source portrait
+        run: test "$(git hash-object assets/maria-alex-approved-20261227.webp)" = a0b6d1ba8e904dfcfc238011e6ffa22aceb48ba1
+      - uses: actions/checkout@v4
+        with:
+          repository: google/GNM
+          ref: 69a73d4e70c0daacdb2af9e71cc8e52260868781
+          path: upstream-gnm
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install exact official source in isolated hosted CPU environment
+        run: |
+          test "$(git -C upstream-gnm rev-parse HEAD)" = 69a73d4e70c0daacdb2af9e71cc8e52260868781
+          python -m pip install --no-cache-dir "./upstream-gnm[predict-all]"
+      - name: Fit official full anatomical 3D head to exact image, no external photo upload
+        run: |
+          export XDG_CACHE_HOME="$RUNNER_TEMP/gnm-cache"
+          export GNM_CACHE_DIR="$RUNNER_TEMP/gnm-cache"
+          export GNM_PREDICTION_CACHE_DIR="$RUNNER_TEMP/gnm-cache/prediction"
+          python - <<'PY'
+          from PIL import Image
+          import os
+          im=Image.open("assets/maria-alex-approved-20261227.webp").convert("RGB")
+          im.save(os.path.join(os.environ["RUNNER_TEMP"],"approved-maria.png"))
+          print("APPROVED_IMAGE_LOCAL",im.size)
+          PY
+          /usr/bin/time -f "GNM_FIT_ELAPSED_SEC %e MAX_RSS_KB %M" timeout 720 python upstream-gnm/gnm/prediction/examples/fit_gnm_to_image.py --input="$RUNNER_TEMP/approved-maria.png" --output="$RUNNER_TEMP/fit.png" --landmark_preset=edge_xxs
+          python - <<'PY'
+          from PIL import Image
+          import os,numpy as np
+          p=os.environ["RUNNER_TEMP"]
+          a=np.asarray(Image.open(p+"/approved-maria.png").convert("RGB"));b=np.asarray(Image.open(p+"/fit.png").convert("RGB"))
+          assert a.shape==b.shape and np.isfinite(b).all()
+          changed=int(np.any(a!=b,axis=-1).sum())
+          assert changed>100
+          print("GNM_EXACT_PHOTO_GEOMETRY_OVERLAY_PASS",a.shape,"changed_pixels",changed)
+          print("NOT_TEXTURED_HEAD_NOT_LIPSYNC_NOT_VISUAL_QA_NOT_PRODUCTION")
+          PY
