@@ -6,7 +6,7 @@ const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floo
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
 const speechPanel=$("mariaPortraitBox"),soundBars=[...document.querySelectorAll("#soundBars i")];
 const imgCache=new Map();
-const UI_BUILD="20261227-consultant-r1";
+const UI_BUILD="20261227-walk-r1";
 const norm=s=>String(s||"").toLocaleLowerCase("ru").replaceAll("ё","е").replace(/(\d)\s*[×хx]\s*(?=\d)/gi,"$1x").replace(/[^а-яa-z0-9]+/g," ").trim();
 const translit={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"ch",щ:"sch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya"};
 const latin=s=>norm(s).replace(/[а-я]/g,c=>translit[c]||c);
@@ -14,6 +14,7 @@ const productKey=p=>p.brand+"|"+p.name;
 const parseFormat=p=>{const m=String(p?.format||"").match(/(\d{2,4})\s*[×xх*]\s*(\d{2,4})/i);return m?{a:+m[1],b:+m[2]}:null};
 function sayStatus(text){$("voiceStatus").textContent=text}
 let avatarInView=true,avatarPipDismissed=false,avatarTalking=false;
+let mariaWalkActive=false,mariaWalkSeen=false,mariaWalkWelcome=false,mariaWalkPendingSpeech=null,mariaWalkTimer=0,mariaWalkGeneration=0,mariaWalkFrameRequest=0,mariaWalkFrameMode=false;
 let mariaBody=null,mariaBodyCanvas=null,mariaBodyGeneration=0,mariaBodyLoading=null,mariaBodySpeech=false,mariaBodyTimer=0;
 function setAvatarStatus(text){$("avatarStatus").textContent=text}
 function setAvatarTalking(talking){avatarTalking=talking;if(!talking)avatarPipDismissed=false;refreshAvatarPip()}
@@ -21,7 +22,7 @@ function refreshAvatarPip(){const pip=avatarTalking&&!avatarInView&&!avatarPipDi
 function bodyStatus(text){const el=$("bodyStatus");if(el)el.textContent=text}
 function syncMariaBodyMotion(){
  if(!mariaBody)return;
- const eligible=mariaBodySpeech&&speechPanel.classList.contains("show-full")&&!document.hidden&&(!window.matchMedia("(max-width:790px)").matches||avatarInView||speechPanel.classList.contains("is-pip"));
+ const eligible=!mariaWalkActive&&mariaBodySpeech&&speechPanel.classList.contains("show-full")&&!document.hidden&&(!window.matchMedia("(max-width:790px)").matches||avatarInView||speechPanel.classList.contains("is-pip"));
  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
  if(eligible&&!reduced){mariaBody.start();bodyStatus("Фигура 2,5D движется во время речи")}
  else{mariaBody.stop();bodyStatus(reduced?"Статичная фигура · уменьшенное движение":"Фигура 2,5D готова к речи")}
@@ -59,13 +60,18 @@ function loadMariaBody(){
  })().finally(()=>{if(generation===mariaBodyGeneration)mariaBodyLoading=null})
 }
 document.addEventListener("visibilitychange",syncMariaBodyMotion);
-$("portraitMode").addEventListener("click",()=>{
- const full=speechPanel.classList.toggle("show-full");$("portraitStage").classList.toggle("show-full",full);
+function setPortraitFull(full,loadBody=true){
+ speechPanel.classList.toggle("show-full",full);$("portraitStage").classList.toggle("show-full",full);
  $("portraitMode").setAttribute("aria-pressed",String(full));$("portraitMode").textContent=full?"Крупный план":"В полный рост";
- $("bodyStatus").hidden=!full;
- if(full)loadMariaBody();else unloadMariaBody()
+ $("bodyStatus").hidden=!full||mariaWalkActive;
+ if(full){if(loadBody)loadMariaBody()}else unloadMariaBody()
+}
+$("portraitMode").addEventListener("click",()=>{
+ const full=!speechPanel.classList.contains("show-full");
+ if(mariaWalkActive)finishMariaWalk("skip",true);
+ setPortraitFull(full)
 });
-$("avatarPipClose").addEventListener("click",()=>{avatarPipDismissed=true;refreshAvatarPip()});
+$("avatarPipClose").addEventListener("click",()=>{avatarPipDismissed=true;refreshAvatarPip();if(mariaWalkActive)finishMariaWalk("skip",true)});
 if("IntersectionObserver" in window){try{new IntersectionObserver(entries=>{avatarInView=entries[0].intersectionRatio>=.45;refreshAvatarPip()},{threshold:[0,.45,1]}).observe($("portraitStage"))}catch{}}
 function switchTo(id){
  for(const element of document.querySelectorAll(".workspace-section"))element.classList.toggle("active",element.id===id);
@@ -625,6 +631,9 @@ function consultationAnswer(q,raw,surface,target){
 }
 function handleQuestion(raw){
  const q=norm(raw);if(!q)return;appendMessage("user",raw);
+ if(/^(?:покажи(?:те)? (?:себя|как ты (?:ходишь|идешь|двигаешься)|видеоприветствие|видео марии|мария в движении)|пройдись|покажись в движении)(?: пожалуйста)?$/.test(q)){
+  mariaWalkWelcome=false;reply("Покажу записанную сцену в шоуруме. После неё снова можем подбирать и примерять плитку.",false);playMariaWalk();return
+ }
  const room=roomOf(q),newRoom=Boolean(room&&state.roomName&&room!==state.roomName);if(room)state.roomName=room;
  const surface=surfaceOf(q);if(newRoom&&!surface)dlg.activeSurface=null;
  const target=surface==="both"?null:surface||dlg.activeSurface;
@@ -712,7 +721,13 @@ function handleQuestion(raw){
 }
 function syncVoiceButton(){ $("toggleVoice").setAttribute("aria-pressed",String(state.voiceEnabled));$("toggleVoice").textContent=state.voiceEnabled?"🔈 Выключить голос":"🔊 Озвучивать ответы" }
 function activateQuestionVoice(){if(!state.voiceEnabled&&!state.voiceOptedOut){state.voiceEnabled=true;syncVoiceButton()}unlockAudio()}
-function submitQuestion(raw){if(!raw||!raw.trim())return;activateQuestionVoice();try{handleQuestion(raw)}catch(e){reply("Не удалось обработать вопрос. Попробуйте сформулировать его чуть иначе.",false);sayStatus("Не удалось обработать вопрос; можно повторить.")}}
+function submitQuestion(raw){
+ if(!raw||!raw.trim())return;
+ if(mariaWalkActive)finishMariaWalk("cancel",false);
+ mariaWalkWelcome=!mariaWalkSeen&&/^(?:привет[а-я]*|здравств[а-я]*|добрый (?:день|вечер)|доброе утро|здравия)(?: |$)/.test(norm(raw));
+ activateQuestionVoice();
+ try{handleQuestion(raw)}catch(e){mariaWalkWelcome=false;reply("Не удалось обработать вопрос. Попробуйте сформулировать его чуть иначе.",false);sayStatus("Не удалось обработать вопрос; можно повторить.")}
+}
 $("sendQuestion").addEventListener("click",()=>{const raw=$("chatQuestion").value.trim();if(!raw)return;$("chatQuestion").value="";submitQuestion(raw)});
 $("chatQuestion").addEventListener("keydown",e=>{if(e.key==="Enter")$("sendQuestion").click()});
 for(const b of document.querySelectorAll("[data-say]"))b.addEventListener("click",()=>submitQuestion(b.dataset.say));
@@ -770,6 +785,7 @@ function unlockAudio(){
  }catch{}
 }
 function stopSpeech(){
+ if(mariaWalkActive)finishMariaWalk("cancel",false);
  state.voiceRequest++;setMariaBodySpeech(false);stopSpeechRoute();setAvatarTalking(false);if(window.mariaLiveDiagnostics)setAvatarStatus(avatarReadyLabel());
  if(state.voiceAbort){state.voiceAbort.abort();state.voiceAbort=null}
  if(state.deviceWatchdog){clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0}
@@ -805,6 +821,12 @@ $("localVoice").addEventListener("click",()=>{
  else stopSpeech()
 });
 async function speak(text){
+ // R11 shortlist rendering deliberately sends written reply and spoken copy separately.
+ // Intercept the real spoken copy exactly once instead of interrupting it from reply().
+ if(mariaWalkWelcome){
+  mariaWalkWelcome=false;
+  if(!mariaWalkSeen&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){playMariaWalk(state.voiceEnabled&&text?text:null);return}
+ }
  if(!state.voiceEnabled||!text)return;
  stopSpeech();const id=state.voiceRequest;unlockAudio();sayStatus("Мария готовит ответ…");
  if(!state.localVoicePreferred&&state.deviceVoicePreferred&&speakDevice(text,id))return;
@@ -876,14 +898,103 @@ $("microphone").addEventListener("click",()=>{
  recognition.onerror=()=>{done();sayStatus("Не удалось распознать речь. Можно написать вопрос.")};
  recognition.onend=done;try{recognition.start()}catch{done()}
 });
-$("playIntro").addEventListener("click",async()=>{
- const video=$("mariaIntroVideo");
- if(!video.paused){video.pause();speechPanel.classList.remove("video-playing");$("playIntro").textContent="▶ Посмотреть приветствие";return}
- stopSpeech();video.currentTime=0;video.muted=false;
- try{await video.play();speechPanel.classList.add("video-playing");$("playIntro").textContent="■ Остановить видео"}catch{sayStatus("Видео не воспроизводится. Можно продолжить подбор текстом.")}
-});
-$("mariaIntroVideo").addEventListener("ended",()=>{speechPanel.classList.remove("video-playing");$("playIntro").textContent="▶ Посмотреть приветствие"});
-$("mariaIntroVideo").addEventListener("error",()=>{speechPanel.classList.remove("video-playing");sayStatus("Видеоприветствие недоступно — текстовый консультант работает")});
+// A recorded welcome clip is never represented as live speech or continuously walking.
+function finishMariaWalk(reason,resume){
+ if(!mariaWalkActive)return;
+ ++mariaWalkGeneration;mariaWalkActive=false;
+ if(mariaWalkTimer){clearInterval(mariaWalkTimer);mariaWalkTimer=0}
+ if(mariaWalkFrameRequest){cancelAnimationFrame(mariaWalkFrameRequest);mariaWalkFrameRequest=0}
+ const diag=window.mariaRecordedWalkDiagnostics;
+ if(diag){diag.complete=reason==="end";diag.reason=reason}
+ const video=$("mariaIntroVideo"),pending=mariaWalkPendingSpeech;mariaWalkPendingSpeech=null;
+ mariaWalkFrameMode=false;
+ try{video.pause();video.removeAttribute("src");video.load()}catch{}
+ video.hidden=false;$("mariaRecordedFrames").hidden=true;
+ $("mariaWalkOverlay").hidden=true;
+ speechPanel.classList.remove("video-playing");
+ $("playIntro").textContent="▶ Мария в движении";
+ $("walkStatus").textContent=reason==="error"?"Ролик недоступен · подбор и голос работают":reason==="end"?"Видеоприветствие завершено":"Видеоприветствие остановлено";
+ $("bodyStatus").hidden=!speechPanel.classList.contains("show-full");avatarPipDismissed=false;refreshAvatarPip();
+ if(window.mariaLiveDiagnostics)setAvatarStatus(avatarReadyLabel());
+ else setAvatarStatus("Живая мимика загрузится при озвучке");
+ if(speechPanel.classList.contains("show-full"))loadMariaBody();
+ if(resume&&pending&&state.voiceEnabled)speak(pending);
+ else if(reason!=="cancel")sayStatus(reason==="error"?"Продолжаем подбор: видеоприветствие временно недоступно":"Готова продолжить подбор, задайте вопрос")
+}
+// Only real decoded consecutive frames from the owner-approved 124-frame, 24-fps MP4.
+// A stalled native decoder is replaced once; no generated pose or fake speaking.
+async function startMariaRecordedFrames(id){
+ if(!mariaWalkActive||id!==mariaWalkGeneration||mariaWalkFrameMode)return;
+ mariaWalkFrameMode=true;
+ if(mariaWalkTimer){clearInterval(mariaWalkTimer);mariaWalkTimer=0}
+ const video=$("mariaIntroVideo"),canvas=$("mariaRecordedFrames"),ctx=canvas.getContext("2d",{alpha:false});
+ if(!ctx){finishMariaWalk("error",true);return}
+ try{video.pause();video.removeAttribute("src");video.load()}catch{}
+ $("walkStatus").textContent="Загружаются записанные кадры";
+ const diag=window.mariaRecordedWalkDiagnostics;
+ diag.mode="recorded-frames";diag.framesDrawn=0;diag.lastFrame=-1;diag.peakDecodedSheets=0;
+ const cache=new Map(),period=1000/24,active=()=>mariaWalkActive&&mariaWalkFrameMode&&id===mariaWalkGeneration;
+ function getSheet(i){
+  if(cache.has(i))return cache.get(i);
+  const p=new Promise((resolve,reject)=>{
+   const img=new Image(),timer=setTimeout(()=>{img.onload=img.onerror=null;reject(Error("recorded-frame-timeout"))},7000);
+   img.onload=()=>{clearTimeout(timer);if(img.naturalWidth!==1536||img.naturalHeight!==1120){reject(Error("recorded-frame-size"));return}resolve(img)};
+   img.onerror=()=>{clearTimeout(timer);reject(Error("recorded-frame-unavailable"))};
+   img.src="assets/maria-approved-walk-frames/frame-"+String(i+1).padStart(2,"0")+".webp"
+  });
+  // Observe prefetch failures until the sheet becomes current.
+  p.catch(()=>{});cache.set(i,p);diag.peakDecodedSheets=Math.max(diag.peakDecodedSheets,cache.size);return p
+ }
+ const failed=()=>{if(active()){cache.clear();finishMariaWalk("error",true)}};
+ async function draw(i,due,sheet){
+  if(!active()){cache.clear();return}
+  if(i>=124){cache.clear();finishMariaWalk("end",true);return}
+  const si=Math.floor(i/8),slot=i%8;
+  try{
+   if(slot===0||!sheet){
+    for(const key of cache.keys())if(key<si)cache.delete(key);
+    sheet=await getSheet(si);
+    if(!active()){cache.clear();return}
+    if(si<15)getSheet(si+1)
+   }
+   ctx.drawImage(sheet,(slot%4)*384,Math.floor(slot/4)*560,384,560,0,0,384,560);
+   if(i===0){video.hidden=true;canvas.hidden=false;$("walkStatus").textContent="Видеоприветствие · записанные кадры";diag.startedAt=performance.now()}
+   diag.framesDrawn++;diag.lastFrame=i;if(i===123)diag.finishedDrawingAt=performance.now();
+   const nextDue=Math.max(due+period,performance.now()+1);
+   const advance=t=>{if(!active()){cache.clear();return}if(t<nextDue){mariaWalkFrameRequest=requestAnimationFrame(advance);return}draw(i+1,nextDue,slot===7?null:sheet)};
+   mariaWalkFrameRequest=requestAnimationFrame(advance)
+  }catch{failed()}
+ }
+ try{const first=await getSheet(0);if(active()){getSheet(1);draw(0,performance.now(),first)}else cache.clear()}catch{failed()}
+}
+async function playMariaWalk(afterSpeech=null){
+ if(mariaWalkActive){finishMariaWalk("skip",true);return}
+ mariaWalkSeen=true;stopSpeech();
+ const video=$("mariaIntroVideo"),id=++mariaWalkGeneration;
+ mariaWalkActive=true;mariaWalkFrameMode=false;mariaWalkPendingSpeech=afterSpeech;avatarPipDismissed=false;
+ setPortraitFull(true,false);$("mariaWalkOverlay").hidden=false;refreshAvatarPip();
+ $("playIntro").textContent="■ Пропустить видео";
+ $("walkStatus").hidden=false;$("walkStatus").textContent="Загружается видеоприветствие";
+ setAvatarStatus("Записанный ролик · без звука");sayStatus("Мария показывает видеоприветствие без озвучки");
+ $("mariaRecordedFrames").hidden=true;video.hidden=false;
+ video.muted=true;video.defaultMuted=true;video.volume=0;video.loop=false;video.playsInline=true;
+ window.mariaRecordedWalkDiagnostics={mode:"native",nativeLast:0,framesDrawn:0,complete:false,reason:null};
+ let last=0,lastAt=performance.now(),startAt=lastAt;
+ video.src=video.dataset.walkSrc;
+ mariaWalkTimer=setInterval(()=>{
+  if(!mariaWalkActive||id!==mariaWalkGeneration||mariaWalkFrameMode)return;
+  const now=performance.now(),t=video.currentTime;
+  if(t>last+.035){last=t;lastAt=now;window.mariaRecordedWalkDiagnostics.nativeLast=t}
+  if((video.readyState>=2&&now-lastAt>900)||now-lastAt>5000)startMariaRecordedFrames(id)
+ },200);
+ try{await video.play()}catch{if(id===mariaWalkGeneration)startMariaRecordedFrames(id)}
+}
+$("playIntro").addEventListener("click",()=>{if(mariaWalkActive)finishMariaWalk("skip",true);else playMariaWalk()});
+$("mariaWalkSkip").addEventListener("click",()=>finishMariaWalk("skip",true));
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&mariaWalkActive)finishMariaWalk("skip",true)});
+$("mariaIntroVideo").addEventListener("playing",()=>{if(mariaWalkActive&&!mariaWalkFrameMode)$("walkStatus").textContent="Видеоприветствие · записанная сцена"});
+$("mariaIntroVideo").addEventListener("ended",()=>{if(mariaWalkActive&&!mariaWalkFrameMode){window.mariaRecordedWalkDiagnostics.nativeLast=$("mariaIntroVideo").currentTime;finishMariaWalk("end",true)}});
+$("mariaIntroVideo").addEventListener("error",()=>{if(mariaWalkActive&&!mariaWalkFrameMode)startMariaRecordedFrames(mariaWalkGeneration)});
 let pendingShowroomContext=null;
 function importShowroomSelection(input){
  if(!input||typeof input!=="object")return;
