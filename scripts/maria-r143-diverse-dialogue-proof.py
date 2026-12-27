@@ -40,13 +40,17 @@ with sync_playwright() as pw:
   assert four["active"]=="floor",four
   five=ask(p,"Покажи другие варианты пола");assert_list(five,"floor",seen)
   assert first["speech"]!=second["speech"]!=third["speech"] and "Для пола" in first["speech"] and "Для стен" in second["speech"],(first["speech"],second["speech"])
+  assert not re.search(r"[A-Za-z0-9]",first["speech"]+second["speech"]),(first["speech"],second["speech"])
+  sized=ask(p,"Подбери для стен плитку формата 600 на 600 мм")
+  assert sized["items"] and all(re.search(r"600\s*[×xх]\s*600",x["format"]) for x in sized["items"]),sized
+  assert "шестьсот на шестьсот миллиметров" in sized["speech"],sized
   # Explicit named product still resolves even after it was shown.
   exact=first["items"][0]["name"];named=ask(p,"Покажи "+exact)
-  assert any(x["name"]==exact for x in named["items"]) or p.evaluate("window.mariaApp.state.selected.floor?.name")==exact,named
+  assert any(x["name"]==exact for x in named["items"]) or p.evaluate("window.mariaApp.state.selected.floor?.name||window.mariaApp.state.selected.wall?.name")==exact,named
   p.screenshot(path=str(out/f"{engine}-catalogue.png"))
   print("SURFACE_DIVERSITY_HISTORY_PASS",engine,json.dumps({"floor":first,"wall":second,"other_wall":third,"other_floor":four,"next_floor":five,"unique_seen":len(seen)},ensure_ascii=False),flush=True)
   if engine=="chromium":
-   for label,phrase in [("floor",first["speech"]),("wall",second["speech"])]:
+   for label,phrase in [("floor",first["speech"]),("wall",second["speech"]),("size",sized["speech"])]:
     result=p.evaluate("""async(text)=>{const {synthesizeMariaVoice}=await import('./assets/maria-voice/voice-local.js?v=20261227-local-r1');const a=await synthesizeMariaVoice(text);return {audio:a.audio,engine:a.engine,samples:a.samples,rate:a.sampleRate,peak:a.peak,diag:window.mariaLocalVoiceDiagnostics}}""",phrase)
     audio=base64.b64decode(result.pop("audio"));wf=wave.open(io.BytesIO(audio));assert wf.getframerate()==24000 and wf.getnchannels()==1 and wf.getnframes()==result["samples"] and result["peak"]>.02 and result["engine"]=="tiny-voca-ru" and result["diag"]["modelRevision"]=="406538817cc365e55b6571c12b81ca74e4cb878c"
     (out/f"actual-new-{label}.wav").write_bytes(audio);(out/f"actual-new-{label}.txt").write_text(phrase,encoding="utf8")

@@ -582,12 +582,23 @@ function showRecommendations(items,intro,target=null,pref={},options={}){
  const names=state.shortlist.map((p,i)=>(i+1)+". "+p.brand+" · "+p.name+" ("+(p.format||"формат уточняется")+")");
  const warning=recommendationContext(target,pref,options.starter,state.shortlist);
  const next=target?"Какой вариант примерим "+surfaceAction(target)+"? Можно назвать номер или попросить другой оттенок.":"Что подбираем сначала: пол или стены? Можно выбрать номер либо назвать комнату, оттенок и размер.";
- const shown=state.shortlist.slice(0,2).map(p=>pref.format?spokenProductSize(p):spokenProductName(p));
+ const toneOfName=p=>{
+  const n=norm(p.name);
+  const labels=[[/крем|(?:^| )cream(?: |$)/,"кремовый"],[/беж|(?:^| )beige(?: |$)/,"бежевый"],[/бел|(?:^| )(?:white|bianco)(?: |$)/,"белый"],[/сер[а-я]*|(?:^| )(?:grey|gray|grigio)(?: |$)/,"серый"],[/черн|(?:^| )(?:black|nero)(?: |$)/,"чёрный"],[/кофейн|(?:^| )coffee(?: |$)/,"кофейный"],[/син[а-я]*|(?:^| )blue(?: |$)/,"синий"],[/розов|(?:^| )pink(?: |$)/,"розовый"],[/зел[а-я]*|(?:^| )green(?: |$)/,"зелёный"],[/светл|(?:^| )light(?: |$)/,"светлый"],[/темн|(?:^| )dark(?: |$)/,"тёмный"]];
+  return labels.find(([re])=>re.test(n))?.[1]||null
+ };
  reply(intro+"\n"+names.join("\n")+(warning?"\n"+warning.trim():"")+"\n"+next,false);
- // Explicitly pronounce the format, not the digits embedded in an article.
+ // Product names, SKUs and finish discrepancies remain exact in the cards.
+ // Russian speech refers to visible card order and literal colour words only.
+ const count=state.shortlist.length,one=toneOfName(state.shortlist[0]),two=count>1?toneOfName(state.shortlist[1]):null;
+ const isNew=/другие|ещ[её]|ещё не показывала/i.test(intro);
  const greeting=/^Здравствуйте/i.test(intro)?"Здравствуйте! Я Мария. ":"";
- const question=target?"Какой вариант примерим "+surfaceAction(target)+"?":"Что подбираем сначала: пол или стены?";
- const where=target==="floor"?"Для пола":target==="wall"?"Для стен":"Для начала";const caveat=target==="floor"?"Для пола нужно подтвердить пригодность. ":state.shortlist.some(p=>finishEvidence(p).conflict)?"Тип поверхности уточним. ":"";const isNew=/другие|ещ[её]|ещё не показывала/i.test(intro);const opening=isNew?"Хорошо, покажу другие. ":greeting;const phrase=target==="floor"?"Для пола я бы начала с ":target==="wall"?"Для стен посмотрите ":where+" предлагаю ";const spoken=opening+phrase+shown.join(" и ")+". "+(state.shortlist.length>2?"Ещё варианты на экране. ":"")+caveat+question;
+ const firstSentence=isNew?"Вот другие коллекции. ":target==="floor"?"Для пола я собрала отдельные варианты. ":target==="wall"?"Для стен — отдельная подборка. ":"Покажу несколько коллекций. ";
+ const colours=one&&two&&one!==two?"По названиям первый вариант — "+one+", второй — "+two+". ":one?"Первый вариант по названию — "+one+". ":"";
+ const size=pref.format&&state.shortlist[0].format?"Формат — "+state.shortlist[0].format+". ":"";
+ const caveat=target==="floor"?(state.roomName==="ванной"?"Пригодность для мокрого пола уточним. ":"Пригодность для пола ещё нужно проверить. "):"";
+ const question=target?"Какой "+(count===1?"вариант":"из вариантов")+" примерим "+surfaceAction(target)+"?":"С чего начнём: с пола или стен?";
+ const spoken=greeting+firstSentence+colours+size+caveat+question;
  state.catalogFocus=state.shortlist.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();switchTo("catalogSection");showMariaQuickOffer(state.shortlist);
  // A new meaningful offer gets exactly one reuse of the owner-approved muted
  // recording. Cards stay usable; real voice begins after the recording.
