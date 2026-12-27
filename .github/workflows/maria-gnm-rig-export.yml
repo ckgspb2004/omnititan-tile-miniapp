@@ -35,7 +35,7 @@ jobs:
           test "$(git hash-object assets/maria-alex-approved-20261227.webp)" = a0b6d1ba8e904dfcfc238011e6ffa22aceb48ba1
           test "$(git -C upstream-gnm rev-parse HEAD)" = 69a73d4e70c0daacdb2af9e71cc8e52260868781
           python -m pip install --no-cache-dir "./upstream-gnm[predict-all]"
-      - name: Capture actual fitted vertices and full anatomical expression rig
+      - name: Capture actual fitted vertices
         run: |
           export XDG_CACHE_HOME="$RUNNER_TEMP/gnm-cache"
           export GNM_CACHE_DIR="$RUNNER_TEMP/gnm-cache"
@@ -48,8 +48,20 @@ jobs:
           PY
           python tests/maria_gnm_prepare_export.py upstream-gnm "$GNM_EXPORT_DIR"
           /usr/bin/time -f "GNM_RIG_FIT_ELAPSED_SEC %e MAX_RSS_KB %M" timeout 720 python "$GNM_EXPORT_DIR/fit_export.py" --input="$RUNNER_TEMP/approved-maria.png" --output="$RUNNER_TEMP/fit.png" --landmark_preset=edge_xxs
+      - name: Retarget named expression offsets through original anatomical head model
+        run: |
+          export XDG_CACHE_HOME="$RUNNER_TEMP/gnm-cache" GNM_CACHE_DIR="$RUNNER_TEMP/gnm-cache" GNM_PREDICTION_CACHE_DIR="$RUNNER_TEMP/gnm-cache/prediction"
+          export GNM_EXPORT_DIR="$RUNNER_TEMP/gnm-export"
           python tests/maria_gnm_export_openxr.py "$GNM_EXPORT_DIR"
           cp upstream-gnm/LICENSE "$GNM_EXPORT_DIR/LICENSE-GNM"
+      - name: Preserve exact intermediate numerical fit if conversion failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maria-gnm-fit-intermediate-dev-only
+          path: ${{ runner.temp }}/gnm-export/fit-numeric.npz
+          if-no-files-found: warn
+          retention-days: 1
       - name: Preserve only numeric development rig for visual QA, no photo/audio or final publication
         uses: actions/upload-artifact@v4
         with:
