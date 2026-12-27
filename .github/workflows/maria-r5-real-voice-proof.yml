@@ -1,0 +1,30 @@
+name: Maria one real external Russian voice boundary
+on:
+  push:
+    branches: [maria-r5-public-proof-20261227]
+    paths: ['.github/workflows/maria-r5-real-voice-proof.yml']
+permissions:
+  contents: read
+jobs:
+  speech:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Single short synthetic phrase through existing production voice endpoint
+        run: |
+          python3 - <<'PY'
+          import urllib.request,urllib.error,time,json,base64,wave,io,hashlib
+          url='https://ageart.com.ru/omnititan-maria/api/maria/speech'
+          req=urllib.request.Request(url,data=json.dumps({'text':'Здравствуйте. Я Мария.'},ensure_ascii=False).encode(),headers={'Origin':'https://ckgspb2004.github.io','Content-Type':'application/json','User-Agent':'Mozilla/5.0'},method='POST')
+          t=time.monotonic()
+          try:
+           with urllib.request.urlopen(req,timeout=40) as r:
+            d=json.loads(r.read(2*1024*1024));b=base64.b64decode(d['audio'],validate=True)
+            assert r.headers.get('Access-Control-Allow-Origin')=='https://ckgspb2004.github.io'
+            with wave.open(io.BytesIO(b)) as w:print('R5_REAL_EXTERNAL_VOICE_PASS',r.status,'seconds',round(time.monotonic()-t,3),'rate',w.getframerate(),'duration',round(w.getnframes()/w.getframerate(),3),'cues',len(d['cues']))
+          except urllib.error.HTTPError as e:
+           body=e.read(4096);kind='backend_synthesis_failed' if b'Speech synthesis failed' in body else 'backend_origin_denied' if b'Origin not allowed' in body else 'proxy_plain_bad_gateway' if e.code==502 and e.headers.get_content_type()=='text/plain' else 'other'
+           print('R5_REAL_EXTERNAL_VOICE_FAIL',e.code,'seconds',round(time.monotonic()-t,3),'kind',kind,'type',e.headers.get_content_type(),'server',e.headers.get('Server','')[:80],'cors',e.headers.get('Access-Control-Allow-Origin')=='https://ckgspb2004.github.io')
+          except Exception as e:print('R5_REAL_EXTERNAL_VOICE_ERROR',type(e).__name__,'seconds',round(time.monotonic()-t,3))
+          print('ONE_UNIQUE_POST_NO_PAID_PROVIDER_NO_CUSTOMER_DATA')
+          PY
