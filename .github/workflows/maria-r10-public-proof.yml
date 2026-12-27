@@ -1,0 +1,31 @@
+name: Maria R10 direct public mobile WebKit exact version
+on:
+  push:
+    branches: [maria-r10-direct-public-qa-20261227]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/maria-r10-public-proof.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright pillow numpy
+          python -m playwright install --with-deps webkit
+          python scripts/maria-r10-public-proof.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-r10-direct-public-mobile-proof
+          path: r10-public-proof
+          retention-days: 1
+          if-no-files-found: error
