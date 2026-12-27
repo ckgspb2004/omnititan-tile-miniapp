@@ -23,6 +23,13 @@
 #bodyStatus{display:block;font-size:11px;color:#afd8ed;line-height:1.4}
 .portrait-stage.show-full{height:clamp(430px,57vh,500px)}
 #mariaBodyCanvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:0}
-.portrait-box.is-pip #mariaBodyCanvas,.portrait-box.video-playing #mariaBodyCanvas,.portrait-box:not(.show-full) #mariaBodyCanvas{display:none!important}
+.portrait-box.video-playing #mariaBodyCanvas,.portrait-box:not(.show-full) #mariaBodyCanvas{display:none!important}
 @media(max-width:790px){.portrait-stage.show-full{height:clamp(380px,65vh,500px)}}
 @media(max-height:540px){.portrait-stage.show-full{height:min(420px,72vh)}}
+
+/* Full-height selection is respected in floating mobile view; no close-up override. */
+@media(max-width:790px){
+ .portrait-box.is-pip.show-full{width:min(52vw,210px,34vh)!important;height:auto!important;aspect-ratio:720/1047;right:10px;top:max(8px,env(safe-area-inset-top));}
+ .portrait-box.is-pip.show-full #mariaPortrait,.portrait-box.is-pip.show-full #mariaLiveCanvas,.portrait-box.is-pip.show-full #mariaBodyCanvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;object-fit:contain!important;object-position:center!important;aspect-ratio:auto}
+ .portrait-box.is-pip.show-full .avatar-pip-close{width:28px;height:28px;right:5px;top:5px;line-height:20px}
+}
