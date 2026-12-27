@@ -52,7 +52,7 @@ function stop(){
 }
 function connect(source){
  if(!lip||!ctx)throw Error('AVATAR_NOT_PREPARED');
- stop();lip.start();source.connect(lip.input);lip.output.connect(ctx.destination);const token={source};active=token;canvas.dataset.live='speaking';
+ stop();lip.start();try{source.connect(lip.input);lip.output.connect(ctx.destination)}catch(e){try{source.disconnect(lip.input)}catch{}try{lip.output.disconnect(ctx.destination)}catch{}try{lip.halt()}catch{}throw e}const token={source};active=token;canvas.dataset.live='speaking';
  function loop(){if(active!==token)return;const w=lip.weights();if(w){arkit(w,lip.names);stats.audioFrames++}render();raf=requestAnimationFrame(loop)}
  raf=requestAnimationFrame(loop);
  return {delay:lip.delay||0,stop:()=>{if(active===token)stop()}};
