@@ -84,3 +84,8 @@
 #mariaWalkOverlay.is-inline.is-mini .maria-walk-card{width:100%;height:100%;pointer-events:none}
 #mariaWalkOverlay.is-inline.is-mini .maria-walk-actions{pointer-events:auto}
 #mariaWalkOverlay.is-inline .maria-walk-top>span{font-size:10px}
+
+/* A body-root overlay avoids iOS containing-block clipping from the portrait.
+   Explicit visual-viewport coordinates apply both inline-sized and compact. */
+#mariaWalkOverlay.is-inline,#mariaWalkOverlay.is-inline.is-mini{position:fixed!important;inset:auto!important;left:var(--maria-walk-x,8px)!important;top:var(--maria-walk-y,8px)!important;width:var(--maria-walk-w,150px)!important;height:var(--maria-walk-h,225px)!important;max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;z-index:1100!important;pointer-events:none}
+#mariaWalkOverlay.is-inline .maria-walk-actions{pointer-events:auto}
