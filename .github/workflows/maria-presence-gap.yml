@@ -2,7 +2,7 @@ name: Maria actual mobile presence visibility
 on:
   push:
     branches: [maria-presence-gap-20261227]
-    paths: ['.github/workflows/maria-presence-gap.yml']
+    paths: ['.github/workflows/maria-presence-gap.yml','tests/maria-presence-gap.cjs']
 permissions:
   contents: read
 jobs:
