@@ -1,0 +1,19 @@
+{
+  "repository": "egnch/tiny-voca-ru",
+  "revision": "406538817cc365e55b6571c12b81ca74e4cb878c",
+  "license": "apache-2.0",
+  "files": {
+    "onnx/model.onnx": {
+      "bytes": 21398935,
+      "sha256": "52427c7cba5cd0ae92634d93fd52ed7fb42935617bb3393f0d89a9d069210f42"
+    },
+    "onnx/model.json": {
+      "bytes": 928,
+      "sha256": "7d2e5e81352cc4bf84dad569dc52ce5d1e444e3010685564bdb68b38c68d5ee7"
+    },
+    "onnx/omograph.onnx": {
+      "bytes": 10517401,
+      "sha256": "420bb1c83a5c3b5de01692fc7f73be333c6ffb181c30fe32b42294ebaa205b7d"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+tiny-voca-ru v0.2.3, Apache-2.0, upstream https://github.com/yilbegan/tiny-voca-ru/tree/ce5da767253437bc7dba4c1bf1d6cfc11091b865
+Model egnch/tiny-voca-ru revision 406538817cc365e55b6571c12b81ca74e4cb878c, Apache-2.0.
+Dataset CC BY 4.0: https://huggingface.co/datasets/egnch/tiny-voca-ru-dataset (Evgeniy Chetvertkov; synthetic voices).
+Worker derived from upstream; solely same-origin runtime paths and cache namespace modified.
+Pyodide 0.26.4, MPL-2.0, unmodified, corresponding source: https://github.com/pyodide/pyodide/tree/0.26.4
+ONNX Runtime Web 1.20.1, MIT with notices, unmodified, corresponding source: https://github.com/microsoft/onnxruntime/tree/v1.20.1
