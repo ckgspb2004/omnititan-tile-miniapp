@@ -70,7 +70,7 @@ let mariaWalkActive=false,mariaWalkSeen=false,mariaWalkWelcome=false,mariaWalkPe
 let mariaBody=null,mariaBodyCanvas=null,mariaBodyGeneration=0,mariaBodyLoading=null,mariaBodySpeech=false,mariaBodyTimer=0;
 function setAvatarStatus(text){$("avatarStatus").textContent=mariaPresenceEnabled&&(mariaWalkPersistent||mariaPresenceLoop)?"Записанное движение · живой голос отдельно":text}
 function setAvatarTalking(talking){avatarTalking=talking;if(!talking)avatarPipDismissed=false;refreshAvatarPip()}
-function refreshAvatarPip(){const recorded=mariaWalkActive||Boolean(mariaPresenceLoop);const pip=avatarTalking&&!recorded&&!avatarInView&&!avatarPipDismissed&&window.matchMedia("(max-width:790px)").matches;speechPanel.classList.toggle("is-pip",pip);$("avatarPipClose").hidden=!pip;const overlay=$("mariaWalkOverlay");overlay?.classList.toggle("is-mini",recorded&&mariaWalkInline&&!avatarInView);syncMariaBodyMotion()}
+function refreshAvatarPip(){const recorded=mariaWalkActive||Boolean(mariaPresenceLoop);const pip=avatarTalking&&!recorded&&!avatarInView&&!avatarPipDismissed&&window.matchMedia("(max-width:790px)").matches;speechPanel.classList.toggle("is-pip",pip);$("avatarPipClose").hidden=!pip;layoutMariaWalk();syncMariaBodyMotion()}
 function bodyStatus(text){const el=$("bodyStatus");if(el)el.textContent=text}
 function syncMariaBodyMotion(){
  if(!mariaBody)return;
@@ -1032,12 +1032,31 @@ function setMariaWalkProgress(text,brief=text){
  if(overlay)overlay.textContent=text;
  if(quick)quick.textContent=brief;
 }
+// Keep the real media element at the body root for the entire recording.
+// A fixed child of a transformed/backdrop-filtered portrait can be clipped on
+// iOS. Position from the current visual viewport rather than a 45% visibility
+// heuristic; never display a half-offscreen full-height recording.
+let mariaWalkLayoutFrame=0;
+function layoutMariaWalk(){
+ const overlay=$("mariaWalkOverlay"),portrait=$("portraitStage");if(!overlay||!portrait||!mariaWalkInline)return;
+ const v=window.visualViewport,vx=v?.offsetLeft||0,vy=v?.offsetTop||0,vw=v?.width||innerWidth,vh=v?.height||innerHeight;
+ const safe=8,r=portrait.getBoundingClientRect();
+ const fits=r.top>=vy+safe&&r.left>=vx+safe&&r.bottom<=vy+vh-safe&&r.right<=vx+vw-safe;
+ const w=fits?r.width:Math.min(vw*.42,168,Math.max(72,vw-2*safe)),h=fits?r.height:Math.min(vh*.48,255,Math.max(80,vh-2*safe));
+ const x=fits?r.left:vx+vw-w-safe,y=fits?r.top:vy+safe;
+ overlay.classList.toggle("is-mini",!fits);
+ overlay.style.setProperty("--maria-walk-x",Math.round(x)+"px");overlay.style.setProperty("--maria-walk-y",Math.round(y)+"px");
+ overlay.style.setProperty("--maria-walk-w",Math.floor(w)+"px");overlay.style.setProperty("--maria-walk-h",Math.floor(h)+"px")
+}
+function scheduleMariaWalkLayout(){if(mariaWalkLayoutFrame)return;mariaWalkLayoutFrame=requestAnimationFrame(()=>{mariaWalkLayoutFrame=0;layoutMariaWalk()})}
+window.addEventListener("scroll",scheduleMariaWalkLayout,{passive:true,capture:true});window.addEventListener("resize",scheduleMariaWalkLayout,{passive:true});
+window.visualViewport?.addEventListener("resize",scheduleMariaWalkLayout,{passive:true});window.visualViewport?.addEventListener("scroll",scheduleMariaWalkLayout,{passive:true});
 function setMariaWalkPresentation(inline){
  const overlay=$("mariaWalkOverlay");if(!overlay)return;
+ if(overlay.parentElement!==mariaWalkHome)mariaWalkHome?.append(overlay);
  mariaWalkInline=inline;overlay.classList.toggle("is-inline",inline);
- if(inline){overlay.setAttribute("role","region");overlay.removeAttribute("aria-modal");$("portraitStage").append(overlay)}
- else{overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");mariaWalkHome?.append(overlay)}
- overlay.classList.remove("is-mini")
+ if(inline){overlay.setAttribute("role","region");overlay.removeAttribute("aria-modal");layoutMariaWalk()}
+ else{overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.classList.remove("is-mini");for(const k of ["x","y","w","h"])overlay.style.removeProperty("--maria-walk-"+k)}
 }
 function syncMariaMotionButtons(){
  const active=mariaPresenceEnabled;
