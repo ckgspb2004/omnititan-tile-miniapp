@@ -1,0 +1,121 @@
+name: Isolated Russian offline speech recognition proof
+on:
+  push:
+    branches: [russian-stt-proof]
+    paths: ['.github/workflows/russian-stt-proof.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 52135879869
+          github-token: ${{ github.token }}
+          name: tiny-voca-verified-audio-samples
+          path: audio
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify public synthetic WAVs and fetch official Vosk
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' 'b470973d5bb7d8be430027c241e55ade95a41550f3b4d64c67f07d3c19e4670c' audio/sample-female-1.wav 'bca69976d7ffd552119cc62474d76870e533f0ec4698c405acce577f784841f5' audio/sample-female-2.wav 'df40f294f9192f2b193ac4ec931b22e689f96c4ffca10c73e2408552ac956577' audio/sample-female-3.wav '884f78802bd8d5fa9399834747acf6e7337703acb92de86b96541aea92364150' audio/browser-webkit.wav | sha256sum -c -
+          python -m pip download --no-deps --only-binary=:all: --index-url https://pypi.org/simple --dest wheels vosk==0.3.45
+          printf '%s  %s\n' '25e025093c4399d7278f543568ed8cc5460ac3a4bf48c23673ace1e25d26619f' wheels/vosk-0.3.45-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64.whl | sha256sum -c -
+          python -m pip install --index-url https://pypi.org/simple wheels/*.whl
+          python -m pip freeze > dependencies.txt
+          curl --fail --silent --show-error --proto '=https' --max-time 120 --max-filesize 60000000 -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
+          sha256sum model.zip
+          python - <<'PY'
+          from pathlib import PurePosixPath
+          import stat,zipfile
+          with zipfile.ZipFile("model.zip") as z:
+              assert sum(x.file_size for x in z.infolist()) < 200_000_000
+              for x in z.infolist():
+                  p=PurePosixPath(x.filename)
+                  assert not p.is_absolute() and ".." not in p.parts and p.parts[0]=="vosk-model-small-ru-0.22"
+                  assert not stat.S_ISLNK(x.external_attr >> 16)
+              z.extractall("model")
+          PY
+          command -v ffmpeg
+      - name: Actual offline recognition on 2 CPU cores
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence pcm
+          for f in audio/sample-female-{1,2,3}.wav audio/browser-webkit.wav; do
+            ffmpeg -nostdin -v error -i "$f" -ar 16000 -ac 1 -c:a pcm_s16le "pcm/$(basename "$f")"
+          done
+          cp dependencies.txt evidence/
+          sha256sum model.zip > evidence/model-sha256.txt
+          /usr/bin/time -v python - <<'PY'
+          import hashlib, json, os, re, resource, time, wave
+          from pathlib import Path
+          from vosk import Model, KaldiRecognizer, SetLogLevel
+          os.sched_setaffinity(0, sorted(os.sched_getaffinity(0))[:2])
+          SetLogLevel(-1)
+          expected={
+              "sample-female-1.wav":"Здравствуйте! Я помогу подобрать керамогранит для вашего интерьера.",
+              "sample-female-2.wav":"Какой цвет плитки вы предпочитаете? Светлый бежевый или серый?",
+              "sample-female-3.wav":"Для ванной комнаты потребуется двенадцать квадратных метров плитки. Давайте подберём подходящий вариант.",
+              "browser-webkit.wav":"Здравствуйте! Я помогу подобрать керамогранит для вашего интерьера.",
+          }
+          def words(s):
+              return re.findall(r"[а-я]+",s.lower().replace("ё","е"))
+          def edit(a,b):
+              row=list(range(len(b)+1))
+              for i,x in enumerate(a,1):
+                  nxt=[i]
+                  for j,y in enumerate(b,1):
+                      nxt.append(min(row[j]+1,nxt[-1]+1,row[j-1]+(x!=y)))
+                  row=nxt
+              return row[-1]
+          t=time.monotonic()
+          model=Model("model/vosk-model-small-ru-0.22")
+          load=time.monotonic()-t
+          samples=[]
+          for name,ref in expected.items():
+              t=time.monotonic()
+              pieces=[]
+              r=KaldiRecognizer(model,16000)
+              r.SetWords(True)
+              with wave.open(str(Path("pcm")/name),"rb") as f:
+                  assert (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getcomptype())==(1,2,16000,"NONE")
+                  seconds=f.getnframes()/16000
+                  assert 0<seconds<=20
+                  while data:=f.readframes(4000):
+                      if r.AcceptWaveform(data): pieces.append(json.loads(r.Result()))
+                  pieces.append(json.loads(r.FinalResult()))
+              elapsed=time.monotonic()-t
+              recognized=" ".join(x.get("text","") for x in pieces).strip()
+              a,b=words(ref),words(recognized)
+              errors=edit(a,b)
+              s=dict(file=name,reference=ref,recognized=recognized,expected_words=len(a),word_errors=errors,wer=errors/len(a),
+                     seconds=seconds,elapsed_seconds=elapsed,rtf=elapsed/seconds,
+                     sha256=hashlib.sha256((Path("pcm")/name).read_bytes()).hexdigest(),
+                     words=[w for p in pieces for w in p.get("result",[])])
+              samples.append(s)
+              print("ACTUAL_STT",json.dumps({k:v for k,v in s.items() if k!="words"},ensure_ascii=False))
+          wer=sum(s["word_errors"] for s in samples)/sum(s["expected_words"] for s in samples)
+          rss=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+          proof=dict(vosk_version="0.3.45",model="vosk-model-small-ru-0.22",model_sha256=hashlib.sha256(Path("model.zip").read_bytes()).hexdigest(),
+                     model_load_seconds=load,max_rss_kib=rss,cpu_affinity=len(os.sched_getaffinity(0)),aggregate_wer=wer,
+                     samples=samples,nonempty_all=all(s["recognized"] for s in samples),
+                     quality_candidate=wer<=.20 and all(s["wer"]<=.35 for s in samples) and max(s["rtf"] for s in samples)<1 and rss<=524288,
+                     limitations="Synthetic clean test only; no live microphone, user audio, Telegram, VPS, or commercial quality proof")
+          Path("evidence/results.json").write_text(json.dumps(proof,ensure_ascii=False,indent=2))
+          print("STT_SUMMARY",json.dumps({k:v for k,v in proof.items() if k!="samples"},ensure_ascii=False))
+          assert proof["nonempty_all"]
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: russian-stt-synthetic-proof
+          path: evidence
+          retention-days: 1
+          if-no-files-found: warn
