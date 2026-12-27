@@ -1,0 +1,50 @@
+name: Maria public r5 genuine voice and face integration
+on:
+  push:
+    branches: [maria-r5-public-proof-20261227]
+    paths: ['.github/workflows/maria-r5-real-browser.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps webkit
+      - name: Warm with harmless local fixture then one actual browser speech
+        run: |
+          node <<'JS'
+          const {webkit}=require('playwright');
+          const assert=require('node:assert/strict');
+          const rate=22050,n=rate,buf=Buffer.alloc(44+n*2);
+          buf.write('RIFF',0);buf.writeUInt32LE(buf.length-8,4);buf.write('WAVEfmt ',8);buf.writeUInt32LE(16,16);buf.writeUInt16LE(1,20);buf.writeUInt16LE(1,22);buf.writeUInt32LE(rate,24);buf.writeUInt32LE(rate*2,28);buf.writeUInt16LE(2,32);buf.writeUInt16LE(16,34);buf.write('data',36);buf.writeUInt32LE(n*2,40);
+          for(let i=0;i<n;i++)buf.writeInt16LE(Math.round(1500*Math.sin(i*2*Math.PI*170/rate)),44+i*2);
+          (async()=>{
+            const browser=await webkit.launch({headless:true});
+            try{
+              const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3});
+              const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+              let mockCalls=0;
+              const pattern='**/api/maria/speech';
+              await page.route(pattern,r=>{mockCalls++;return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({audio:buf.toString('base64'),mime:'audio/wav',duration:1,cues:Array.from({length:25},(_,i)=>({time:i*.04,open:.4}))})})});
+              const r=await page.goto('https://ckgspb2004.github.io/omnititan-tile-miniapp/maria.html?v=20261227-r5',{waitUntil:'domcontentloaded',timeout:30000});
+              assert.equal(r.status(),200);await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===193,{},{timeout:40000});
+              await page.locator('#chatQuestion').fill('Привет');await page.locator('#sendQuestion').click();
+              await page.waitForFunction(()=>window.mariaLiveDiagnostics?.stats&&document.querySelector('#mariaLiveCanvas')?.dataset.live==='idle',{},{timeout:55000});
+              assert.equal(mockCalls,1);await page.unroute(pattern);
+              const frames=await page.evaluate(()=>window.mariaLiveDiagnostics.stats.audioFrames);
+              const responses=[];
+              page.on('response',res=>{if(res.request().method()==='POST'&&res.url().includes('/api/maria/speech'))responses.push(res.status())});
+              await page.locator('#chatQuestion').fill('Здравствуйте');await page.locator('#sendQuestion').click();
+              await page.waitForFunction(v=>window.mariaLiveDiagnostics.stats.audioFrames>v+10,frames,{timeout:35000});
+              await page.waitForFunction(()=>document.querySelector('#voiceStatus').textContent.includes('Ответ завершён'),{},{timeout:35000});
+              const result=await page.evaluate(()=>({frames:window.mariaLiveDiagnostics.stats.audioFrames,deviceFallback:window.mariaApp.state.deviceVoicePreferred,gl:window.mariaLiveDiagnostics.gl().error,voiceStatus:document.querySelector('#voiceStatus').textContent}));
+              assert.deepEqual(responses,[200]);assert(!result.deviceFallback);assert.equal(result.gl,0);assert.equal(errors.length,0,errors.join(' | '));
+              console.log('R5_REAL_PUBLIC_MOBILE_WEBKIT_AUDIO_FACE_PASS',JSON.stringify({additionalAudioFrames:result.frames-frames,voiceStatus:result.voiceStatus,post:responses}));
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
