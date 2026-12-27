@@ -3,17 +3,11 @@ import base64, io, json, time, urllib.request, wave
 import numpy as np
 from callable_lipsync import LipSync, Arkit
 
-URL = "https://ageart.com.ru/omnititan-maria/api/maria/speech"
-TEXT = "Мама, папа, Вера. Плитка для пола и стены. Выберите образец."
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
-req = urllib.request.Request(URL, data=json.dumps({"text":TEXT}).encode("utf-8"),
-       headers={"Content-Type":"application/json","Origin":"https://ageart.com.ru"}, method="POST")
-with urllib.request.build_opener(NoRedirect).open(req, timeout=25) as response:
-    assert response.status == 200
-    payload = json.loads(response.read(2_000_001))
-raw = base64.b64decode(payload["audio"], validate=True)
+import os
+from pathlib import Path
+# Hosted TTS endpoint denied access (403). Do not retry/bypass; use local synthetic Russian fixture.
+fixture=Path(os.environ["RUSSIAN_TEST_WAV"])
+raw=fixture.read_bytes()
 assert 0 < len(raw) < 2_000_000
 with wave.open(io.BytesIO(raw), "rb") as w:
     assert w.getnchannels() == 1 and w.getsampwidth() == 2 and w.getcomptype() == "NONE"
@@ -22,7 +16,7 @@ assert 8000 <= rate <= 48000 and 1.0 < len(data)/rate < 15.0
 target=np.interp(np.arange(int(len(data)*16000/rate))*rate/16000,np.arange(len(data)),data).astype(np.float32)
 audio=np.concatenate([np.zeros(12800,dtype=np.float32),target,np.zeros(12800,dtype=np.float32)])
 assert np.max(np.abs(audio))>0.01
-print("APPROVED_LOCAL_TTS_RUSSIAN_FIXTURE",json.dumps({"rate":rate,"seconds":round(len(data)/rate,3),"no_customer_data":True}))
+print("LOCAL_SYNTHETIC_RUSSIAN_FIXTURE_NOT_MARIA_VOICE",json.dumps({"rate":rate,"seconds":round(len(data)/rate,3),"no_customer_data":True}))
 for size in ("nano","tiny"):
     model= LipSync(size)
     converter=Arkit(size)
@@ -43,5 +37,5 @@ for size in ("nano","tiny"):
     assert jaw_range>0.05 and funnel_range>0.005
     rt_factor=(len(audio)/16000)/sum(elapsed)
     assert rt_factor>1.0
-    print("AUDIO_MOTION_COMPONENT_PASS",json.dumps({"model":size,"frames":len(motion),"audio_seconds":round(len(audio)/16000,3),"audio_to_motion_realtime_factor":round(rt_factor,2),"p95_chunk_ms":round(float(np.percentile(elapsed,95))*1000,2),"jaw_range":round(jaw_range,4),"mouth_funnel_range":round(funnel_range,4),"not_identity_not_russian_visual_QA":True}))
+    print("AUDIO_MOTION_COMPONENT_PASS",json.dumps({"model":size,"frames":len(motion),"audio_seconds":round(len(audio)/16000,3),"audio_to_motion_realtime_factor":round(rt_factor,2),"p95_chunk_ms":round(float(np.percentile(elapsed,95))*1000,2),"jaw_range":round(jaw_range,4),"mouth_funnel_range":round(funnel_range,4),"not_identity_not_maria_voice_not_visual_QA":True}))
 print("CALLABLE_CPU_RUSSIAN_COMPONENT_PASS_ONLY")
