@@ -17,7 +17,7 @@ jobs:
           github-token: ${{ github.token }}
           name: tiny-voca-verified-audio-samples
           path: audio
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.11'
       - name: Verify public synthetic WAVs and fetch official Vosk
@@ -30,7 +30,7 @@ jobs:
           python -m pip install --index-url https://pypi.org/simple wheels/*.whl
           python -m pip freeze > dependencies.txt
           curl --fail --silent --show-error --proto '=https' --max-time 120 --max-filesize 60000000 -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
-          sha256sum model.zip
+          printf '%s  %s\n' '961d5ff98a17f4aa6de69864d0aa71fa5bac682301d2b5d17a3f24c5c99a46d4' model.zip | sha256sum -c -
           python - <<'PY'
           from pathlib import PurePosixPath
           import stat,zipfile
@@ -41,16 +41,29 @@ jobs:
                   assert not p.is_absolute() and ".." not in p.parts and p.parts[0]=="vosk-model-small-ru-0.22"
                   assert not stat.S_ISLNK(x.external_attr >> 16)
               z.extractall("model")
+              print('MODEL_ARCHIVE_SAFE',len(z.infolist()),sum(x.file_size for x in z.infolist()))
           PY
-          command -v ffmpeg
       - name: Actual offline recognition on 2 CPU cores
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p evidence pcm
-          for f in audio/sample-female-{1,2,3}.wav audio/browser-webkit.wav; do
-            ffmpeg -nostdin -v error -i "$f" -ar 16000 -ac 1 -c:a pcm_s16le "pcm/$(basename "$f")"
-          done
+          python - <<'PY'
+          import audioop,wave
+          from pathlib import Path
+          for p in [Path("audio")/name for name in ("sample-female-1.wav","sample-female-2.wav","sample-female-3.wav","browser-webkit.wav")]:
+              with wave.open(str(p),"rb") as f:
+                  n,sw,rate,frames=f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getnframes()
+                  assert f.getcomptype()=="NONE" and n in (1,2) and sw in (2,3,4) and 0<frames<=rate*20
+                  data=f.readframes(frames)
+              if sw!=2: data=audioop.lin2lin(data,sw,2)
+              if n==2: data=audioop.tomono(data,2,.5,.5)
+              data,_=audioop.ratecv(data,2,1,rate,16000,None)
+              with wave.open(str(Path("pcm")/p.name),"wb") as f:
+                  f.setparams((1,2,16000,0,"NONE","not compressed"))
+                  f.writeframes(data)
+              print("PCM16K_OK",p.name,n,sw,rate,frames)
+          PY
           cp dependencies.txt evidence/
           sha256sum model.zip > evidence/model-sha256.txt
           /usr/bin/time -v python - <<'PY'
