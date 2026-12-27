@@ -8,9 +8,9 @@
 <meta name="theme-color" content="#071526">
 <meta name="description" content="Мария — консультант по керамограниту OMNITITANALEX. Подбор коллекций, примерка на стены и пол, расчёт плитки и заявка.">
 <title>Мария — подбор керамогранита | OMNITITANALEX</title>
-<link rel="stylesheet" href="maria.css?v=20261227-r4">
+<link rel="stylesheet" href="maria.css?v=20261227-r5">
 <script src="room-renderer.js?v=20261227-r2" defer></script>
-<script src="maria.js?v=20261227-r4" defer></script>
+<script src="maria.js?v=20261227-r5" defer></script>
 <script src="maria-presence.js?v=20261227-r3" defer></script>
 </head>
 <body>
@@ -31,7 +31,7 @@
     <video id="mariaIntroVideo" playsinline preload="none" poster="assets/maria-alex-approved-20261227.webp"><source src="assets/maria-intro.mp4" type="video/mp4"></video>
     <div class="sound-bars" id="soundBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
    </div>
-   <div class="assistant-info"><div class="online">● Виртуальный консультант</div><h2>Мария</h2><p>Подберу материал для вашего интерьера</p><button type="button" class="video-button" id="playIntro" hidden>▶ Посмотреть приветствие</button><small class="maria-live-note">Диалог и голос доступны. Видеоразговор ещё готовится.</small></div>
+   <div class="assistant-info"><div class="online">● Виртуальный консультант</div><h2>Мария</h2><p>Подберу материал для вашего интерьера</p><button type="button" class="video-button" id="playIntro" hidden>▶ Посмотреть приветствие</button><small class="maria-live-note">Спросите меня голосом или текстом. Озвучка включится после первого вопроса.</small></div>
   </div>
   <div class="maria-return" id="mariaReturnRow" hidden><button type="button" id="mariaReturn">← Вернуться к выбранным материалам</button></div>
   <div class="chat-log" id="chatLog" role="log" aria-live="polite"><div class="message from-maria">Здравствуйте! Я Мария. Для какой комнаты выбираете плитку? Можем начать с ванной, кухни или гостиной — либо сразу открыть каталог.</div></div>
@@ -47,7 +47,7 @@
    <button type="button" id="microphone" class="icon-button" aria-label="Задать вопрос голосом" title="Задать вопрос голосом">🎙</button>
    <button type="button" id="sendQuestion" class="send-button" aria-label="Отправить вопрос">➤</button>
   </div>
-  <div class="voice-footer"><button type="button" id="toggleVoice" aria-pressed="false">🔊 Озвучивать ответы</button><span id="voiceStatus" role="status">Ответы доступны текстом</span></div>
+  <div class="voice-footer"><button type="button" id="toggleVoice" aria-pressed="false">🔊 Озвучивать ответы</button><button type="button" id="retryVoice" hidden>Повторить звук</button><span id="voiceStatus" role="status">Голос включится после первого вопроса</span></div>
  </section>
  <section class="workspace" aria-label="Подбор и визуализация">
   <div class="workspace-tabs" role="tablist" aria-label="Шаги подбора">
