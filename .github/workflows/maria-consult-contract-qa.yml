@@ -1,0 +1,22 @@
+name: Maria disabled consult contract synthetic QA
+on:
+  push:
+    branches: [maria-consult-intent-contract-20261227]
+    paths:
+      - server/maria_consult_contract.py
+      - tests/test_maria_consult_contract.py
+      - .github/workflows/maria-consult-contract-qa.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-tests:
+    if: github.ref == 'refs/heads/maria-consult-intent-contract-20261227'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Standard library synthetic transport tests, no provider
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 -m unittest discover -s tests -p test_maria_consult_contract.py -v
