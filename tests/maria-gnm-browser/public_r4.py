@@ -23,8 +23,11 @@ with sync_playwright() as w:
   b=getattr(w,name).launch(headless=True,**({"args":["--no-sandbox","--enable-unsafe-swiftshader","--use-angle=swiftshader","--disable-dev-shm-usage"]} if name=="chromium" else {}))
   try:
    ctx=b.new_context(viewport={"width":1280,"height":920}) if name=="chromium" else b.new_context(**w.devices["iPhone 13"])
-   page=ctx.new_page();errors=[];speech=[]
+   page=ctx.new_page();errors=[];speech=[];network=[];console=[]
    page.on("pageerror",lambda e:errors.append(str(e)))
+   page.on("requestfailed",lambda q:network.append((q.url.split("?")[0][-140:],str(q.failure))))
+   page.on("response",lambda q:network.append((q.url.split("?")[0][-140:],q.status)) if q.status>=400 and "maria-live" in q.url else None)
+   page.on("console",lambda m:console.append(m.text[:300]) if m.type=="error" else None)
    def answer(route):
     if route.request.method=="OPTIONS":
      route.fulfill(status=204,headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"})
@@ -34,7 +37,18 @@ with sync_playwright() as w:
    page.goto(base+"maria.html?v=20261227-r4",wait_until="domcontentloaded")
    page.wait_for_function("document.getElementById('catalogueCount').textContent.includes('193')",timeout=45000)
    page.locator("#toggleVoice").click()
-   page.wait_for_function("window.mariaLiveDiagnostics?.stats.audioFrames>6 && window.mariaLiveDiagnostics.stats.jawMax>.025",timeout=45000)
+   try:
+    page.wait_for_function("window.mariaLiveDiagnostics?.stats.audioFrames>6 && window.mariaLiveDiagnostics.stats.jawMax>.025",timeout=16000)
+   except:
+    # Cold public downloads may exceed the guarded fallback interval.
+    print("R4_PUBLIC_COLD_STATUS",base,name,page.locator("#voiceStatus").inner_text(),len(speech),"diagnostics",page.evaluate("Boolean(window.mariaLiveDiagnostics)"),"network",network[:12],"console",console[:5],flush=True)
+    try:page.wait_for_function("Boolean(window.mariaLiveDiagnostics)",timeout=45000)
+    except:
+     print("R4_PUBLIC_LOAD_BLOCKED",base,name,page.locator("#voiceStatus").inner_text(),"network",network[:20],"console",console[:10],errors[:5],flush=True)
+     raise
+    page.locator("#chatQuestion").fill("Здравствуйте")
+    page.locator("#sendQuestion").click()
+    page.wait_for_function("window.mariaLiveDiagnostics?.stats.audioFrames>6 && window.mariaLiveDiagnostics.stats.jawMax>.025",timeout=30000)
    assert page.locator("#mariaLiveCanvas").get_attribute("data-live")=="speaking"
    page.locator("#mariaPortraitBox").screenshot(path=str(out/((base.split('/')[2])+"-"+name+".png")))
    page.locator("#toggleVoice").click()
