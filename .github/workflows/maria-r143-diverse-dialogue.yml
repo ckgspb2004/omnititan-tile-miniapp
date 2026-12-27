@@ -1,0 +1,30 @@
+name: R14.3 surface-aware varied dialogue and real local voice QA
+on:
+  push:
+    branches: [maria-r143-varied-dialogue-20261227]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check exact site dialogue, actual catalogue and local female model WAV
+        run: |
+          node --check maria.js
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium webkit
+          python scripts/maria-r143-diverse-dialogue-proof.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-r143-dialogue-voice-proof
+          path: maria-dialogue-proof
+          retention-days: 1
+          if-no-files-found: ignore

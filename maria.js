@@ -505,60 +505,89 @@ function preferences(q,raw){
 function preferenceLabel(p){
  const a=[];if(p.tone)a.push(toneRules.find(x=>x[0]===p.tone)?.[3]);if(p.brightness)a.push(p.brightness==="light"?"светлый оттенок":"тёмный оттенок");if(p.style)a.push(styleRules.find(x=>x[0]===p.style)?.[3]);if(p.finish)a.push(p.finish==="matte"?"с матовым обозначением":"с полированной поверхностью в данных");if(p.format)a.push(p.format.replace("x"," × ")+" мм");if(p.brand)a.push(p.brand);return a.filter(Boolean).join(", ")
 }
-function recommended(p,excluded=new Set()){
+// The current catalogue contains finish/format, but no confirmed use class.
+// A matt label can conflict with the finish field. Rank visual choices, never
+// assert that a tile is certified for a floor, wet area, or a wall.
+const offerSeen={floor:new Set(),wall:new Set(),general:new Set()};
+function offerBucket(target){return target==="floor"?"floor":target==="wall"?"wall":"general"}
+function priorOffers(target,extra=new Set(),cross=true){
+ const key=offerBucket(target),out=new Set(extra);
+ for(const v of offerSeen[key])out.add(v);
+ if(cross&&key!=="general")for(const k of ["floor","wall","general"])if(k!==key)for(const v of offerSeen[k])out.add(v);
+ return out
+}
+function finishEvidence(x){
+ const label=/(?:^| )(?:matt|matte|матов[а-я]*)(?: |$)/.test(norm(x.name)),meta=norm(x.surface);
+ return {matte:label||/матов/.test(meta),polished:!label&&/полирован/.test(meta),conflict:label&&/полирован/.test(meta)}
+}
+function collectionFamily(x){
+ const words=norm(x.name).split(" ").filter(t=>!/[0-9]/.test(t)&&!genericName.has(t)&&!/^(?:matt|matte|texture|light|dark|beige|white|grey|gray|сер[а-я]*|беж[а-я]*|светл[а-я]*|темн[а-я]*|кофейн[а-я]*|полирован[а-я]*)$/.test(t));
+ return x.brand+"|"+(words[0]||norm(x.name))
+}
+function eligibleProducts(p={},excluded=new Set()){
  return state.products.filter(x=>{
   if(excluded.has(productKey(x)))return false;
-  const name=norm(x.name),fmt=parseFormat(x);
+  const name=norm(x.name),fmt=parseFormat(x),finish=finishEvidence(x);
   if(p.brand&&x.brand!==p.brand||p.excludeBrand&&x.brand===p.excludeBrand)return false;
   if(p.tone&&!toneRules.find(y=>y[0]===p.tone)?.[2].test(name))return false;
   if(p.brightness&&!toneRules.find(y=>y[0]===p.brightness)?.[2].test(name))return false;
   if(p.style&&!styleRules.find(y=>y[0]===p.style)?.[2].test(name))return false;
-  const matte=/(?:^| )(?:matt|matte|матов[а-я]*)(?: |$)/.test(name);
-  if(p.finish==="matte"&&!matte&&!/матов/.test(norm(x.surface)))return false;
-  if(p.finish==="polished"&&(matte||!/полирован/.test(norm(x.surface))))return false;
+  if(p.finish==="matte"&&!finish.matte)return false;
+  if(p.finish==="polished"&&!finish.polished)return false;
   if(p.format&&(!fmt||[fmt.a,fmt.b].sort((a,b)=>a-b).join("x")!==p.format))return false;
   return true
- }).sort((a,b)=>Number(Boolean(b.surface_photo))-Number(Boolean(a.surface_photo))).slice(0,5)
+ })
 }
-// A consultant starts with real photographed examples, not an invented price,
-// stock claim or auto-selection. The exact catalogue remains authoritative.
-function starterProducts(pref={},excluded=new Set()){
- const pool=recommendedStarterPool(pref).filter(x=>!excluded.has(productKey(x)));
- const result=[];
- const matches=p=>pool.filter(x=>p(x)&&!result.includes(x));
- const pick=p=>{const x=matches(p)[0];if(x)result.push(x)};
- pick(x=>x.brand==="AXIMA"&&/светло.сер|светло.беж/.test(norm(x.name))&&/600\s*[×xх]\s*600/.test(x.format||""));
- pick(x=>x.brand==="AGE ART"&&/travertin|marble|carrara/.test(norm(x.name))&&/1200\s*[×xх]\s*600/.test(x.format||""));
- pick(x=>x.brand==="AXIMA"&&/светло.беж|бел/.test(norm(x.name))&&/1200\s*[×xх]\s*600/.test(x.format||""));
- for(const x of pool){if(result.length===3)break;if(!result.includes(x))result.push(x)}
- return result;
+function surfaceScore(x,target){
+ const f=finishEvidence(x),fmt=parseFormat(x),rect=fmt&&fmt.a!==fmt.b;
+ return (x.surface_photo?12:0)+(target==="floor"?(f.matte?24:0)+(rect?0:2):target==="wall"?(f.polished?14:0)+(rect?6:0):0)
 }
-function recommendedStarterPool(pref){
- if(Object.keys(pref).length)return recommended(pref).filter(x=>x.surface_photo);
- return state.products.filter(x=>x.surface_photo&&parseFormat(x));
+function variedProducts(pool,target,limit=5){
+ const sorted=[...pool].sort((a,b)=>surfaceScore(b,target)-surfaceScore(a,target));
+ const result=[],families=new Set(),brands=new Set();
+ // Diversify after surface ranking: distinct families first, using another
+ // brand when its evidence score is comparable. Never substitute constraints.
+ while(result.length<limit){
+  const avail=sorted.filter(x=>!result.includes(x)&&!families.has(collectionFamily(x)));
+  if(!avail.length)break;
+  const best=surfaceScore(avail[0],target);
+  const x=avail.find(x=>!brands.has(x.brand)&&surfaceScore(x,target)>=best-8)||avail[0];
+  result.push(x);families.add(collectionFamily(x));brands.add(x.brand)
+ }
+ for(const x of sorted){if(result.length>=limit)break;if(!result.includes(x))result.push(x)}
+ return result
+}
+function recommended(p={},excluded=new Set(),target=null){return variedProducts(eligibleProducts(p,excluded),target,5)}
+function starterProducts(pref={},excluded=new Set(),target=null){
+ const pool=eligibleProducts(pref,excluded),photo=pool.filter(x=>x.surface_photo&&parseFormat(x));
+ // For a floor, the matt designation is only a visual preference. If a
+ // photographed candidate has contradictory finish metadata, say so in text.
+ return variedProducts(photo.length>=3?photo:pool,target,3)
 }
 function consultStarter(intro,target=null,pref={},excluded=new Set()){
- const items=starterProducts(pref,excluded);
- if(!items.length){showRecommendations(recommended(pref,excluded),intro,target,pref);return}
- showRecommendations(items,intro,target,pref,{starter:true});
+ const combined=priorOffers(target,excluded);
+ const items=starterProducts(pref,combined,target);
+ showRecommendations(items,intro,target,pref,{starter:true,excluded:combined});
 }
-function recommendationContext(target,pref,starter=false){
- if(target==="floor")return state.roomName==="ванной"?"Для мокрого пола менеджер должен подтвердить класс противоскольжения. Пока это визуальные варианты. ":"";
- if(pref.finish)return"Тип поверхности и пригодность для проекта уточнит менеджер; класс противоскольжения не подтверждён. ";
- return "";
+function recommendationContext(target,pref,starter=false,items=[]){
+ const conflict=items.some(x=>finishEvidence(x).conflict);
+ const facts=conflict?"У отдельных позиций обозначение matt в названии расходится с полем поверхности каталога. Финиш уточним. ":"";
+ if(target==="floor")return facts+(state.roomName==="ванной"?"Для мокрого пола класс противоскольжения не подтверждён; его и пригодность проверит менеджер. ":"Это визуальный подбор пола; пригодность и класс противоскольжения не подтверждены. ");
+ if(target==="wall")return facts+"Это визуальные варианты для стен; пригодность к монтажу подтверждает менеджер. ";
+ return facts+(pref.finish?"Тип поверхности уточнит менеджер. ":"")
 }
 function showRecommendations(items,intro,target=null,pref={},options={}){
- clearBrowseHint();dlg.starterOffer=Boolean(options.starter);state.shortlist=items.slice(0,5);dlg.shortlistSurface=target;dlg.pendingChoice=null;dlg.awaiting="choice";dlg.consultation={kind:"shortlist",products:[...state.shortlist],surface:target,field:null,pref:{...pref}};
- if(!state.shortlist.length){state.catalogFocus=[];$("catalogSearch").value="";$("brandSelect").value="all";renderProducts();switchTo("catalogSection");reply(intro+" Точных вариантов в имеющихся данных не нашла. Можно изменить оттенок, убрать ограничение «любой формат» или «любой бренд». Не буду подменять свойства догадкой.");return}
+ clearBrowseHint();dlg.starterOffer=Boolean(options.starter);state.shortlist=items.slice(0,5);const bucket=offerSeen[offerBucket(target)];for(const p of state.shortlist)bucket.add(productKey(p));dlg.shortlistSurface=target;dlg.pendingChoice=null;dlg.awaiting="choice";dlg.consultation={kind:"shortlist",products:[...state.shortlist],surface:target,field:null,pref:{...pref}};
+ if(!state.shortlist.length){state.catalogFocus=[];$("catalogSearch").value="";$("brandSelect").value="all";renderProducts();switchTo("catalogSection");reply(intro+" Новых точных вариантов с этими условиями больше нет. Можем изменить оттенок или формат, либо вернуться к уже показанным.");return}
  const names=state.shortlist.map((p,i)=>(i+1)+". "+p.brand+" · "+p.name+" ("+(p.format||"формат уточняется")+")");
- const warning=recommendationContext(target,pref,options.starter);
+ const warning=recommendationContext(target,pref,options.starter,state.shortlist);
  const next=target?"Какой вариант примерим "+surfaceAction(target)+"? Можно назвать номер или попросить другой оттенок.":"Что подбираем сначала: пол или стены? Можно выбрать номер либо назвать комнату, оттенок и размер.";
- const shown=state.shortlist.slice(0,3).map(spokenProductSize);
+ const shown=state.shortlist.slice(0,2).map(p=>pref.format?spokenProductSize(p):spokenProductName(p));
  reply(intro+"\n"+names.join("\n")+(warning?"\n"+warning.trim():"")+"\n"+next,false);
  // Explicitly pronounce the format, not the digits embedded in an article.
  const greeting=/^Здравствуйте/i.test(intro)?"Здравствуйте! Я Мария. ":"";
  const question=target?"Какой вариант примерим "+surfaceAction(target)+"?":"Что подбираем сначала: пол или стены?";
- const spoken=greeting+"Предлагаю "+shown.join("; ")+". "+warning+question;
+ const where=target==="floor"?"Для пола":target==="wall"?"Для стен":"Для начала";const caveat=target==="floor"?"Для пола нужно подтвердить пригодность. ":state.shortlist.some(p=>finishEvidence(p).conflict)?"Тип поверхности уточним. ":"";const isNew=/другие|ещ[её]|ещё не показывала/i.test(intro);const opening=isNew?"Хорошо, покажу другие. ":greeting;const phrase=target==="floor"?"Для пола я бы начала с ":target==="wall"?"Для стен посмотрите ":where+" предлагаю ";const spoken=opening+phrase+shown.join(" и ")+". "+(state.shortlist.length>2?"Ещё варианты на экране. ":"")+caveat+question;
  state.catalogFocus=state.shortlist.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();switchTo("catalogSection");showMariaQuickOffer(state.shortlist);
  // A new meaningful offer gets exactly one reuse of the owner-approved muted
  // recording. Cards stay usable; real voice begins after the recording.
@@ -696,16 +725,16 @@ function consultationAnswer(q,raw,surface,target){
  }
  const suitability=/подойдет ли|подходит ли|можно ли.*(?:ванн|душ|пол|стен|кухн)|(?:в ванную|на пол|на стены).*(?:можно|подойд)/.test(q);
  const commerce=/цен[ауые]|стоим|стоит|налич|достав|скидк|рубл|дороже|дешевле/.test(q);
- const alternative=/^(?:нет )?(?:мне )?(?:не нравится|не этот|не эта|не такое|не такую|другой вариант|другую пожалуйста|другие варианты|еще варианты)(?: |$)/.test(q);
+ const alternative=/(?:^| )(?:не нравится|не этот|не эта|не такое|не такую|другой вариант|другую пожалуйста|другие варианты|еще варианты|еще вариант|что нибудь другое|другие коллекции|новые варианты)(?: |$)/.test(q);
  if(alternative&&!compare&&!field&&!commerce&&!Object.keys(preferences(q,raw)).length){
   const last=dlg.consultation;
   const t=surface==="both"?null:surface||last?.surface||target;
+  if(t){dlg.activeSurface=t;switchSurface(t)}
   const pref=last?.kind==="shortlist"?last.pref: t?dlg.preferences[t]:dlg.unassigned;
-  if(dlg.starterOffer){const shown=new Set(distinctProducts([...state.shortlist,...(last?.products||[])]).map(productKey));consultStarter("Конечно, вот ещё коллекции с фотографиями для сравнения.",t,pref||{},shown);return true}
-  if(!t||!pref||!Object.keys(pref).length){reply("Конечно, покажу другой вариант. "+(t?"Для "+surfaceName(t)+" оставим тот же оттенок или изменим цвет, формат или бренд?":"Для какой поверхности подберём другую плитку — пол или стены?"));return true}
-  const exclusions=new Set(distinctProducts([...state.shortlist,...(last?.products||[]),state.selected[t]]).map(productKey));
-  const items=recommended(pref,exclusions);
-  showRecommendations(items,"Показываю другие позиции с теми же условиями для "+surfaceName(t)+".",t,pref);return true
+  const shown=priorOffers(t,new Set(distinctProducts([...state.shortlist,...(last?.products||[]),state.selected[t]]).map(productKey)));
+  const current=pref||{};
+  if(dlg.starterOffer){consultStarter("Вот другие коллекции, которые ещё не показывала.",t,current,shown);return true}
+  showRecommendations(recommended(current,shown,t),"Посмотрим другие позиции с теми же условиями"+(t?" для "+surfaceName(t):"")+".",t,current);return true
  }
  if(!compare&&!field&&!suitability&&!(commerce&&(/(?:перв|втор|трет|четверт|пят)[а-я]*|у нее|у него|у этой|у этого/.test(q))))return false;
  const ref=consultationReference(q,surface,compare);const items=ref.items;
@@ -767,8 +796,8 @@ function handleQuestion(raw){
   dlg.pendingPlan=false;chooseReference(choice,surface||(sameList?dlg.shortlistSurface:dlg.consultation.kind==="comparison"?dlg.consultation.surface:null)||null);return
  }
  if(number!==null&&state.shortlist.length){chooseReference(state.shortlist[number-1],surface||dlg.shortlistSurface||null);return}
- const onlySurface=surface&&surface!=="both"&&!specificPref&&!pref.brand&&!quantity&&!price&&!room&&/^(?:(?:а|теперь|давай|лучше)\s+)?(?:на\s+)?(?:пол|стен[а-я]*)(?:\s+пожалуйста)?$/.test(q);
- if(onlySurface&&dlg.pendingPlan){dlg.pendingPlan=false;const next={...dlg.unassigned,...dlg.preferences[surface]};dlg.preferences[surface]=next;dlg.unassigned={};showRecommendations(recommended(next),"Подбираю для "+surfaceName(surface)+": "+(preferenceLabel(next)||"варианты каталога")+".",surface,next);return}
+ const onlySurface=surface&&surface!=="both"&&!specificPref&&!pref.brand&&!quantity&&!price&&!room&&(/^(?:(?:а|теперь|давай|лучше)\s+)*(?:на\s+)?(?:пол|стен[а-я]*)(?:\s+пожалуйста)?$/.test(q)||/(?:подбер[а-я]*|покаж[а-я]*|предлож[а-я]*|посовет[а-я]*|выбер[а-я]*|хочу плитк|какую плитк)/.test(q));
+ if(onlySurface&&dlg.pendingPlan){dlg.pendingPlan=false;const next={...dlg.unassigned,...dlg.preferences[surface]};dlg.preferences[surface]=next;dlg.unassigned={};showRecommendations(recommended(next,priorOffers(surface),surface),"Подбираю для "+surfaceName(surface)+": "+(preferenceLabel(next)||"варианты каталога")+".",surface,next);return}
  if(onlySurface&&dlg.pendingChoice){selectTile(dlg.pendingChoice,surface);return}
  if(/(?:этот|эту|тот же|такой же|такую же|ее|его)(?: |$)/.test(q)&&surface&&surface!=="both"&&!specificPref){
   const same=/тот же|такой же|такую же/.test(q);
@@ -776,11 +805,13 @@ function handleQuestion(raw){
   chooseReference(dlg.pendingChoice||(same?dlg.lastProduct:null)||(state.shortlist.length===1&&dlg.awaiting==="choice"?state.shortlist[0]:null)||dlg.lastProduct,surface);return
  }
  if(onlySurface&&dlg.awaiting==="choice"&&state.shortlist.length){
-  dlg.shortlistSurface=surface;
+  const previousSurface=dlg.shortlistSurface;
   const shared={...dlg.unassigned,...dlg.preferences[surface]};dlg.preferences[surface]=shared;dlg.unassigned={};
-  if(dlg.starterOffer){dlg.starterOffer=false;consultStarter("Теперь покажу варианты для "+surfaceName(surface)+(state.roomName?" "+state.roomName:"")+".",surface,shared);return}
+  if(previousSurface!==surface||dlg.starterOffer){
+   consultStarter("Для "+surfaceName(surface)+" покажу отдельные коллекции"+(state.roomName?" для "+state.roomName:"")+".",surface,shared);return
+  }
   if(state.shortlist.length===1){selectTile(state.shortlist[0],surface);return}
-  reply("Хорошо, варианты для "+surfaceName(surface)+". "+recommendationContext(surface,shared)+"Выберите номер из нашего списка.");return}
+  reply("Выберите один из вариантов для "+surfaceName(surface)+". "+recommendationContext(surface,shared,false,state.shortlist));return}
  if(changes.updates.length&&!specificPref&&!pref.brand){calculationReply(prefix,target);return}
  const names=matchingProducts(fq,pref.brand);
  if(price&&!quantity&&!specificPref){switchTo("calcSection");const item=names.length===1?names[0]:dlg.lastProduct;reply(prefix+"Актуальные цены, наличие, тон и калибр подтверждает менеджер. "+(item?"Позиция: "+item.brand+" «"+item.name+"». ":"")+"Я могу сформировать запрос с количеством. Нажмите «Подготовить запрос менеджеру»." );return}
@@ -796,7 +827,7 @@ function handleQuestion(raw){
   if(pref.brand)delete next.excludeBrand;
   if(target)dlg.preferences[target]=next;else dlg.unassigned=next;
   const context=(state.roomName?"Для "+state.roomName+" ":"")+ (target?"на "+(target==="floor"?"пол":"стены"):"");
-  showRecommendations(recommended(next),prefix+(context?context.trim()+": ":"")+"По каталогу подобрала "+(preferenceLabel(next)||"другие")+" варианты.",target,next);return
+  showRecommendations(recommended(next,priorOffers(target),target),prefix+(context?context.trim()+": ":"")+"По каталогу подобрала "+(preferenceLabel(next)||"другие")+" варианты.",target,next);return
  }
  if(pref.brand&&/покажи|открой|каталог|плитк|бренд|производител/.test(q)){
   if(target)dlg.preferences[target].brand=pref.brand;
@@ -816,7 +847,7 @@ function handleQuestion(raw){
  if(/заявк|коммерческ|предложен|менеджер/.test(q)){switchTo("calcSection");reply("Откройте расчёт и нажмите «Подготовить запрос менеджеру». Сформирую готовый текст с артикулами, количеством и условиями для проверки.");return}
  if(/^(?:нет спасибо|спасибо не надо|не надо|не сейчас|пока не нужно|пока)$/i.test(q)){dlg.starterOffer=false;reply("Конечно, не тороплю. Каталог и расчёт остаются под рукой, когда захотите продолжить.");return}
  if(/^(?:привет[а-я]*|здравств[а-я]*|добрый (?:день|вечер)|доброе утро|здравия)(?: |$)/.test(q)||/что умеешь|помоги|помощ|как работа|что (?:можешь )?предложить|что посоветуешь|что порекомендуешь|покажи что нибудь|нужна плитка|хочу плитку/.test(q)){
-  if(state.selected.floor||state.selected.wall||state.roomName&&state.shortlist.length){reply("Я рядом. "+(state.roomName?"Продолжим подбор для "+state.roomName+". ":"")+"Можем посмотреть другой оттенок, примерить материал на оставшуюся поверхность или рассчитать количество. Что удобнее?");return}
+  if(!/что (?:можешь )?предложить|что посоветуешь|что порекомендуешь|покажи что нибудь/.test(q)&&(state.selected.floor||state.selected.wall||state.roomName&&state.shortlist.length)){reply("Я рядом. "+(state.roomName?"Продолжим подбор для "+state.roomName+". ":"")+"Можем посмотреть другой оттенок, примерить материал на оставшуюся поверхность или рассчитать количество. Что удобнее?");return}
   if(state.welcomeShown&&dlg.starterOffer&&state.shortlist.length){
    if(/^(?:привет[а-я]*|здравств[а-я]*|добрый (?:день|вечер)|доброе утро|здравия)(?: )?$/.test(q)){reply("Рада видеть вас! Уже показала варианты с фотографиями. С чего начнём: с пола или стен?");return}
    const previous=new Set(state.shortlist.map(productKey));
