@@ -14,7 +14,7 @@ speech={'audio':base64.b64encode(buf.getvalue()).decode(),'cues':[{'open':(i%8)/
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_BIN') or None,headless=True,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required'])
  context=browser.new_context(viewport={'width':1280,'height':920})
- page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda msg:print('BROWSER_CONSOLE',msg.type,msg.text[:400],flush=True) if msg.type in ('error','warning') else None);page.on('requestfailed',lambda req:print('LOCAL_REQUEST_FAILED',req.url[:200],req.failure,flush=True) if req.url.startswith(url) else None)
  def route(r):
   if '/api/maria/speech' in r.request.url:
    r.fulfill(status=200,content_type='application/json',body=json.dumps(speech),headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'})
@@ -23,7 +23,14 @@ with sync_playwright() as pw:
  page.route('**/*',route)
  page.goto(url+'/maria.html',wait_until='domcontentloaded');page.wait_for_function("document.getElementById('catalogCountTop').textContent.includes('193')",timeout=15000)
  assert page.locator('#mariaAvatarStage').is_hidden();print('CATALOG193_UNCHANGED')
- page.locator('#mariaAvatarToggle').click();page.wait_for_function("document.getElementById('mariaAvatarStage').dataset.rig==='skinned'",timeout=30000)
+ page.locator('#mariaAvatarToggle').click()
+ try:
+  page.wait_for_function("document.getElementById('mariaAvatarStage').dataset.rig==='skinned' || document.getElementById('mariaAvatarStatus').textContent.includes('недоступно')",timeout=20000)
+ except Exception:
+  print('AVATAR_LOAD_TIMEOUT_STATE',page.locator('#mariaAvatarStatus').text_content(),errors,flush=True);page.screenshot(path=str(p/'maria-local-avatar.png'));raise
+ print('AVATAR_LOAD_STATE',page.locator('#mariaAvatarStatus').text_content(),errors,flush=True)
+ assert page.locator('#mariaAvatarStage').get_attribute('data-rig')=='skinned'
+
  info=page.locator('#mariaAvatarStage').evaluate('(e)=>({...e.dataset})')
  assert 'walk' in info['clips'] and 'idle' in info['clips'] and 'explain' in info['clips']
  print('REAL_GLTF_SKIN_AND_CLIPS',info)
