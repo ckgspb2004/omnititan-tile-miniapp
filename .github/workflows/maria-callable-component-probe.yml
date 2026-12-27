@@ -2,7 +2,7 @@ name: Maria callable CPU motion component (isolated)
 on:
   push:
     branches: [maria-callable-lipsync-component-20261227]
-    paths: ['tests/maria_callable_cpu_probe.py', '.github/workflows/maria-callable-component-probe.yml']
+    paths: ['.github/workflows/maria-callable-component-probe.yml']
 permissions:
   contents: read
 jobs:
@@ -29,7 +29,10 @@ jobs:
           python -m pip download --disable-pip-version-check --no-deps --only-binary=:all: --dest "$RUNNER_TEMP" callable-lipsync==0.5.0
           echo '2cf53232d8fa48e4e173346463f491aa758e5a3c70378cad62ba33617bf80b6b  '"$RUNNER_TEMP/callable_lipsync-0.5.0-py3-none-any.whl" | sha256sum -c -
           python -m pip install --disable-pip-version-check --no-deps "$RUNNER_TEMP/callable_lipsync-0.5.0-py3-none-any.whl"
-      - name: Test locally processed single synthetic Russian sample from existing approved speech
+      - name: Render local synthetic Russian fixture and test audio motion (not Maria voice)
         run: |
+          if ! command -v espeak-ng >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends espeak-ng; fi
+          espeak-ng -v ru -s 145 -w "$RUNNER_TEMP/maria-ru-fixture.wav" 'Мама, папа, Вера. Плитка для пола и стены.'
+          export RUSSIAN_TEST_WAV="$RUNNER_TEMP/maria-ru-fixture.wav"
           source "$RUNNER_TEMP/maria-motion/bin/activate"
           timeout 70 python -B tests/maria_callable_cpu_probe.py
