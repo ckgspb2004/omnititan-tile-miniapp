@@ -80,8 +80,9 @@ async function choose(p,useImage){
    console.log("CANDIDATE_INDEPENDENT_WALL_FLOOR_KEYBOARD_PASS");
    await p.locator("#roomChooseFloor").tap();await p.locator("#chooseWall").tap();
    assert.ok(await p.locator("#products .tile-card button").first().innerText().then(x=>x.includes("стены")));
-   await p.locator("#chatQuestion").fill("Что выбрано?");await p.locator("#sendQuestion").tap();
-   await p.waitForFunction(()=>mariaApp.state.lastReply?.includes("Alicante")||mariaApp.state.lastReply?.includes("Bari"));
+   const priorReply=await p.evaluate(()=>mariaApp.state.lastReply);
+   await p.locator("#chatQuestion").fill("Что мы выбрали?");await p.locator("#sendQuestion").tap();
+   await p.waitForFunction(prev=>mariaApp.state.lastReply!==prev&&mariaApp.state.lastReply?.includes("Alicante")&&mariaApp.state.lastReply?.includes("Bari"),priorReply);
    console.log("CANDIDATE_CHAT_SELECTION_CONTEXT_PASS");
   }
   assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
