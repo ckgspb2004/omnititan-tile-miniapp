@@ -1,0 +1,3 @@
+<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;background:#111;color:#fff;font:16px system-ui}canvas{display:block;width:360px;height:auto;margin:auto}button{display:block;margin:10px auto}</style><canvas id="body"></canvas><button id="b">Animate</button><script type=module>
+import {mountMariaBody} from './body.js';const a=await mountMariaBody(document.querySelector('canvas'));window.avatar=a;window.renderReady=true;document.querySelector('button').onclick=()=>a.start();
+</script>

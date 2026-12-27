@@ -1,0 +1,32 @@
+name: Isolated Maria 2.5D body GPU QA
+on:
+  push:
+    branches: [maria-body-2p5d-isolated-20261227]
+permissions:
+  contents: read
+jobs:
+  browser-body-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            assets/maria-body-proof
+            tests/maria-body-proof.cjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --ignore-scripts playwright@1.57.0
+          npx playwright install --with-deps chromium webkit
+      - run: |
+          python3 -m http.server 18763 --bind 127.0.0.1 >/tmp/maria-body-http.log 2>&1 &
+          node tests/maria-body-proof.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-body-gpu-frames
+          path: qa-body/
+          if-no-files-found: ignore
