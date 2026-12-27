@@ -141,7 +141,7 @@ jobs:
                       url=r.request.url
                       if url.startswith(origin+"/"):r.continue_()
                       elif "/api/maria/speech" in url:
-                          voice_requests.append(url);r.fulfill(status=200,content_type="application/json",body=json.dumps(fixture),headers={"Access-Control-Allow-Origin":"*"})
+                          voice_requests.append(url);r.fulfill(status=200,content_type="application/json",body=json.dumps(fixture),headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"})
                       else:
                           external.append(url);r.abort()
                   context.route("**/*",route)
@@ -171,9 +171,11 @@ jobs:
                   assert page.locator("#localVoice").get_attribute("aria-pressed")=="false"
                   assert page.locator("#products .tile-card").count()>0
                   page.locator("#catalogSearch").fill("Медан")
-                  page.wait_for_function("document.querySelector('#products').innerText.toLowerCase().includes('медан')",timeout=10000)
                   got.update({"engine":engine,"elapsed":elapsed,"external":external,"voice_requests":voice_requests,"pageerrors":errors,"stop_frames":old})
                   rows.append(got);print("LOCAL_VOICE_FACE_ACTUAL_PASS",json.dumps(got,ensure_ascii=False),flush=True)
+                  (qa/"integration-results.json").write_text(json.dumps(rows,ensure_ascii=False,indent=2))
+                  page.wait_for_function("window.mariaApp.state.filtered.length === 2 && document.querySelectorAll('#products .tile-card').length===2 && document.querySelector('#catalogueCount').textContent.includes('2 из 193')",timeout=10000)
+                  print("LOCAL_VOICE_CATALOG_MEDAN_TWO_PASS",engine,flush=True)
                   context.close();browser.close()
               # Independently force local worker unavailable; existing server audio path must be used once.
               browser=pw.chromium.launch();context=browser.new_context();seen=[]
@@ -182,7 +184,7 @@ jobs:
                   if "assets/maria-voice/worker.js" in url:r.abort()
                   elif "/api/maria/speech" in url:
                       if r.request.method=="POST":seen.append("post")
-                      r.fulfill(status=200,content_type="application/json",body=json.dumps(fixture),headers={"Access-Control-Allow-Origin":"*"})
+                      r.fulfill(status=200,content_type="application/json",body=json.dumps(fixture),headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"})
                   elif url.startswith(origin+"/"):r.continue_()
                   else:r.abort()
               context.route("**/*",fallback)
