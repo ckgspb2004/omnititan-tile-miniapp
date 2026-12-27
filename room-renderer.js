@@ -59,7 +59,7 @@ function sample(im){
  const data=x.getImageData(0,0,x.canvas.width,x.canvas.height);imageDataCache.set(im,data);return data;
 }
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
-function renderPlane(dst,base,light,tex,fmt,p){
+function renderPlane(dst,light,tex,fmt,p){
  const {width:w,height:h}=dst,hom=inverseHomography(p.quad);if(!hom||!fmt||fmt.a<1||fmt.b<1)return;
  const mx=Number(p.metres[0]),my=Number(p.metres[1]);if(!(mx>0&&my>0))return;
  const mask=context(w,h);mask.fillStyle="#fff";mask.beginPath();path(mask,p.mask,w,h);mask.fill();
@@ -77,18 +77,20 @@ function renderPlane(dst,base,light,tex,fmt,p){
   // 2 mm nominal joint; lightly filtered coverage avoids a one-pixel jagged seam.
   const dx=Math.min(ax,pitchX-ax),dy=Math.min(ay,pitchY-ay);
   const ux=mapUV(hom,(x+1.5)/w,(y+.5)/h)||uv,uy=mapUV(hom,(x+.5)/w,(y+1.5)/h)||uv;
-  const footX=Math.min(16,Math.max(.3,Math.abs(ux[0]-uv[0])*mx*1000,Math.abs(uy[0]-uv[0])*mx*1000));
-  const footY=Math.min(16,Math.max(.3,Math.abs(ux[1]-uv[1])*my*1000,Math.abs(uy[1]-uv[1])*my*1000));
-  const joint=1-clamp(Math.min((dx-1)/footX+.5,(dy-1)/footY+.5),0,1);
+  const footX=Math.min(150,Math.max(.3,Math.abs(ux[0]-uv[0])*mx*1000,Math.abs(uy[0]-uv[0])*mx*1000));
+  const footY=Math.min(150,Math.max(.3,Math.abs(ux[1]-uv[1])*my*1000,Math.abs(uy[1]-uv[1])*my*1000));
+  const joint=1-clamp(Math.min((dx-Math.max(1,footX*.40))/footX+.5,(dy-Math.max(1,footY*.40))/footY+.5),0,1);
   let tx=clamp((ax-1)/fmt.a,0,.99999),ty=clamp((ay-1)/fmt.b,0,.99999);
-  // Vary the rotation only for square tiles; every face remains the same verified SKU image.
+  // Alternate 180-degree orientation; every face remains the same verified SKU image.
   const col=Math.floor(uv[0]*mx*1000/pitchX),row=Math.floor(uv[1]*my*1000/pitchY);
   if((col+row)&1){tx=1-tx;ty=1-ty;}
   const px=Math.min(tex.width-1,Math.floor(tx*tex.width)),py=Math.min(tex.height-1,Math.floor(ty*tex.height)),ti=4*(py*tex.width+px);
   const lum=light[i]*.2126+light[i+1]*.7152+light[i+2]*.0722;
   const shade=clamp(1+(lum-mean)/180,.72,1.22);
-  const grout=(td[ti]*.2126+td[ti+1]*.7152+td[ti+2]*.0722)*.72;
-  for(let k=0;k<3;k++){const c=clamp((td[ti+k]*(1-joint*.72)+grout*joint*.72)*shade,0,255);dst.data[i+k]=Math.round(c*alpha+dst.data[i+k]*(1-alpha));}
+  const grout=(td[ti]*.2126+td[ti+1]*.7152+td[ti+2]*.0722)*.58;
+  const prev=dst.data[i+3]/255,combined=alpha+prev*(1-alpha);
+  for(let k=0;k<3;k++){const c=clamp((td[ti+k]*(1-joint*.72)+grout*joint*.72)*shade,0,255);dst.data[i+k]=Math.round((c*alpha+dst.data[i+k]*prev*(1-alpha))/combined);}
+  dst.data[i+3]=Math.round(combined*255);
  }
 }
 function draw(canvas,scene,layers,geometry){
@@ -97,15 +99,15 @@ function draw(canvas,scene,layers,geometry){
  if(!scene){ctx.fillStyle="#284359";ctx.fillRect(0,0,w,h);return;}
  ctx.drawImage(scene,0,0,w,h);
  if(!geometry)return;
- const base=ctx.getImageData(0,0,w,h),out=ctx.createImageData(w,h);out.data.set(base.data);
+ const overlay=context(w,h),out=overlay.createImageData(w,h);
  const small=context(48,Math.max(16,Math.round(48*h/w)));small.drawImage(scene,0,0,small.canvas.width,small.canvas.height);
  const full=context(w,h);full.imageSmoothingEnabled=true;full.drawImage(small.canvas,0,0,w,h);
  const light=full.getImageData(0,0,w,h).data;
  for(const type of ["wall","floor"]){
   const layer=layers[type];if(!layer?.image||!layer.format)continue;
-  const t=sample(layer.image);for(const plane of geometry[type]||[])renderPlane(out,base,light,t,layer.format,plane);
+  const t=sample(layer.image);for(const plane of geometry[type]||[])renderPlane(out,light,t,layer.format,plane);
  }
- ctx.putImageData(out,0,0);
+ overlay.putImageData(out,0,0);ctx.drawImage(overlay.canvas,0,0);
 }
 function makeManual(q,metres,holes=[]){return validQuad(q)?{quad:q.map(p=>p.slice()),mask:q.map(p=>p.slice()),holes:holes.map(poly=>poly.map(p=>p.slice())),metres}:null;}
 const api={preset,validQuad,inverseHomography,mapUV,draw,makeManual};
