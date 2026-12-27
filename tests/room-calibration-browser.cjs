@@ -20,7 +20,7 @@ async function run(name,engine){
  const page=await context.newPage(),errors=[],external=[];
  page.on("pageerror",e=>errors.push(String(e)));
  await page.route("**/*",async r=>{
-  const u=new URL(r.request().url());
+  const u=new URL(r.request().url());if(u.protocol==="data:"||u.protocol==="blob:"){await r.continue();return;}
   if(u.hostname!=="omni-local.test"){external.push(u.origin);await r.abort();return;}
   const f=path.join(root,u.pathname.replace(/^\//,""));
   if(!fs.existsSync(f)||!fs.statSync(f).isFile()){await r.fulfill({status:404,body:"not available"});return;}
@@ -69,7 +69,7 @@ async function run(name,engine){
  await page.locator("#roomZoom").click();
  assert.ok(await page.locator("#roomPreview").evaluate(c=>Math.abs(c.getBoundingClientRect().width-c.parentElement.clientWidth)<2));
  await page.locator("#roomUpload").setInputFiles(path.join(root,"assets/hero-interior.webp"));
- await page.waitForFunction(()=>mariaApp.state.sceneSrc==="custom"&&mariaApp.state.scene);
+ await page.waitForFunction(()=>mariaApp.state.sceneSrc==="custom"&&mariaApp.state.scene).catch(async e=>{console.error("CUSTOM_UPLOAD_STATE",await page.evaluate(()=>({file:document.querySelector("#roomUpload").files[0]?.type,scene:mariaApp.state.sceneSrc,chat:document.querySelector("#chatLog").innerText.slice(-300)})),external);throw e;});
  await page.waitForTimeout(200);
  const deltaBefore=await page.evaluate(()=>{const c=document.querySelector("#roomPreview"),q=document.createElement("canvas");q.width=c.width;q.height=c.height;q.getContext("2d").drawImage(mariaApp.state.scene,0,0,c.width,c.height);return c.toDataURL()===q.toDataURL()});
  assert.equal(deltaBefore,true);
