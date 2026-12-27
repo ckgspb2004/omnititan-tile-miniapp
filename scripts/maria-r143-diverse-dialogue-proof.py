@@ -44,6 +44,17 @@ with sync_playwright() as pw:
   sized=ask(p,"Подбери для стен плитку формата 600 на 600 мм")
   assert sized["items"] and all(re.search(r"600\s*[×xх]\s*600",x["format"]) for x in sized["items"]),sized
   assert "шестьсот на шестьсот миллиметров" in sized["speech"],sized
+  # Exact filter for already offered item leaves its card visible, no repeated suggestion/voice.
+  def browse(name):
+   p.evaluate("(n)=>{const e=document.querySelector('#catalogSearch');e.value=n;e.dispatchEvent(new Event('input',{bubbles:true}))}",name)
+   p.wait_for_timeout(1000)
+   return p.locator("#mariaBrowseHint").inner_text()
+  previousSpeech=snapshot(p)["speech"];oldHint=browse(first["items"][0]["name"]);assert "уже смотрели" in oldHint and snapshot(p)["speech"]==previousSpeech,oldHint
+  assert p.evaluate("(n)=>window.mariaApp.state.filtered.some(x=>x.name===n)",first["items"][0]["name"])
+  allShown=list(seen|keys(sized));newName=p.evaluate("(seen)=>window.mariaApp.state.products.find(x=>!seen.includes(x.brand+'|'+x.name)&&window.mariaApp.state.products.filter(y=>y.name===x.name).length===1).name",allShown)
+  newHint=browse(newName);assert newName in newHint and "уже смотрели" not in newHint,newHint
+  repeatedHint=browse(newName);assert "уже смотрели" in repeatedHint,repeatedHint
+  print("BROWSE_HISTORY_NO_REPEAT_PASS",engine,json.dumps({"prior":oldHint,"new":newHint,"repeat":repeatedHint},ensure_ascii=False),flush=True)
   # Explicit named product still resolves even after it was shown.
   exact=first["items"][0]["name"];named=ask(p,"Покажи "+exact)
   assert any(x["name"]==exact for x in named["items"]) or p.evaluate("window.mariaApp.state.selected.floor?.name||window.mariaApp.state.selected.wall?.name")==exact,named

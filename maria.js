@@ -195,18 +195,24 @@ function renderProducts(){
 function suggestWhileBrowsing(){
  const hint=$("mariaBrowseHint");if(!hint)return;
  clearTimeout(browseHintTimer);
- const list=state.filtered,chosen=list.filter(p=>p.surface_photo).slice(0,2),actual=chosen.length?chosen:list.slice(0,2);
- const key=JSON.stringify([$("catalogSearch").value,$("brandSelect").value,state.surface,actual.map(productKey)]);
- if(!actual.length){hint.hidden=false;hint.textContent="По этому запросу ничего не найдено. Попробуйте другой оттенок или название.";return}
+ const target=state.surface,list=state.filtered;
+ if(!list.length){hint.hidden=false;hint.textContent="По этому запросу ничего не найдено. Попробуйте другой оттенок или название.";return}
+ const seen=priorOffers(target),fresh=list.filter(p=>!seen.has(productKey(p)));
+ if(!fresh.length){hint.hidden=false;hint.textContent="Мария: эти позиции мы уже смотрели. Можно вернуться к ним или изменить фильтр.";return}
+ const photographed=fresh.filter(p=>p.surface_photo);
+ const actual=variedProducts(photographed.length>=2?photographed:fresh,target,2);
+ const key=JSON.stringify([$("catalogSearch").value,$("brandSelect").value,target,actual.map(productKey)]);
  const names=actual.map(p=>p.name+" ("+(p.format||"формат уточняется")+")").join("; ");
- const text="Мария: "+(chosen.length?"Предлагаю сравнить по проверенным фото: ":"Предлагаю посмотреть позиции; фото поверхности уточняется: ")+names+". Что примерим "+(state.surface==="floor"?"на пол":"на стены")+"?";
+ const text="Мария: "+(actual.every(p=>p.surface_photo)?"Предлагаю сравнить по проверенным фото: ":"Предлагаю посмотреть позиции; не все фото поверхности подтверждены: ")+names+". Что примерим "+surfaceAction(target)+"?";
  hint.hidden=false;hint.textContent=text;
  if(key===lastBrowseHintKey)return;
  browseHintTimer=setTimeout(()=>{
   if(key===lastBrowseHintKey)return;
-  lastBrowseHintKey=key;ensureMariaPresence();
+  lastBrowseHintKey=key;
+  const bucket=offerSeen[offerBucket(target)];for(const p of actual)bucket.add(productKey(p));
+  ensureMariaPresence();
   if(state.voiceEnabled&&!state.speaking&&state.voiceAbort===null){
-   speak("Нашла "+actual.map(spokenProductSize).join("; ")+". Что примерим "+(state.surface==="floor"?"на пол":"на стены")+"?")
+   speak("По фильтру нашла "+(actual.length===1?"ещё одну позицию":"ещё две позиции")+". Сравните варианты в подсказке. Что примерим "+surfaceAction(target)+"?")
   }
  },850)
 }
