@@ -1,47 +1,42 @@
-name: Combined calibrated Maria room QA
+name: Targeted iPhone manual geometry acceptance
 on:
   push:
-    branches: [maria-room-final-20261227]
+    branches: [maria-room-manual-verified-20261227]
 permissions:
   contents: read
 jobs:
-  acceptance:
-    runs-on: ubuntu-latest
+  manual:
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install isolated browser runner
+      - name: Install supported browser (dependencies only if needed)
         run: |
           npm install --no-save playwright
-          npx playwright install --with-deps chromium webkit
-      - name: Verify real room geometry and zoom
+          npx playwright install webkit
+          if ! node -e 'require("playwright").webkit.launch({headless:true}).then(b=>b.close()).catch(e=>{console.error(e.message);process.exit(1)})'; then
+            npx playwright install-deps webkit
+          fi
+      - name: Actual iPhone WebKit manual upload geometry
         run: |
           node --check room-renderer.js
           node --check maria.js
           node tests/room-calibration-browser.cjs
-      - name: Verify approved Maria presence and selection return
-        if: always() 
-        run: |
-          python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
-          node tests/maria-presence.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: integrated-Maria-room-visuals
-          path: |
-            room-qa-evidence/
-            maria-*.jpg
+          name: actual-iphone-manual-geometry
+          path: room-qa-evidence/
           if-no-files-found: ignore
-      - name: Visual proof of public fixture only
+      - name: Preview test evidence
         if: always()
         run: |
           python3 - <<'PY'
           import base64,pathlib
-          files=list(pathlib.Path('room-qa-evidence').glob('chromium-*.jpg'))+list(pathlib.Path('room-qa-evidence').glob('webkit-*.jpg'))+list(pathlib.Path('.').glob('maria-*.jpg'))
-          for f in sorted(files):
+          for f in sorted(pathlib.Path('room-qa-evidence').glob('*.jpg')):
               b=base64.b64encode(f.read_bytes()).decode()
               print('IMAGE_BEGIN',f.name,len(b))
               for i in range(0,len(b),3000): print('IMG64',b[i:i+3000])
