@@ -1,0 +1,30 @@
+name: Maria R14.2 actual recommendation motion and autoplay recovery
+on:
+  push:
+    branches: [maria-motion-controls-r14-2-20261227]
+    paths: ['.github/workflows/maria-motion-r14-2-qa.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          node --check maria.js
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium webkit
+          python scripts/maria-motion-r14-2.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-motion-r14-2-proof
+          path: motion-proof
+          retention-days: 1
+          if-no-files-found: error
