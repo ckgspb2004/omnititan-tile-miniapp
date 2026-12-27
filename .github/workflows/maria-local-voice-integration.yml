@@ -136,7 +136,7 @@ jobs:
                   external=[];errors=[];voice_requests=[];console=[]
                   def route(r):
                       url=r.request.url
-                      if url.startswith(origin+"/"):r.continue_()
+                      if url.startswith(origin+"/") or url.startswith("blob:"+origin+"/"):r.continue_()
                       elif "/api/maria/speech" in url:
                           voice_requests.append(url);r.fulfill(status=200,content_type="application/json",body=json.dumps(fixture),headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"})
                       else:
@@ -188,7 +188,7 @@ jobs:
                   elif "/api/maria/speech" in url:
                       if r.request.method=="POST":seen.append("post")
                       r.fulfill(status=200,content_type="application/json",body=json.dumps(fixture),headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"})
-                  elif url.startswith(origin+"/"):r.continue_()
+                  elif url.startswith(origin+"/") or url.startswith("blob:"+origin+"/"):r.continue_()
                   else:r.abort()
               context.route("**/*",fallback)
               page=context.new_page();page.goto(origin+"/maria.html",wait_until="domcontentloaded")
