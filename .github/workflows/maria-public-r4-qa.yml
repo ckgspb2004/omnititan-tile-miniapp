@@ -1,0 +1,44 @@
+name: Actual public Maria r4 verification
+on:
+  push:
+    branches: [maria-gnm-photo-fit-20261227]
+    paths: ['.github/workflows/maria-public-r4-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b96b4f7579bd28edaa2aeb0aa58a6da3ff4cf2f3
+          path: expected-r4
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: maria-local-speech-motion-runtime-dev-only
+          run-id: 52128297261
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/motion
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile test and install standard browser QA
+        run: |
+          python -m py_compile tests/maria-gnm-browser/public_r4.py
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium webkit
+      - name: Check public deployed exact files and actual interaction; simulated existing voice response only
+        run: python tests/maria-gnm-browser/public_r4.py expected-r4 "$RUNNER_TEMP/motion/speech-qa.wav" "$RUNNER_TEMP/qa"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-r4-public-qa
+          path: ${{ runner.temp }}/qa/
+          retention-days: 1
+          if-no-files-found: warn
