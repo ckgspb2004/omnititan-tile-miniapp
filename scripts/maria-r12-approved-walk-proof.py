@@ -61,7 +61,7 @@ with sync_playwright() as pw:
  for engine in ("webkit","chromium"):
   b=getattr(pw,engine).launch(headless=True)
   c=b.new_context(viewport={"width":390,"height":730},has_touch=True,is_mobile=True,device_scale_factor=2)
-  p=c.new_page();p.goto(origin+"/maria.html");p.set_content("""<meta name="viewport" content="width=device-width,initial-scale=1"><video id="v" style="position:fixed;top:0;left:0;width:250px;height:365px;object-fit:contain" playsinline muted src="/assets/maria-approved-walk-20261227.mp4"></video><button id="go" style="position:fixed;bottom:15px" onclick="document.querySelector('#v').play()">Play</button>""")
+  p=c.new_page();p.goto(origin+"/assets/");p.set_content("""<meta name="viewport" content="width=device-width,initial-scale=1"><video id="v" style="position:fixed;top:0;left:0;width:250px;height:365px;object-fit:contain" playsinline muted src="/assets/maria-approved-walk-20261227.mp4"></video><button id="go" style="position:fixed;bottom:15px" onclick="document.querySelector('#v').play()">Play</button>""")
   p.locator("#go").click()
   for i in range(7):
    p.wait_for_timeout(1000)
