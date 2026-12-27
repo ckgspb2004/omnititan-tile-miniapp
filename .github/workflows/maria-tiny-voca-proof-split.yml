@@ -1,0 +1,52 @@
+name: Isolated tiny-voca proof artifact split (no inference)
+on:
+  push:
+    branches: [maria-tiny-voca-isolated-20261227]
+    paths: ['.github/workflows/maria-tiny-voca-proof-split.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52135629001
+          github-token: ${{ github.token }}
+          name: tiny-voca-russian-voice-proof
+          path: exact
+      - name: Verify exact prior proof and prepare split evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd exact
+          test -s proof/cpu-results.json
+          test -s proof/browser-results.json
+          printf '%s  %s\n' 'b470973d5bb7d8be430027c241e55ade95a41550f3b4d64c67f07d3c19e4670c' 'proof/sample-female-1.wav' '884f78802bd8d5fa9399834747acf6e7337703acb92de86b96541aea92364150' 'proof/browser-webkit.wav' | sha256sum -c -
+          sha256sum -c proof/bundle-sha256.txt
+          du -sb proof pack/browser-demo pack/onnx
+          mkdir -p browser-runtime cpu-runtime
+          cp -a pack/browser-demo/. browser-runtime/
+          cp pack/LICENSE pack/NOTICE pack/LICENSE-ruaccent proof/model-manifest.json browser-runtime/
+          cp -a pack/onnx cpu-runtime/
+          cp pack/*.whl pack/LICENSE pack/NOTICE pack/LICENSE-ruaccent proof/model-manifest.json cpu-runtime/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiny-voca-verified-audio-samples
+          path: exact/proof
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiny-voca-verified-browser-runtime
+          path: exact/browser-runtime
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiny-voca-verified-cpu-runtime
+          path: exact/cpu-runtime
+          retention-days: 1
+          if-no-files-found: error
