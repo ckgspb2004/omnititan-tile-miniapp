@@ -1,0 +1,42 @@
+name: Exact runtime public readback
+on:
+  push:
+    branches: [maria-room-public-readback-20261227]
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Verify existing public site only (GET)
+        run: |
+          node <<'NODE'
+          const crypto=require("crypto"),assert=require("node:assert/strict");
+          const expected={"assets/maria-alex-approved-20261227.webp":"a0b6d1ba8e904dfcfc238011e6ffa22aceb48ba1","index.html":"fb3ccf2175b5d520a710e0e8ca03cafe842417dc","maria-presence.js":"200f7ed86280dda659a249f1dce60be8e9b77675","maria-showroom-entry.js":"fb23b619c3410ef53bef7538d72ef3eacef6d8b3","maria.css":"02c0f31ab385cd181500544cd3521c5fe2bafbf1","maria.html":"31ed2a857612799f1857488dbbeb416496a2e1e4","maria.js":"749f292340ebb8bf06c0a502bf8c14ecc6aceb4e","room-renderer.js":"2db0ed95d283289015ee678372682b65416619b2"};
+          const bases=["https://ckgspb2004.github.io/omnititan-tile-miniapp/","https://ageart.com.ru/omnititan-showroom/"];
+          const hash=b=>crypto.createHash("sha1").update(Buffer.from("blob "+b.length+"\0")).update(b).digest("hex");
+          async function get(base,file){
+            const url=new URL(file,base);url.searchParams.set("verifiedRelease","367fb9bbc9b5");
+            const r=await fetch(url,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});
+            if(!r.ok)throw Error(file+" HTTP "+r.status);
+            const body=Buffer.from(await r.arrayBuffer());return {body,sha:hash(body)};
+          }
+          (async()=>{
+            for(const base of bases){
+              let ready=false;
+              for(let n=0;n<8;n++){
+                try{const x=await get(base,"maria.js");if(x.sha===expected["maria.js"]){ready=true;break;}console.log("Waiting for deployment",new URL(base).hostname,x.sha)}catch(e){console.log("Waiting for deployment",new URL(base).hostname,e.message)}
+                await new Promise(r=>setTimeout(r,15000));
+              }
+              assert.ok(ready,"public runtime not updated: "+base);
+              for(const [path,sha] of Object.entries(expected)){
+                const x=await get(base,path);assert.equal(x.sha,sha,path+" exact bytes");
+                if(path==="index.html"){assert.match(x.body.toString(),/maria-showroom-entry\.js/);assert.match(x.body.toString(),/maria\.html/);}
+                if(path==="maria.html"){assert.match(x.body.toString(),/room-renderer\.js/);assert.match(x.body.toString(),/maria-presence\.js/);assert.match(x.body.toString(),/id="roomZoom"/);}
+                console.log("PUBLIC_BLOB_OK",new URL(base).hostname,path,sha);
+              }
+              console.log("PUBLIC_ENDPOINT_AND_INDEX_LINK_PASS",base);
+            }
+          })().catch(e=>{console.error(e.message);process.exit(1)});
+          NODE
