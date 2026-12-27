@@ -2,7 +2,7 @@ name: Maria existing showroom live-avatar integration QA
 on:
   push:
     branches: [maria-gnm-photo-fit-20261227]
-    paths: ['.github/workflows/maria-gnm-integration-qa.yml']
+    paths: ['.github/workflows/maria-gnm-integration-qa.yml','tests/maria-gnm-browser/integration_qa.py']
 permissions:
   contents: read
   actions: read
