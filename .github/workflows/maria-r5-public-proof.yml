@@ -1,0 +1,46 @@
+name: Maria r5 deployed page and external browser preflight
+on:
+  push:
+    branches: [maria-r5-public-proof-20261227]
+    paths: ['.github/workflows/maria-r5-public-proof.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm exact public frontend assets and external CORS without synthesis
+        run: |
+          python3 - <<'PY'
+          import urllib.request,urllib.error,time,hashlib,pathlib,concurrent.futures
+          urls=['https://ageart.com.ru/omnititan-showroom/','https://ckgspb2004.github.io/omnititan-tile-miniapp/']
+          paths=['maria.html','maria.js','index.html']
+          def check(base):
+           for path in paths:
+            expected=hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+            for n in range(6):
+             try:
+              t=time.monotonic()
+              with urllib.request.urlopen(urllib.request.Request(base+path+'?v=20261227-r5',headers={'User-Agent':'Mozilla/5.0','Cache-Control':'no-cache'}),timeout=15) as r:
+               b=r.read(500000);same=hashlib.sha256(b).hexdigest()==expected
+               if same:
+                print('R5_PUBLIC_EXACT',base,path,r.status,round(time.monotonic()-t,2),flush=True);break
+             except (OSError,urllib.error.URLError):pass
+             time.sleep(7)
+            else:raise RuntimeError('NEW_FILE_NOT_PUBLIC '+base+path)
+          with concurrent.futures.ThreadPoolExecutor(2) as ex:
+           list(ex.map(check,urls))
+          for origin in ['https://ageart.com.ru','https://ckgspb2004.github.io']:
+           url='https://ageart.com.ru/omnititan-maria/api/maria/speech'
+           req=urllib.request.Request(url,method='OPTIONS',headers={'Origin':origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type','User-Agent':'Mozilla/5.0'})
+           try:
+            with urllib.request.urlopen(req,timeout=15) as r:
+             print('R5_EXTERNAL_PREFLIGHT',origin,r.status,'cors',r.headers.get('Access-Control-Allow-Origin')==origin,'server',r.headers.get('Server','')[:80],'type',r.headers.get_content_type())
+           except urllib.error.HTTPError as e:
+            b=e.read(2048);kind='backend_origin_denied' if b'Origin not allowed' in b else 'other'
+            print('R5_EXTERNAL_PREFLIGHT',origin,e.code,'cors',e.headers.get('Access-Control-Allow-Origin')==origin,'server',e.headers.get('Server','')[:80],'type',e.headers.get_content_type(),'kind',kind)
+           except (OSError,urllib.error.URLError) as e:print('R5_EXTERNAL_PREFLIGHT',origin,type(e).__name__)
+          print('NO_SYNTHESIS_REQUESTS')
+          PY
