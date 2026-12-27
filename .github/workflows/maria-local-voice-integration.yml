@@ -73,9 +73,6 @@ jobs:
           tar -xzf onnxruntime-web-1.20.1.tgz -C ort
           for f in pyodide.js pyodide.asm.js pyodide.asm.wasm pyodide-lock.json python_stdlib.zip; do cp "pyodide/package/$f" "$DEST/vendor/pyodide/$f"; done
           for f in ort.wasm.min.js ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm; do cp "ort/package/dist/$f" "$DEST/vendor/ort/$f"; done
-          curl --fail --silent --show-error --location --max-time 20 https://raw.githubusercontent.com/pyodide/pyodide/0.26.4/LICENSE -o "$DEST/vendor/pyodide/LICENSE"
-          curl --fail --silent --show-error --location --max-time 20 https://raw.githubusercontent.com/microsoft/onnxruntime/v1.20.1/LICENSE -o "$DEST/vendor/ort/LICENSE"
-          curl --fail --silent --show-error --location --max-time 20 https://raw.githubusercontent.com/microsoft/onnxruntime/v1.20.1/ThirdPartyNotices.txt -o "$DEST/vendor/ort/ThirdPartyNotices.txt"
           test "$(git hash-object "$DEST/vendor/pyodide/LICENSE")" = 'a612ad9813b006ce81d1ee438dd784da99a54007'
           test "$(git hash-object "$DEST/vendor/ort/LICENSE")" = '48bc6bb4996ac924359e8e28b9ae88970e5ed3fc'
           test "$(git hash-object "$DEST/vendor/ort/ThirdPartyNotices.txt")" = '6a11f414361bdab073199488d946c69461d93f94'
