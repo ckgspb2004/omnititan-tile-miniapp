@@ -6,7 +6,7 @@ const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floo
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
 const speechPanel=$("mariaPortraitBox"),soundBars=[...document.querySelectorAll("#soundBars i")];
 const imgCache=new Map();
-const UI_BUILD="20261227-pip-r2";
+const UI_BUILD="20261227-consultant-r1";
 const norm=s=>String(s||"").toLocaleLowerCase("ru").replaceAll("ё","е").replace(/(\d)\s*[×хx]\s*(?=\d)/gi,"$1x").replace(/[^а-яa-z0-9]+/g," ").trim();
 const translit={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"ch",щ:"sch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya"};
 const latin=s=>norm(s).replace(/[а-я]/g,c=>translit[c]||c);
@@ -123,7 +123,7 @@ function loadImage(src){
  return promise;
 }
 function selectTile(p,surface){
- state.selected[surface]=p;state.dialog.lastProduct=p;state.dialog.activeSurface=surface;state.dialog.pendingChoice=null;state.dialog.awaiting=null;state.dialog.consultation={kind:"selected",products:[p],surface,field:null};
+ state.dialog.starterOffer=false;state.selected[surface]=p;state.dialog.lastProduct=p;state.dialog.activeSurface=surface;state.dialog.pendingChoice=null;state.dialog.awaiting=null;state.dialog.consultation={kind:"selected",products:[p],surface,field:null};
  const key=productKey(p);state.textures[surface]=null;
  $("floorChosen").textContent=state.selected.floor?state.selected.floor.brand+" · "+state.selected.floor.name:"Не выбран";
  $("wallChosen").textContent=state.selected.wall?state.selected.wall.brand+" · "+state.selected.wall.name:"Не выбраны";
@@ -419,8 +419,8 @@ function recommended(p,excluded=new Set()){
 }
 // A consultant starts with real photographed examples, not an invented price,
 // stock claim or auto-selection. The exact catalogue remains authoritative.
-function starterProducts(pref={}){
- const pool=recommendedStarterPool(pref);
+function starterProducts(pref={},excluded=new Set()){
+ const pool=recommendedStarterPool(pref).filter(x=>!excluded.has(productKey(x)));
  const result=[];
  const matches=p=>pool.filter(x=>p(x)&&!result.includes(x));
  const pick=p=>{const x=matches(p)[0];if(x)result.push(x)};
@@ -434,9 +434,9 @@ function recommendedStarterPool(pref){
  if(Object.keys(pref).length)return recommended(pref).filter(x=>x.surface_photo);
  return state.products.filter(x=>x.surface_photo&&parseFormat(x));
 }
-function consultStarter(intro,target=null,pref={}){
- const items=starterProducts(pref);
- if(!items.length){showRecommendations(recommended(pref),intro,target,pref);return}
+function consultStarter(intro,target=null,pref={},excluded=new Set()){
+ const items=starterProducts(pref,excluded);
+ if(!items.length){showRecommendations(recommended(pref,excluded),intro,target,pref);return}
  showRecommendations(items,intro,target,pref,{starter:true});
 }
 function recommendationContext(target,pref,starter=false){
@@ -587,11 +587,12 @@ function consultationAnswer(q,raw,surface,target){
  }
  const suitability=/подойдет ли|подходит ли|можно ли.*(?:ванн|душ|пол|стен|кухн)|(?:в ванную|на пол|на стены).*(?:можно|подойд)/.test(q);
  const commerce=/цен[ауые]|стоим|стоит|налич|достав|скидк|рубл|дороже|дешевле/.test(q);
- const alternative=/^(?:нет )?(?:мне )?(?:не нравится|не этот|не эта|не такое|не такую|другой вариант|другую пожалуйста|еще варианты)(?: |$)/.test(q);
+ const alternative=/^(?:нет )?(?:мне )?(?:не нравится|не этот|не эта|не такое|не такую|другой вариант|другую пожалуйста|другие варианты|еще варианты)(?: |$)/.test(q);
  if(alternative&&!compare&&!field&&!commerce&&!Object.keys(preferences(q,raw)).length){
   const last=dlg.consultation;
   const t=surface==="both"?null:surface||last?.surface||target;
   const pref=last?.kind==="shortlist"?last.pref: t?dlg.preferences[t]:dlg.unassigned;
+  if(dlg.starterOffer){const shown=new Set(distinctProducts([...state.shortlist,...(last?.products||[])]).map(productKey));consultStarter("Конечно, вот ещё коллекции с фотографиями для сравнения.",t,pref||{},shown);return true}
   if(!t||!pref||!Object.keys(pref).length){reply("Конечно, покажу другой вариант. "+(t?"Для "+surfaceName(t)+" оставим тот же оттенок или изменим цвет, формат или бренд?":"Для какой поверхности подберём другую плитку — пол или стены?"));return true}
   const exclusions=new Set(distinctProducts([...state.shortlist,...(last?.products||[]),state.selected[t]]).map(productKey));
   const items=recommended(pref,exclusions);
@@ -692,7 +693,7 @@ function handleQuestion(raw){
  }
  if(quantity){calculationReply(prefix||"Открыла расчёт. ",target);return}
  if(price){switchTo("calcSection");reply("Цену и наличие подтверждает менеджер. Подготовлю текст запроса по выбранным товарам без выдуманных условий.");return}
- if(room||onlySurface){
+ if(room||onlySurface||surface==="both"){
   const where=surface==="both"?null:target;
   dlg.starterOffer=true;
   const saved=where?dlg.preferences[where]:dlg.unassigned;
@@ -704,7 +705,7 @@ function handleQuestion(raw){
  if(/^(?:нет спасибо|спасибо не надо|не надо|не сейчас|пока не нужно|пока)$/i.test(q)){dlg.starterOffer=false;reply("Конечно, не тороплю. Каталог и расчёт остаются под рукой, когда захотите продолжить.");return}
  if(/^(?:привет[а-я]*|здравств[а-я]*|добрый (?:день|вечер)|доброе утро|здравия)(?: |$)/.test(q)||/что умеешь|помоги|помощ|как работа|что (?:можешь )?предложить|что посоветуешь|что порекомендуешь|покажи что нибудь|нужна плитка|хочу плитку/.test(q)){
   if(state.selected.floor||state.selected.wall||state.roomName&&state.shortlist.length){reply("Я рядом. "+(state.roomName?"Продолжим подбор для "+state.roomName+". ":"")+"Можем посмотреть другой оттенок, примерить материал на оставшуюся поверхность или рассчитать количество. Что удобнее?");return}
-  dlg.starterOffer=true;consultStarter("Здравствуйте! Я Мария. Давайте начнём с нескольких коллекций с настоящими фото поверхности. Помогу примерить понравившуюся и рассчитать количество.");return
+  dlg.starterOffer=true;consultStarter((/^(?:привет|здравств|добрый|доброе)/.test(q)?"Здравствуйте! Я Мария. ":"")+"Давайте начнём с нескольких коллекций с настоящими фото поверхности. Помогу примерить понравившуюся и рассчитать количество.");return
  }
  if(/спасибо|благодар/.test(q)){reply("Пожалуйста! Если захотите, сравним другие коллекции или посчитаем, сколько плитки нужно.");return}
  reply((state.roomName?"Продолжим подбор для "+state.roomName+". ":"")+"Уточните оттенок, коллекцию, артикул или размеры. Пол и стены могу подобрать отдельно.")
