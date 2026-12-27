@@ -1,0 +1,234 @@
+name: Isolated Maria local voice integration proof
+on:
+  push:
+    branches: [maria-local-voice-r7-20261227]
+    paths: ['.github/workflows/maria-local-voice-integration.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52135879869
+          github-token: ${{ github.token }}
+          name: tiny-voca-verified-browser-runtime
+          path: ${{ runner.temp }}/prior-voice-runtime
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52135879869
+          github-token: ${{ github.token }}
+          name: tiny-voca-verified-audio-samples
+          path: ${{ runner.temp }}/prior-audio-proof
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Assemble same-origin pinned runtime (no production)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export STAGE="$RUNNER_TEMP/prior-voice-runtime"
+          export DEST="$GITHUB_WORKSPACE/assets/maria-voice"
+          export QA="$RUNNER_TEMP/maria-local-voice-proof"
+          mkdir -p "$QA/proof" "$QA/staged" "$DEST/vendor/pyodide" "$DEST/vendor/ort"
+          test "$(git hash-object "$STAGE/worker.js")" = '48dc9a66d3bf5851f007457c3d5bdf3fb737339f'
+          printf '%s  %s\n' 52427c7cba5cd0ae92634d93fd52ed7fb42935617bb3393f0d89a9d069210f42 "$STAGE/assets/model.onnx" 420bb1c83a5c3b5de01692fc7f73be333c6ffb181c30fe32b42294ebaa205b7d "$STAGE/assets/omograph.onnx" | sha256sum -c -
+          cp -a "$STAGE/assets" "$DEST/assets"
+          cp "$STAGE/LICENSE" "$STAGE/NOTICE" "$STAGE/LICENSE-ruaccent" "$STAGE/model-manifest.json" "$DEST/"
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          p=Path(os.environ["STAGE"])/"worker.js"
+          s=p.read_text()
+          old='const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";'
+          new='const PYODIDE = new URL("vendor/pyodide/", self.location.href).href;'
+          assert s.count(old)==1;s=s.replace(old,new)
+          old='const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";'
+          new='const ORT = new URL("vendor/ort/", self.location.href).href;'
+          assert s.count(old)==1;s=s.replace(old,new)
+          assert 'cdn.jsdelivr.net' not in s
+          s=s.replace('const VERSION = "ru-5";','const VERSION = "maria-local-r1";')
+          (Path(os.environ["DEST"])/"worker.js").write_text(s)
+          PY
+          # Public version-pinned NPM distributions; no package scripts executed.
+          cd "$QA"
+          npm pack pyodide@0.26.4 --json > proof/pyodide-npm-manifest.json
+          npm pack onnxruntime-web@1.20.1 --json > proof/ort-npm-manifest.json
+          python - <<'PY'
+          import json,pathlib,hashlib,base64
+          for label,version in [('pyodide','0.26.4'),('ort','1.20.1')]:
+              obj=json.loads(pathlib.Path(f"proof/{label}-npm-manifest.json").read_text())[0]
+              p=pathlib.Path(obj['filename']);digest='sha512-'+base64.b64encode(hashlib.sha512(p.read_bytes()).digest()).decode()
+              assert obj['version']==version and digest==obj['integrity']
+              print("PINNED_NPM_RUNTIME",obj['name'],obj['version'],obj['integrity'],p.stat().st_size)
+          PY
+          mkdir -p pyodide ort
+          tar -xzf pyodide-0.26.4.tgz -C pyodide
+          tar -xzf onnxruntime-web-1.20.1.tgz -C ort
+          for f in pyodide.js pyodide.asm.js pyodide.asm.wasm pyodide-lock.json python_stdlib.zip; do cp "pyodide/package/$f" "$DEST/vendor/pyodide/$f"; done
+          for f in ort.wasm.min.js ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm; do cp "ort/package/dist/$f" "$DEST/vendor/ort/$f"; done
+          curl --fail --silent --show-error --location --max-time 20 https://raw.githubusercontent.com/pyodide/pyodide/0.26.4/LICENSE -o "$DEST/vendor/pyodide/LICENSE"
+          curl --fail --silent --show-error --location --max-time 20 https://raw.githubusercontent.com/microsoft/onnxruntime/v1.20.1/LICENSE -o "$DEST/vendor/ort/LICENSE"
+          curl --fail --silent --show-error --location --max-time 20 https://raw.githubusercontent.com/microsoft/onnxruntime/v1.20.1/ThirdPartyNotices.txt -o "$DEST/vendor/ort/ThirdPartyNotices.txt"
+          test "$(git hash-object "$DEST/vendor/pyodide/LICENSE")" = 'a612ad9813b006ce81d1ee438dd784da99a54007'
+          test "$(git hash-object "$DEST/vendor/ort/LICENSE")" = '48bc6bb4996ac924359e8e28b9ae88970e5ed3fc'
+          test "$(git hash-object "$DEST/vendor/ort/ThirdPartyNotices.txt")" = '6a11f414361bdab073199488d946c69461d93f94'
+          cat > "$DEST/THIRD_PARTY_SOURCE.txt" <<'TXT'
+          tiny-voca-ru v0.2.3, Apache-2.0, upstream https://github.com/yilbegan/tiny-voca-ru/tree/ce5da767253437bc7dba4c1bf1d6cfc11091b865
+          Model egnch/tiny-voca-ru revision 406538817cc365e55b6571c12b81ca74e4cb878c, Apache-2.0.
+          Dataset CC BY 4.0: https://huggingface.co/datasets/egnch/tiny-voca-ru-dataset (Evgeniy Chetvertkov; synthetic voices).
+          Worker derived from upstream; solely same-origin runtime paths and cache namespace modified.
+          Pyodide 0.26.4, MPL-2.0, unmodified, corresponding source: https://github.com/pyodide/pyodide/tree/0.26.4
+          ONNX Runtime Web 1.20.1, MIT with notices, unmodified, corresponding source: https://github.com/microsoft/onnxruntime/tree/v1.20.1
+          TXT
+          cd "$GITHUB_WORKSPACE"
+          node --check maria.js
+          node --input-type=module --check < assets/maria-voice/voice-local.js
+          node --check assets/maria-voice/worker.js
+          find assets/maria-voice -type f -print0 | sort -z | xargs -0 sha256sum > "$QA/proof/runtime-sha256.txt"
+          du -ab assets/maria-voice | sort -n | tail -25
+          python - <<'PY'
+          import os,pathlib,shutil,json,hashlib
+          q=pathlib.Path(os.environ["QA"])
+          root=pathlib.Path("assets/maria-voice")
+          for slug,folder in [('model','assets'),('pyodide','vendor/pyodide'),('ort','vendor/ort')]:
+              dest=q/"staged"/slug/root/folder
+              shutil.copytree(root/folder,dest)
+          source=q/"staged"/"source"
+          for p in [pathlib.Path(x) for x in ["maria.js","maria.html","index.html"]]+[f for f in root.iterdir() if f.is_file()]:
+              target=source/p;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(p,target)
+          rows=[{"path":str(p),"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(root.rglob("*")) if p.is_file()]
+          assert all(i["bytes"]<50_000_000 for i in rows)
+          (q/"proof"/"runtime-manifest.json").write_text(json.dumps(rows,indent=2))
+          print("SAME_ORIGIN_RUNTIME_READY",len(rows),sum(x["bytes"] for x in rows))
+          PY
+      - name: Actual r6 site plus self-hosted neural voice and audio-driven face
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium webkit
+          cat > "$RUNNER_TEMP/maria-local-voice-proof/test.py" <<'PY'
+          from pathlib import Path
+          import os,time,json,io,wave,base64
+          from playwright.sync_api import sync_playwright
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          from functools import partial
+          from threading import Thread
+          qa=Path(os.environ["RUNNER_TEMP"])/"maria-local-voice-proof"/"proof"
+          sample=Path(os.environ["RUNNER_TEMP"])/"prior-audio-proof"/"sample-female-1.wav"
+          with wave.open(str(sample)) as w:
+              sec=w.getnframes()/w.getframerate()
+          fixture={"audio":base64.b64encode(sample.read_bytes()).decode(),"cues":[{"open":0.4} for _ in range(int(sec/.04)+2)]}
+          handler=partial(SimpleHTTPRequestHandler,directory=os.environ["GITHUB_WORKSPACE"])
+          server=ThreadingHTTPServer(("127.0.0.1",0),handler)
+          Thread(target=server.serve_forever,daemon=True).start()
+          origin=f"http://127.0.0.1:{server.server_port}"
+          rows=[]
+          with sync_playwright() as pw:
+              for engine in ("chromium","webkit"):
+                  browser=getattr(pw,engine).launch()
+                  options={"viewport":{"width":390,"height":844},"device_scale_factor":2,"has_touch":True,"is_mobile":True} if engine=="webkit" else {}
+                  context=browser.new_context(**options)
+                  external=[];errors=[];voice_requests=[]
+                  def route(r):
+                      url=r.request.url
+                      if url.startswith(origin+"/"):r.continue_()
+                      elif "/api/maria/speech" in url:
+                          voice_requests.append(url);r.fulfill(status=200,content_type="application/json",body=json.dumps(fixture),headers={"Access-Control-Allow-Origin":"*"})
+                      else:
+                          external.append(url);r.abort()
+                  context.route("**/*",route)
+                  page=context.new_page();page.on("pageerror",lambda e:errors.append(str(e)))
+                  page.goto(origin+"/maria.html?v=20261227-local-r1",wait_until="domcontentloaded")
+                  page.wait_for_function("document.querySelector('#catalogCountTop').textContent.startsWith('193')",timeout=45000)
+                  assert page.locator("#localVoice").get_attribute("aria-pressed")=="true"
+                  assert page.locator("#toggleVoice").get_attribute("aria-pressed")=="false"
+                  assert page.evaluate("typeof window.mariaLocalVoiceDiagnostics")== "undefined"
+                  start=time.perf_counter()
+                  page.locator("#chatQuestion").fill("Здравствуйте!")
+                  page.locator("#sendQuestion").click()
+                  page.wait_for_function("window.mariaLocalVoiceDiagnostics?.samples > 24000 && window.mariaLiveDiagnostics?.stats.audioFrames > 5",timeout=65000)
+                  elapsed=time.perf_counter()-start
+                  got=page.evaluate("({voice:window.mariaLocalVoiceDiagnostics,frames:window.mariaLiveDiagnostics.stats.audioFrames,jaw:window.mariaLiveDiagnostics.stats.jawMax,avatar:document.querySelector('#avatarStatus').textContent,status:document.querySelector('#voiceStatus').textContent})")
+                  assert got["voice"]["engine"]=="tiny-voca-ru" and got["voice"]["sampleRate"]==24000
+                  assert got["frames"]>5 and got["jaw"]>.015,got
+                  assert "новым голосом" in got["status"],got
+                  assert not voice_requests and not external and not errors,(voice_requests,external,errors)
+                  page.screenshot(path=str(qa/f"local-{engine}.png"))
+                  page.locator("#toggleVoice").click()
+                  page.wait_for_function("document.querySelector('#voiceStatus').textContent.includes('остановлена')",timeout=4000)
+                  old=page.evaluate("window.mariaLiveDiagnostics.stats.audioFrames")
+                  page.wait_for_timeout(350)
+                  assert page.evaluate("window.mariaLiveDiagnostics.stats.audioFrames")==old
+                  page.locator("#localVoice").click()  # switch previous voice back, no speech yet
+                  assert page.locator("#localVoice").get_attribute("aria-pressed")=="false"
+                  assert page.locator("#products .tile-card").count()>0
+                  page.locator("#catalogSearch").fill("Медан")
+                  page.wait_for_function("document.querySelector('#products').innerText.toLowerCase().includes('медан')",timeout=10000)
+                  got.update({"engine":engine,"elapsed":elapsed,"external":external,"voice_requests":voice_requests,"pageerrors":errors,"stop_frames":old})
+                  rows.append(got);print("LOCAL_VOICE_FACE_ACTUAL_PASS",json.dumps(got,ensure_ascii=False),flush=True)
+                  context.close();browser.close()
+              # Independently force local worker unavailable; existing server audio path must be used once.
+              browser=pw.chromium.launch();context=browser.new_context();seen=[]
+              def fallback(r):
+                  url=r.request.url
+                  if "assets/maria-voice/worker.js" in url:r.abort()
+                  elif "/api/maria/speech" in url:
+                      if r.request.method=="POST":seen.append("post")
+                      r.fulfill(status=200,content_type="application/json",body=json.dumps(fixture),headers={"Access-Control-Allow-Origin":"*"})
+                  elif url.startswith(origin+"/"):r.continue_()
+                  else:r.abort()
+              context.route("**/*",fallback)
+              page=context.new_page();page.goto(origin+"/maria.html",wait_until="domcontentloaded")
+              page.wait_for_function("document.querySelector('#catalogCountTop').textContent.startsWith('193')",timeout=45000)
+              page.locator("#chatQuestion").fill("Здравствуйте!");page.locator("#sendQuestion").click()
+              page.wait_for_function("document.querySelector('#voiceStatus').textContent.startsWith('Мария говорит ·') && window.mariaLiveDiagnostics?.stats.audioFrames>5",timeout=65000)
+              assert seen==["post"] and page.evaluate("typeof window.mariaLocalVoiceDiagnostics")=="undefined"
+              print("FALLBACK_EXISTING_VOICE_ROUTE_PASS_MOCK",seen,flush=True)
+              browser.close()
+          (qa/"integration-results.json").write_text(json.dumps(rows,ensure_ascii=False,indent=2))
+          server.shutdown()
+          PY
+          python "$RUNNER_TEMP/maria-local-voice-proof/test.py"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-local-voice-r7-proof
+          path: ${{ runner.temp }}/maria-local-voice-proof/proof
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: maria-local-voice-r7-model
+          path: ${{ runner.temp }}/maria-local-voice-proof/staged/model
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: maria-local-voice-r7-pyodide
+          path: ${{ runner.temp }}/maria-local-voice-proof/staged/pyodide
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: maria-local-voice-r7-ort
+          path: ${{ runner.temp }}/maria-local-voice-proof/staged/ort
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: maria-local-voice-r7-source
+          path: ${{ runner.temp }}/maria-local-voice-proof/staged/source
+          retention-days: 1
+          if-no-files-found: error
