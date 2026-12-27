@@ -43,6 +43,9 @@
   model.position.y-=bounds.min.y;actor.add(model);scene.add(actor);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
   const jaw=model.getObjectByName("jaw");if(!jaw||!jaw.isBone)throw Error("Jaw bone missing");
+  // GLTFLoader sanitizes punctuation in node names. Use normalized skeletal name for the test witness.
+  let leg=null;model.traverse(o=>{if(o.isBone&&o.name.replace(/[^a-z0-9]/gi,"").toLowerCase()==="upperleg01l")leg=o});
+  if(!leg)throw Error("Walk bone missing");
   const rest=jaw.quaternion.clone();model.updateMatrixWorld(true);
   const axis=new THREE.Vector3(1,0,0).applyQuaternion(jaw.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
   const mixer=new THREE.AnimationMixer(model);
@@ -78,11 +81,11 @@
    // Base orientation is the true rig rest; never cumulate the angle or drift.
    jaw.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromAxisAngle(axis,.24*open));
    phase+=dt;actor.userData.currentMouth=open;renderer.render(scene,camera);
-   host.dataset.avatarMode=mode;host.dataset.mouthOpen=open.toFixed(3);host.dataset.jawAngle=(2*Math.acos(THREE.MathUtils.clamp(Math.abs(jaw.quaternion.dot(rest)),0,1))).toFixed(4);host.dataset.walkX=actor.position.x.toFixed(3);const leg=model.getObjectByName("upperleg01.L");if(leg)host.dataset.legPose=leg.quaternion.toArray().map(x=>x.toFixed(4)).join(",");host.dataset.frame=String(Math.floor(phase*1000))
+   host.dataset.avatarMode=mode;host.dataset.mouthOpen=open.toFixed(3);host.dataset.jawAngle=(2*Math.acos(THREE.MathUtils.clamp(Math.abs(jaw.quaternion.dot(rest)),0,1))).toFixed(4);host.dataset.walkX=actor.position.x.toFixed(3);host.dataset.legPose=leg.quaternion.toArray().map(x=>x.toFixed(4)).join(",");host.dataset.frame=String(Math.floor(phase*1000))
   }
   function setEngineVisible(v){if(visible===v)return;visible=v;if(v){last=performance.now();frame=requestAnimationFrame(tick)}else{cancelAnimationFrame(frame);walk=null;setMode("idle")}}
   window.addEventListener("pagehide",()=>{observer.disconnect();cancelAnimationFrame(frame);renderer.dispose()},{once:true});
-  panel.dataset.rig="skinned";panel.dataset.clips=Object.keys(clips).join(",");panel.dataset.height=size.y.toFixed(3);
+  panel.dataset.rig="skinned";panel.dataset.clips=Object.keys(clips).join(",");panel.dataset.height=size.y.toFixed(3);panel.dataset.walkBone=leg.name;
   return {setVisible:setEngineVisible,resize,walk:walkNow,voice:setVoice,explain}
  }
 })();

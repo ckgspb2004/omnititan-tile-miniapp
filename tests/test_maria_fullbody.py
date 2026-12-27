@@ -35,12 +35,12 @@ with sync_playwright() as pw:
  assert 'walk' in info['clips'] and 'idle' in info['clips'] and 'explain' in info['clips']
  print('REAL_GLTF_SKIN_AND_CLIPS',info)
  try:
-  page.wait_for_function("document.getElementById('mariaAvatarCanvas').dataset.frame!==undefined",timeout=25000)
+  page.wait_for_function("document.getElementById('mariaAvatarCanvas').dataset.frame!==undefined && document.getElementById('mariaAvatarCanvas').dataset.legPose!==undefined",timeout=25000)
  except Exception:
   print('NO_RENDERED_FRAME',errors,page.locator('#mariaAvatarStatus').text_content(),flush=True);raise
  page.locator('#mariaAvatarWalk').click()
  p1=page.locator('#mariaAvatarCanvas').get_attribute('data-walk-x');l1=page.locator('#mariaAvatarCanvas').get_attribute('data-leg-pose')
- page.wait_for_function("([x,leg])=>{const e=document.getElementById('mariaAvatarCanvas');return e.dataset.walkX!==x && e.dataset.legPose!==leg}",arg=[p1,l1],timeout=20000)
+ page.wait_for_function("([x,leg])=>{const e=document.getElementById('mariaAvatarCanvas');return typeof e.dataset.legPose==='string' && e.dataset.walkX!==x && e.dataset.legPose!==leg}",arg=[p1,l1],timeout=20000)
  p2=page.locator('#mariaAvatarCanvas').get_attribute('data-walk-x');l2=page.locator('#mariaAvatarCanvas').get_attribute('data-leg-pose');assert l1!=l2,(l1,l2)
  assert p1!=p2,(p1,p2);print('REAL_WALK_TRANSLATION',p1,p2)
  page.wait_for_function("document.getElementById('mariaAvatarCanvas').dataset.avatarMode==='idle'",timeout=40000)
