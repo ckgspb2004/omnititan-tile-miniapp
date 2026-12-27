@@ -94,7 +94,7 @@ function connectBasic(source,audioContext){
    for(let i=0;i<byteSamples.length;i++){const x=(byteSamples[i]-128)/128;power+=x*x}
   }
   const rms=Math.sqrt(power/samples.length),target=Math.max(0,Math.min(.68,(rms-.012)*5.2));
-  envelope+=(target-envelope)*(target>envelope?.46:.24);
+  envelope+=(target-envelope)*(target>envelope ? .46 : .24);
   const jaw=envelope<.008?0:envelope;
   setWeights({jaw_drop:jaw,lower_lip_depressor_l:jaw*.16,lower_lip_depressor_r:jaw*.16,lip_stretcher_l:jaw*.08,lip_stretcher_r:jaw*.08});
   stats.basicAudioFrames++;if(rms>.012)stats.basicSignalFrames++;stats.basicEnergyMax=Math.max(stats.basicEnergyMax,rms);stats.basicJawMax=Math.max(stats.basicJawMax,jaw);
