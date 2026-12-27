@@ -6,6 +6,7 @@ const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floo
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
 const speechPanel=$("mariaPortraitBox"),soundBars=[...document.querySelectorAll("#soundBars i")];
 const imgCache=new Map();
+const UI_BUILD="20261227-r2";
 const norm=s=>String(s||"").toLocaleLowerCase("ru").replaceAll("ё","е").replace(/(\d)\s*[×хx]\s*(?=\d)/gi,"$1x").replace(/[^а-яa-z0-9]+/g," ").trim();
 const translit={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"ch",щ:"sch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya"};
 const latin=s=>norm(s).replace(/[а-я]/g,c=>translit[c]||c);
@@ -26,8 +27,8 @@ function switchSurface(surface){
  $("chooseFloor").setAttribute("aria-pressed",String(surface==="floor"));
  $("chooseWall").setAttribute("aria-pressed",String(surface==="wall"));
 }
-$("chooseFloor").addEventListener("click",()=>switchSurface("floor"));
-$("chooseWall").addEventListener("click",()=>switchSurface("wall"));
+$("chooseFloor").addEventListener("click",()=>{switchSurface("floor");renderProducts()});
+$("chooseWall").addEventListener("click",()=>{switchSurface("wall");renderProducts()});
 function renderProducts(){
  const q=latin(norm($("catalogSearch").value).replace(/эйдж арт слим/g,"age art slim").replace(/эйдж арт/g,"age art").replace(/аксима/g,"axima").replace(/бобо/g,"bobo"));
  const b=$("brandSelect").value;
@@ -38,7 +39,7 @@ function renderProducts(){
  $("catalogueCount").textContent="Найдено "+list.length+" из "+state.products.length;
  const target=$("products");target.replaceChildren();
  for(const p of list.slice(0,state.limit)){
-  const article=document.createElement("article");article.className="tile-card";
+  const article=document.createElement("article");article.className="tile-card";article.style.cursor="pointer";article.addEventListener("click",e=>{if(!e.target.closest("button"))selectTile(p,state.surface)});
   const img=new Image();img.src=p.surface_photo||"assets/tile-grey.webp";img.alt=p.surface_photo?"Проверенная отдельная фотография поверхности плитки "+p.name:"Фактура "+p.name+" ещё не подтверждена";img.loading="lazy";img.onerror=()=>{img.onerror=null;img.src="assets/tile-grey.webp";img.alt="Фотография поверхности недоступна"};
   if(!p.surface_photo){const notice=document.createElement("small");notice.className="surface-unavailable";notice.textContent="Нет подтверждённого фото поверхности";article.append(notice)}
   const body=document.createElement("div");body.className="tile-card-body";
@@ -56,21 +57,55 @@ function renderProducts(){
 $("catalogSearch").addEventListener("input",()=>{state.catalogFocus=null;state.limit=12;renderProducts()});
 $("brandSelect").addEventListener("change",()=>{state.catalogFocus=null;state.limit=12;renderProducts()});
 $("loadMore").addEventListener("click",()=>{if(state.catalogFocus){state.catalogFocus=null;state.limit=12}else state.limit+=12;renderProducts()});
-function loadImage(src){if(imgCache.has(src))return imgCache.get(src);const promise=new Promise(resolve=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=src});imgCache.set(src,promise);return promise}
+function loadImage(src){
+ if(imgCache.has(src))return imgCache.get(src);
+ let resolveImage;
+ const promise=new Promise(resolve=>{resolveImage=resolve});imgCache.set(src,promise);
+ const im=new Image();let settled=false;
+ const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);im.onload=null;im.onerror=null;
+  if(!value&&imgCache.get(src)===promise)imgCache.delete(src);resolveImage(value);};
+ const timer=setTimeout(()=>finish(null),15000);
+ im.onload=()=>finish(im.naturalWidth&&im.naturalHeight?im:null);im.onerror=()=>finish(null);im.src=src;
+ return promise;
+}
 function selectTile(p,surface){
  state.selected[surface]=p;state.dialog.lastProduct=p;state.dialog.activeSurface=surface;state.dialog.pendingChoice=null;state.dialog.awaiting=null;state.dialog.consultation={kind:"selected",products:[p],surface,field:null};
  const key=productKey(p);state.textures[surface]=null;
  $("floorChosen").textContent=state.selected.floor?state.selected.floor.brand+" · "+state.selected.floor.name:"Не выбран";
  $("wallChosen").textContent=state.selected.wall?state.selected.wall.brand+" · "+state.selected.wall.name:"Не выбраны";
  switchSurface(surface);switchTo("roomSection");
- drawRoom();calculate();
+ calculate();
  reply("Выбрала "+p.brand+" «"+p.name+"» для "+(surface==="floor"?"пола":"стен")+". "+(p.surface_photo?"Применяю отдельную фотографию поверхности из галереи товара.":"Фотография поверхности пока не подтверждена: интерьерное фото не накладываю.")+" Можем подобрать вторую поверхность или перейти к расчёту.",false);
  speak("Выбрала "+p.name+" для "+(surface==="floor"?"пола":"стен")+". Можем подобрать вторую поверхность или рассчитать количество.")
 }
 // Preset-specific calibrated geometry; arbitrary photos require owner-marked corners.
 let roomLoadId=0,manualGeometry={floor:[],wall:[]},calibration=null;
 const canvas=$("roomPreview");
-const roomRenderer=window.OmniRoomRenderer;
+let roomRenderer=window.OmniRoomRenderer,rendererPromise=null;
+function ensureRoomRenderer(){
+ if(window.OmniRoomRenderer){roomRenderer=window.OmniRoomRenderer;return Promise.resolve(roomRenderer);}
+ if(rendererPromise)return rendererPromise;
+ rendererPromise=new Promise(resolve=>{
+  const script=document.createElement("script");script.src="room-renderer.js?v="+UI_BUILD;script.async=true;
+  let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);roomRenderer=window.OmniRoomRenderer||null;if(!roomRenderer)rendererPromise=null;resolve(roomRenderer)};
+  const timer=setTimeout(finish,12000);script.onload=finish;script.onerror=finish;document.head.append(script);
+ });
+ return rendererPromise;
+}
+let previewStatus=$("roomPreviewStatus");
+if(!previewStatus){
+ previewStatus=document.createElement("p");previewStatus.id="roomPreviewStatus";previewStatus.className="fineprint";previewStatus.setAttribute("role","status");canvas.parentElement.after(previewStatus);
+}
+if(!document.querySelector('script[src*="room-renderer.js"]')){
+ // A Telegram WebView can retain the previous HTML but load the newer JS.
+ // Recover the renderer in-place and offer the coherent full interface.
+ const refresh=document.createElement("a"),url=new URL(location.href);url.searchParams.set("v",UI_BUILD);
+ refresh.href=url.toString();refresh.textContent="Обновить интерфейс Марии";refresh.className="link-button";
+ previewStatus.after(refresh);
+ const badge=canvas.parentElement.querySelector(".preview-stamp");
+ if(badge){badge.className="fineprint";canvas.parentElement.after(badge);}
+}
+function previewMessage(text){if(previewStatus)previewStatus.textContent=text;}
 function setCalibrationStatus(text){const el=$("roomCalibrationStatus");if(el)el.textContent=text;}
 function setRoomControls(){
  const custom=state.sceneSrc==="custom";
@@ -93,21 +128,30 @@ async function updateScene(src){
 let drawToken=0;
 async function drawRoom(){
  const token=++drawToken;
- const scene=state.scene||(state.sceneSrc==="custom"?null:await loadImage(state.sceneSrc));
- const floor=state.textures.floor||(state.selected.floor?.surface_photo?await loadImage(state.selected.floor.surface_photo):null);
- const wall=state.textures.wall||(state.selected.wall?.surface_photo?await loadImage(state.selected.wall.surface_photo):null);
- if(token!==drawToken)return;
- if(!roomRenderer)return;
+ const scenePromise=state.scene?Promise.resolve(state.scene):state.sceneSrc==="custom"?Promise.resolve(null):loadImage(state.sceneSrc);
+ const floorPromise=state.textures.floor?Promise.resolve(state.textures.floor):state.selected.floor?.surface_photo?loadImage(state.selected.floor.surface_photo):Promise.resolve(null);
+ const wallPromise=state.textures.wall?Promise.resolve(state.textures.wall):state.selected.wall?.surface_photo?loadImage(state.selected.wall.surface_photo):Promise.resolve(null);
+ const enginePromise=ensureRoomRenderer();
+ const selected=[state.selected.floor?.name,state.selected.wall?.name].filter(Boolean);
+ previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Загружаю фактуру…":"Загружаю фото комнаты…");
+ const scene=await scenePromise;if(token!==drawToken)return;
  if(scene){
   const width=scene.naturalWidth||scene.width,height=scene.naturalHeight||scene.height;
   const scale=Math.min(1,1100/width,1100/height);
   canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
   canvas.style.aspectRatio=canvas.width+"/"+canvas.height;
+  canvas.getContext("2d").drawImage(scene,0,0,canvas.width,canvas.height);
+ }else{
+  const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle="#284359";ctx.fillRect(0,0,canvas.width,canvas.height);
  }
- const geometry=state.sceneSrc==="custom"?manualGeometry:roomRenderer.preset(state.sceneSrc);
+ const [engine,floor,wall]=await Promise.all([enginePromise,floorPromise,wallPromise]);if(token!==drawToken)return;
+ if(!scene){previewMessage("Не удалось открыть фото комнаты. Выберите комнату ещё раз или загрузите свою фотографию.");return;}
+ if(!engine){previewMessage("Плитка выбрана, но модуль примерки не загрузился. Обновите приложение или повторите выбор комнаты.");return;}
+ const geometry=state.sceneSrc==="custom"?manualGeometry:engine.preset(state.sceneSrc);
  const layers={floor:{image:floor,format:parseFormat(state.selected.floor)},wall:{image:wall,format:parseFormat(state.selected.wall)}};
- try{roomRenderer.draw(canvas,scene,layers,geometry);}
- catch(e){const ctx=canvas.getContext("2d");if(scene)ctx.drawImage(scene,0,0,canvas.width,canvas.height);setCalibrationStatus("Не удалось применить фото поверхности: исходное фото сохранено.");console.warn("Room preview failed",e);}
+ let failed=false;
+ try{engine.draw(canvas,scene,layers,geometry);}
+ catch(e){const ctx=canvas.getContext("2d");ctx.drawImage(scene,0,0,canvas.width,canvas.height);failed=true;console.warn("Room preview failed",e);}
  if(calibration?.points.length){
   const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;ctx.save();ctx.lineWidth=2;ctx.strokeStyle="#54bfff";ctx.fillStyle="#54bfff";
   ctx.beginPath();calibration.points.forEach(([x,y],i)=>i?ctx.lineTo(x*w,y*h):ctx.moveTo(x*w,y*h));ctx.stroke();
@@ -115,6 +159,11 @@ async function drawRoom(){
   ctx.restore();
  }
  state.renderVersion=(state.renderVersion||0)+1;
+ const missing=[state.selected.floor&&!floor?state.selected.floor.name:null,state.selected.wall&&!wall?state.selected.wall.name:null].filter(Boolean);
+ if(failed)previewMessage("Не удалось применить фактуру: исходное фото сохранено. Можно повторить выбор.");
+ else if(missing.length)previewMessage("Плитка выбрана, но фото фактуры не загрузилось или не подтверждено: "+missing.join(" · ")+". Исходное фото сохранено.");
+ else if(state.sceneSrc==="custom"&&!manualGeometry.floor.length&&!manualGeometry.wall.length)previewMessage("Фото открыто. Отметьте четыре угла поверхности перед нанесением плитки.");
+ else previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Примерка готова.":"Фото комнаты открыто. Выберите плитку.");
 }
 function startCalibration(kind,type){
  if(state.sceneSrc!=="custom")return;
@@ -133,7 +182,7 @@ function finishCalibration(){
  const c=calibration,type=c.type;
  if(c.kind==="surface"){
   const m=roomMetres(type);if(!m.every(x=>Number.isFinite(x)&&x>0&&x<=100)){setCalibrationStatus("Укажите размеры помещения в разделе «Расчёт».");return;}
-  const plane=roomRenderer.makeManual(c.points,m);
+  const plane=roomRenderer?.makeManual(c.points,m);
   if(!plane){setCalibrationStatus("Углы должны образовывать выпуклый четырёхугольник. Начните разметку снова.");return;}
   manualGeometry[type]=[plane];
  }else{
