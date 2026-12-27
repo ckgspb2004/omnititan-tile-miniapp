@@ -1,0 +1,35 @@
+name: Maria callable CPU motion component (isolated)
+on:
+  push:
+    branches: [maria-callable-lipsync-component-20261227]
+    paths: ['tests/maria_callable_cpu_probe.py', '.github/workflows/maria-callable-component-probe.yml']
+permissions:
+  contents: read
+jobs:
+  cpu-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      MKL_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify pinned public model wheel; install isolated dependencies
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/maria-motion"
+          source "$RUNNER_TEMP/maria-motion/bin/activate"
+          python -m pip install --disable-pip-version-check --only-binary=:all: numpy==2.2.6 onnxruntime==1.22.0
+          python -m pip download --disable-pip-version-check --no-deps --only-binary=:all: --dest "$RUNNER_TEMP" callable-lipsync==0.5.0
+          echo '2cf53232d8fa48e4e173346463f491aa758e5a3c70378cad62ba33617bf80b6b  '"$RUNNER_TEMP/callable_lipsync-0.5.0-py3-none-any.whl" | sha256sum -c -
+          python -m pip install --disable-pip-version-check --no-deps "$RUNNER_TEMP/callable_lipsync-0.5.0-py3-none-any.whl"
+      - name: Test locally processed single synthetic Russian sample from existing approved speech
+        run: |
+          source "$RUNNER_TEMP/maria-motion/bin/activate"
+          timeout 70 python -B tests/maria_callable_cpu_probe.py
