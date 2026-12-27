@@ -1,0 +1,43 @@
+name: Calibrated Room Browser QA
+on:
+  push:
+    branches: [room-perspective-qa-20261227]
+    paths: ['.github/workflows/room-calibration-qa.yml', 'room-renderer.js', 'maria.js', 'maria.html', 'tests/room-calibration-browser.cjs']
+permissions:
+  contents: read
+jobs:
+  rooms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser runner
+        run: |
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install --with-deps chromium webkit
+      - name: Verify actual Maria room browser path
+        run: |
+          node --check room-renderer.js
+          node --check maria.js
+          node tests/room-calibration-browser.cjs
+      - name: Attach visual result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calibrated-room-visuals
+          path: room-qa-evidence/
+          if-no-files-found: ignore
+      - name: Small visual proof in restricted public-fixture log
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import base64, pathlib
+          for f in sorted(pathlib.Path('room-qa-evidence').glob('chromium-*.jpg')):
+              b=base64.b64encode(f.read_bytes()).decode()
+              print('IMAGE_BEGIN',f.name,len(b))
+              for i in range(0,len(b),3000): print('IMG64',b[i:i+3000])
+              print('IMAGE_END',f.name)
+          PY
