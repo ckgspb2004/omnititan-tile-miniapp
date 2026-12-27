@@ -1,7 +1,7 @@
-name: R12 exact approved walking video browser and real assistant
+name: R12 VP9 approved derivative playback and real assistant
 on:
   push:
-    branches: [maria-r12-approved-walk-20261227]
+    branches: [maria-r12-approved-webm-20261227]
 permissions:
   contents: read
 jobs:

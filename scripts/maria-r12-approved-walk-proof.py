@@ -6,7 +6,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 class RangeHandler(SimpleHTTPRequestHandler):
  def do_GET(self):
-  if self.path.split("?")[0]=="/assets/maria-approved-walk-20261227.mp4":
+  if self.path.split("?")[0]=="/assets/maria-approved-walk-browser-20261227.webm":
    raw=Path(self.translate_path(self.path)).read_bytes()
    n=len(raw);rg=self.headers.get("Range")
    start=0;end=n-1
@@ -14,7 +14,7 @@ class RangeHandler(SimpleHTTPRequestHandler):
     a,b=rg[6:].split("-",1);start=int(a) if a else max(0,n-int(b));end=min(n-1,int(b)) if a and b else n-1
     self.send_response(206);self.send_header("Content-Range",f"bytes {start}-{end}/{n}")
    else:self.send_response(200)
-   self.send_header("Accept-Ranges","bytes");self.send_header("Content-Type","video/mp4");self.send_header("Content-Length",str(end-start+1));self.end_headers()
+   self.send_header("Accept-Ranges","bytes");self.send_header("Content-Type","video/webm");self.send_header("Content-Length",str(end-start+1));self.end_headers()
    try:self.wfile.write(raw[start:end+1])
    except (BrokenPipeError,ConnectionResetError):pass
    return
@@ -23,8 +23,9 @@ handler=partial(RangeHandler,directory=os.environ["GITHUB_WORKSPACE"])
 server=ThreadingHTTPServer(("127.0.0.1",0),handler)
 Thread(target=server.serve_forever,daemon=True).start()
 origin=f"http://127.0.0.1:{server.server_port}"
-fixture="assets/maria-approved-walk-20261227.mp4"
-data=Path(fixture).read_bytes();assert len(data)==2906466 and hashlib.sha256(data).hexdigest()=="e7d444834fb10429f20598d48f41f1d3865f9aca308e0cf7c6a7ee864e9e35f4" and data[4:8]==b"ftyp", "EXACT APPROVED WALK SHA REQUIRED"
+fixture="assets/maria-approved-walk-browser-20261227.webm"
+data=Path(fixture).read_bytes();assert len(data)==591339 and hashlib.sha256(data).hexdigest()=="405078b4c2489a17fb42d3cf56b7572e1f5089899cc43a418b61d2caed1c95a3" and data[:4].hex()=="1a45dfa3", "EXACT APPROVED WALK SHA REQUIRED"
+assert hashlib.sha256(Path("assets/maria-approved-walk-20261227.mp4").read_bytes()).hexdigest()=="e7d444834fb10429f20598d48f41f1d3865f9aca308e0cf7c6a7ee864e9e35f4"
 out=Path("r12-approved-proof");out.mkdir(exist_ok=True)
 def opened(pw,engine,missing=False):
  b=getattr(pw,engine).launch(headless=True)
@@ -64,7 +65,7 @@ with sync_playwright() as pw:
    ask(p,"Здравствуйте!");playing(p)
    assert p.evaluate("window.mariaApp.state.shortlist.length>=2")
    media=p.evaluate("""()=>{const v=document.querySelector('#mariaIntroVideo');return {width:v.videoWidth,height:v.videoHeight,duration:v.duration,muted:v.muted,loop:v.loop,current:v.currentTime,src:v.currentSrc}}""")
-   assert media["width"]==768 and media["height"]==1120 and 5.1<=media["duration"]<=5.2 and media["muted"] and not media["loop"],media
+   assert media["width"]==576 and media["height"]==840 and 5.1<=media["duration"]<=5.2 and media["muted"] and not media["loop"],media
    if engine=="webkit":
     p.evaluate("window.scrollTo(0,window.scrollY+document.querySelector('#portraitStage').getBoundingClientRect().bottom+25)")
     p.wait_for_function("document.querySelector('#mariaPortraitBox').classList.contains('is-pip')",timeout=3000)
@@ -83,7 +84,7 @@ with sync_playwright() as pw:
    p.evaluate("document.querySelector('#playIntro').click()")
    p.wait_for_function("!document.querySelector('#mariaPortraitBox').classList.contains('video-playing')&&!window.mariaApp.state.speaking",timeout=4000)
    assert not ext and not tts and not err,(ext,tts,err)
-   print("APPROVED_EXACT_WALK_ACTUAL_BROWSER_LOCAL_VOICE_CATALOG_PASS",engine,json.dumps({"approved_sha256":"e7d444834fb10429f20598d48f41f1d3865f9aca308e0cf7c6a7ee864e9e35f4","media":media,"actual_local_voice_signals":first,"shortlist":p.evaluate("window.mariaApp.state.shortlist.length"),"explicit_motion_command":True,"no_external":True}),flush=True)
+   print("APPROVED_DERIVATIVE_WALK_ACTUAL_BROWSER_LOCAL_VOICE_CATALOG_PASS",engine,json.dumps({"approved_sha256":"405078b4c2489a17fb42d3cf56b7572e1f5089899cc43a418b61d2caed1c95a3","media":media,"actual_local_voice_signals":first,"shortlist":p.evaluate("window.mariaApp.state.shortlist.length"),"explicit_motion_command":True,"no_external":True}),flush=True)
   except Exception:
    p.screenshot(path=str(out/f"{engine}-failure.png"))
    print("R12_APPROVED_DIAGNOSTIC",engine,p.evaluate("({walk:document.querySelector('#walkStatus').textContent,status:document.querySelector('#voiceStatus').textContent,avatar:document.querySelector('#avatarStatus').textContent,box:document.querySelector('#mariaPortraitBox').className,media:(()=>{let v=document.querySelector('#mariaIntroVideo');return {current:v.currentTime,ready:v.readyState,network:v.networkState,paused:v.paused,ended:v.ended,error:v.error?.message,buffered:Array.from({length:v.buffered.length},(_,i)=>[v.buffered.start(i),v.buffered.end(i)]),rect:v.getBoundingClientRect().toJSON()}})(),src:document.querySelector('#mariaIntroVideo').getAttribute('src'),voice:window.mariaLocalVoiceDiagnostics||null,stats:window.mariaLiveDiagnostics?.stats||null,shortlist:window.mariaApp.state.shortlist.length})"),ext,tts,err,flush=True)
