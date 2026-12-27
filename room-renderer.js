@@ -98,7 +98,7 @@ function draw(canvas,scene,layers,geometry){
  ctx.clearRect(0,0,w,h);
  if(!scene){ctx.fillStyle="#284359";ctx.fillRect(0,0,w,h);return;}
  ctx.drawImage(scene,0,0,w,h);
- if(!geometry)return;
+ if(!geometry||!["floor","wall"].some(type=>layers[type]?.image&&layers[type]?.format&&geometry[type]?.length))return;
  const overlay=context(w,h),out=overlay.createImageData(w,h);
  const small=context(48,Math.max(16,Math.round(48*h/w)));small.drawImage(scene,0,0,small.canvas.width,small.canvas.height);
  const full=context(w,h);full.imageSmoothingEnabled=true;full.drawImage(small.canvas,0,0,w,h);
