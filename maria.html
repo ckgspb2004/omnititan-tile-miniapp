@@ -7,6 +7,7 @@
 <meta name="description" content="Мария — консультант по керамограниту OMNITITANALEX. Подбор коллекций, примерка на стены и пол, расчёт плитки и заявка.">
 <title>Мария — подбор керамогранита | OMNITITANALEX</title>
 <link rel="stylesheet" href="maria.css">
+<script src="room-renderer.js" defer></script>
 <script src="maria.js" defer></script>
 </head>
 <body>
@@ -60,10 +61,12 @@
   <section class="workspace-section" id="roomSection">
    <div class="section-heading"><div><span class="eyebrow">Предварительная визуализация</span><h2>Посмотрите в комнате</h2></div></div>
    <div class="room-canvas"><canvas id="roomPreview" width="900" height="610" role="img" aria-label="Предварительная примерка на стене и полу"></canvas><span class="preview-stamp">ЭСКИЗ · НЕ ФОТОРЕАЛИСТИЧНЫЙ РЕНДЕР</span></div>
+   <p class="fineprint" id="roomCalibrationStatus" role="status" aria-live="polite"></p>
+   <div id="roomManualControls" hidden><div class="preview-tools"><button id="roomMarkFloor" type="button">Отметить пол</button><button id="roomMarkWall" type="button">Отметить стену</button><button id="roomMaskFloor" type="button">Исключить предмет на полу</button><button id="roomMaskWall" type="button">Исключить предмет на стене</button><button id="roomFinishMark" type="button">Готово</button><button id="roomClearMark" type="button">Сбросить разметку</button></div></div>
    <div class="selection-summary"><div><span>Пол</span><strong id="floorChosen">Не выбран</strong></div><div><span>Стены</span><strong id="wallChosen">Не выбраны</strong></div></div>
    <div class="preview-tools"><button type="button" id="demoBathroom">Ванная</button><button type="button" id="demoLiving">Гостиная</button><label class="upload-button">Загрузить фото комнаты<input type="file" id="roomUpload" accept="image/jpeg,image/png,image/webp" hidden></label></div>
    <div class="preview-tools"><span class="tool-label">Точная фактура:</span><label class="upload-button">Фото поверхности плитки<input type="file" id="tileUpload" accept="image/jpeg,image/png,image/webp" hidden></label><button type="button" id="roomChooseWall">Подобрать плитку на стены</button><button type="button" id="roomChooseFloor">Подобрать плитку на пол</button><button type="button" id="backToCatalog">Вернуться в каталог</button></div>
-   <p class="fineprint">Для примерки берётся отдельное фото поверхности плитки из галереи товара, а не снимок интерьера. Если поверхность не найдена, показываем нейтральную область без подмены фактуры. Тон и рисунок уточняются по образцу.</p>
+   <p class="fineprint">Для примерки берётся отдельное фото поверхности плитки из галереи товара, а не снимок интерьера. Если поверхность не найдена, сохраняем исходное фото без подмены фактуры. Тон и рисунок уточняются по образцу.</p>
   </section>
   <section class="workspace-section" id="calcSection">
    <div class="section-heading"><div><span class="eyebrow">Автоматический расчёт</span><h2>Сколько плитки нужно?</h2></div></div>
