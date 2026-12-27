@@ -6,7 +6,7 @@ const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floo
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
 const speechPanel=$("mariaPortraitBox"),soundBars=[...document.querySelectorAll("#soundBars i")];
 const imgCache=new Map();
-const UI_BUILD="20261227-body-r1";
+const UI_BUILD="20261227-pip-r2";
 const norm=s=>String(s||"").toLocaleLowerCase("ru").replaceAll("ё","е").replace(/(\d)\s*[×хx]\s*(?=\d)/gi,"$1x").replace(/[^а-яa-z0-9]+/g," ").trim();
 const translit={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"ch",щ:"sch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya"};
 const latin=s=>norm(s).replace(/[а-я]/g,c=>translit[c]||c);
@@ -21,7 +21,7 @@ function refreshAvatarPip(){const pip=avatarTalking&&!avatarInView&&!avatarPipDi
 function bodyStatus(text){const el=$("bodyStatus");if(el)el.textContent=text}
 function syncMariaBodyMotion(){
  if(!mariaBody)return;
- const eligible=mariaBodySpeech&&speechPanel.classList.contains("show-full")&&!speechPanel.classList.contains("is-pip")&&!document.hidden;
+ const eligible=mariaBodySpeech&&speechPanel.classList.contains("show-full")&&!document.hidden&&(!window.matchMedia("(max-width:790px)").matches||avatarInView||speechPanel.classList.contains("is-pip"));
  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
  if(eligible&&!reduced){mariaBody.start();bodyStatus("Фигура 2,5D движется во время речи")}
  else{mariaBody.stop();bodyStatus(reduced?"Статичная фигура · уменьшенное движение":"Фигура 2,5D готова к речи")}
@@ -51,7 +51,7 @@ function loadMariaBody(){
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();fail()},{once:true});
  mariaBodyLoading=(async()=>{
   try{
-   const m=await import("./assets/maria-body-proof/body.js?v=20261227-body-r1");
+   const m=await import("./assets/maria-body-proof/body.js?v=20261227-pip-r2");
    const b=await m.mountMariaBody(canvas);
    if(generation!==mariaBodyGeneration||!speechPanel.classList.contains("show-full")){try{b.destroy();canvas.remove();canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext()}catch{}return}
    mariaBody=b;window.mariaBodyDiagnostics={canvas,avatar:b};canvas.hidden=false;syncMariaBodyMotion();
@@ -691,7 +691,7 @@ function loadMariaLive(ctx){
    const p=$("mariaPortraitBox"),canvas=document.createElement("canvas");canvas.id="mariaLiveCanvas";canvas.width=720;canvas.height=1047;
    canvas.style.cssText="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:1";p.appendChild(canvas);
    try{
-    const m=await import("./assets/maria-live/live.js?v=20261227-light-r1");
+    const m=await import("./assets/maria-live/live.js?v=20261227-pip-r2");
     const avatar=await m.mountMariaAvatar(canvas,{onContextLost:()=>{
      window.mariaAvatarLastError={name:"Error",message:"WEBGL_CONTEXT_LOST"};window.mariaLiveDiagnostics=null;mariaLiveInit=null;canvas.remove();setAvatarTalking(false);setAvatarStatus(avatarUnavailableLabel())
     }});

@@ -14,7 +14,7 @@ const fs=`#version 300 es
 precision highp float;precision highp sampler2D;in vec2 vUv;flat in int vGroup;uniform sampler2D uPhoto,uMouth,uEyes;uniform vec2 uSize;uniform vec4 uOral[3];uniform vec2 uBlink;uniform float uJaw;out vec4 color;
 float edge(float v,float a,float b){return smoothstep(a,b,v);}
 void main(){vec2 p=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y);vec3 col=texture(uPhoto,vUv/uSize).rgb;float d=length(p-vUv);float a=edge(d,.12,.85);float width=49.-12.*clamp((p.y-139.)/25.,0.,1.);a*=clamp((width-abs(p.x-361.))/10.,0.,1.)*clamp((171.-p.y)/18.,0.,1.);
-if(vGroup>=3){int i=vGroup-3;vec4 b=uOral[i];vec2 t=clamp((p-b.xy)/max(b.zw-b.xy,vec2(1.)),0.,1.);float y0=i==0?45.:i==1?73.:60.;float y1=i==0?62.:i==1?90.:80.;vec2 q=vec2(49.+105.*t.x,mix(y0,y1,t.y));col=texture(uMouth,q/vec2(200.,140.)).rgb;col*=.92;a=edge(uJaw,.03,.08);}
+if(vGroup>=3){int i=vGroup-3;vec4 b=uOral[i];vec2 t=clamp((p-b.xy)/max(b.zw-b.xy,vec2(1.)),0.,1.);float y0=i==0?45.:i==1?73.:60.;float y1=i==0?62.:i==1?90.:80.;vec2 q=vec2(49.+105.*t.x,mix(y0,y1,t.y));col=texture(uMouth,q/vec2(200.,140.)).rgb;col*=.92;a=edge(uJaw,.07,.17);}
 if(vGroup==0){for(int i=0;i<2;i++){vec2 c=i==0?vec2(342.,99.):vec2(378.,95.);vec2 t=(p-c)/vec2(12.,8.);float mk=clamp((1.20-dot(t,t))/.45,0.,1.)*pow(uBlink[i],1.4);if(mk>0.){vec2 r=clamp((t+1.)*.5,0.,1.);vec2 q=i==0?vec2(mix(38.,150.,r.x),mix(39.,105.,r.y)):vec2(mix(190.,283.,r.x),mix(25.,94.,r.y));col=mix(col,min(vec3(1.),texture(uEyes,q/vec2(360.,115.)).rgb*vec3(1.04,1.04,1.02)),mk);a=max(a,mk);}}}color=vec4(col,a);}`;
 function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
 const prog=gl.createProgram();gl.attachShader(prog,compile(gl.VERTEX_SHADER,vs));gl.attachShader(prog,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
@@ -34,7 +34,11 @@ const oral=new Float32Array(12);for(let j=0;j<3;j++){oral[j*4]=10000;oral[j*4+1]
 gl.uniform4fv(u('uOral[0]'),oral);gl.uniform2f(u('uBlink'),weights[nameIdx.eyes_closed_r],weights[nameIdx.eyes_closed_l]);const jaw=weights[nameIdx.jaw_drop];gl.uniform1f(u('uJaw'),jaw);gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferSubData(gl.ARRAY_BUFFER,0,v);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_INT,0);
 stats.frames++;if(active>0)stats.animatedFrames++;stats.jawMax=Math.max(stats.jawMax,jaw);stats.renderMs.push(performance.now()-t);if(stats.renderMs.length>1000)stats.renderMs.shift();}
 const map={browDownLeft:['brow_lowerer_l'],browDownRight:['brow_lowerer_r'],browInnerUp:['inner_brow_raiser_l','inner_brow_raiser_r'],browOuterUpLeft:['outer_brow_raiser_l'],browOuterUpRight:['outer_brow_raiser_r'],cheekPuff:['cheek_puff_l','cheek_puff_r'],cheekSquintLeft:['cheek_raiser_l'],cheekSquintRight:['cheek_raiser_r'],eyeBlinkLeft:['eyes_closed_l'],eyeBlinkRight:['eyes_closed_r'],eyeLookDownLeft:['eyes_look_down_l'],eyeLookDownRight:['eyes_look_down_r'],eyeLookInLeft:['eyes_look_right_l'],eyeLookInRight:['eyes_look_left_r'],eyeLookOutLeft:['eyes_look_left_l'],eyeLookOutRight:['eyes_look_right_r'],eyeLookUpLeft:['eyes_look_up_l'],eyeLookUpRight:['eyes_look_up_r'],eyeSquintLeft:['lid_tightener_l'],eyeSquintRight:['lid_tightener_r'],eyeWideLeft:['upper_lid_raiser_l'],eyeWideRight:['upper_lid_raiser_r'],jawForward:['jaw_thrust'],jawLeft:['jaw_sideways_left'],jawRight:['jaw_sideways_right'],jawOpen:['jaw_drop'],mouthClose:['lips_toward'],mouthDimpleLeft:['dimpler_l'],mouthDimpleRight:['dimpler_r'],mouthFrownLeft:['lip_corner_depressor_l'],mouthFrownRight:['lip_corner_depressor_r'],mouthFunnel:['lip_funneler_lb','lip_funneler_lt','lip_funneler_rb','lip_funneler_rt'],mouthLeft:['mouth_left'],mouthLowerDownLeft:['lower_lip_depressor_l'],mouthLowerDownRight:['lower_lip_depressor_r'],mouthPressLeft:['lip_pressor_l'],mouthPressRight:['lip_pressor_r'],mouthPucker:['lip_pucker_l','lip_pucker_r'],mouthRight:['mouth_right'],mouthRollLower:['lip_suck_lb','lip_suck_rb'],mouthRollUpper:['lip_suck_lt','lip_suck_rt'],mouthShrugLower:['chin_raiser_b'],mouthShrugUpper:['chin_raiser_t'],mouthSmileLeft:['lip_corner_puller_l'],mouthSmileRight:['lip_corner_puller_r'],mouthStretchLeft:['lip_stretcher_l'],mouthStretchRight:['lip_stretcher_r'],mouthUpperUpLeft:['upper_lip_raiser_l'],mouthUpperUpRight:['upper_lip_raiser_r'],noseSneerLeft:['nose_wrinkler_l'],noseSneerRight:['nose_wrinkler_r'],tongueOut:['tongue_out']};
-function arkit(w,ns){const out={};for(let i=0;i<ns.length;i++)for(const n of map[ns[i]]||[])out[n]=Math.max(out[n]||0,w[i]*(n==='jaw_drop'?1.1:1));setWeights(out)}
+function arkit(w,ns){const out={};for(let i=0;i<ns.length;i++)for(const n of map[ns[i]]||[]){
+ let k=w[i];if(n==='jaw_drop')k=Math.min(.36,k*.55);
+ else if(/^(?:lip_|lower_lip_|upper_lip_|mouth_|lips_|chin_raiser|jaw_)/.test(n))k=Math.min(.30,k*.52);
+ out[n]=Math.max(out[n]||0,k);
+}setWeights(out)}
 
 let ctx=null,lip=null,preparePromise=null,raf=0,active=null,generation=0;
 function useContext(audioContext){
@@ -93,10 +97,10 @@ function connectBasic(source,audioContext){
    analyser.getByteTimeDomainData(byteSamples);
    for(let i=0;i<byteSamples.length;i++){const x=(byteSamples[i]-128)/128;power+=x*x}
   }
-  const rms=Math.sqrt(power/samples.length),target=Math.max(0,Math.min(.68,(rms-.012)*5.2));
+  const rms=Math.sqrt(power/samples.length),target=Math.max(0,Math.min(.32,(rms-.012)*2.35));
   envelope+=(target-envelope)*(target>envelope ? .46 : .24);
   const jaw=envelope<.008?0:envelope;
-  setWeights({jaw_drop:jaw,lower_lip_depressor_l:jaw*.16,lower_lip_depressor_r:jaw*.16,lip_stretcher_l:jaw*.08,lip_stretcher_r:jaw*.08});
+  setWeights({jaw_drop:jaw,lower_lip_depressor_l:jaw*.07,lower_lip_depressor_r:jaw*.07});
   stats.basicAudioFrames++;if(rms>.012)stats.basicSignalFrames++;stats.basicEnergyMax=Math.max(stats.basicEnergyMax,rms);stats.basicJawMax=Math.max(stats.basicJawMax,jaw);
   render();raf=requestAnimationFrame(loop)
  }

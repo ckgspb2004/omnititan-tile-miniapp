@@ -24,7 +24,7 @@ export async function mountMariaBody(canvas, options={}){
  function draw(o,t,p){gl.bindVertexArray(o.vao);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1f(pose,p);gl.drawElements(gl.TRIANGLES,o.n,gl.UNSIGNED_SHORT,0)}
  function render(p){if(!Number.isFinite(p))p=0;p=Math.max(0,Math.min(1,p));gl.viewport(0,0,W,H);draw(quad,p?plate:original,0);if(p){draw(body,original,p);draw(face,original,0)}}
  let frame=0,active=false,started=0;
- function tick(now){if(!active)return;if(!started)started=now;render((1-Math.cos((now-started)/1250))*.5);frame=requestAnimationFrame(tick)}
+ function tick(now){if(!active)return;if(!started)started=now;render((1-Math.cos((now-started)/650))*.5);frame=requestAnimationFrame(tick)}
  function start(){if(active||matchMedia('(prefers-reduced-motion: reduce)').matches)return;active=true;started=0;frame=requestAnimationFrame(tick)}
  function stop(){active=false;cancelAnimationFrame(frame);render(0)}
  function destroy(){stop();for(const o of [quad,body,face]){for(const b of o.buffers)gl.deleteBuffer(b);gl.deleteVertexArray(o.vao)}gl.deleteTexture(original);gl.deleteTexture(plate);gl.deleteProgram(prog)}
