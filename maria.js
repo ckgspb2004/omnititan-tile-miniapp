@@ -244,7 +244,8 @@ function showRecommendations(items,intro,target=null,pref={}){
  reply(intro+"\n"+names.join("\n")+warning+"\n"+next,false);speak(intro+" "+next);
  state.catalogFocus=state.shortlist.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();switchTo("catalogSection")
 }
-function reply(text,withVoice=true){state.lastReply=text;appendMessage("maria",text);if(withVoice)speak(text.replace(/\n/g,". ").slice(0,490))}
+function reply(text,withVoice=true){
+ window.dispatchEvent(new CustomEvent("maria:avatar-reply"));state.lastReply=text;appendMessage("maria",text);if(withVoice)speak(text.replace(/\n/g,". ").slice(0,490))}
 function applySpokenDimensions(raw,explicitSurface){
  const s=String(raw).toLowerCase().replace(/,/g,".").replace(/(\d)\s*(?:метров|метра|метр|м)(?=\s|$)/g,"$1");
  const num="(\\d+(?:\\.\\d+)?)",sep="\\s*(?:на|х|×|x|\\*)\\s*";
@@ -286,6 +287,11 @@ function chooseReference(p,target){
  if(!target||target==="both"){dlg.pendingChoice=p;dlg.awaiting="surface";reply("Вы выбрали "+p.brand+" «"+p.name+"». Применить на пол или стены?");return}
  selectTile(p,target)
 }
+function catalogFacts(p){
+ if(!p)return "";
+ const fields=[p.format?("формат "+p.format):"",Number.isFinite(Number(p.thickness_mm))&&Number(p.thickness_mm)>0?("толщина "+p.thickness_mm+" мм"):"",p.surface?("поверхность "+p.surface):"",Number.isInteger(Number(p.pack_pieces))&&Number(p.pack_pieces)>0?(p.pack_pieces+" шт. в упаковке"):""].filter(Boolean);
+ return p.brand+" «"+p.name+"»"+(fields.length?": "+fields.join(", "):": характеристики нужно уточнить");
+}
 function handleQuestion(raw){
  const q=norm(raw);if(!q)return;appendMessage("user",raw);
  const room=roomOf(q),newRoom=Boolean(room&&state.roomName&&room!==state.roomName);if(room)state.roomName=room;
@@ -323,6 +329,19 @@ function handleQuestion(raw){
  if(onlySurface&&dlg.awaiting==="choice"&&state.shortlist.length){dlg.shortlistSurface=surface;if(state.shortlist.length===1){selectTile(state.shortlist[0],surface);return}reply("Хорошо, варианты для "+surfaceName(surface)+". Выберите номер из нашего списка.");return}
  if(changes.updates.length&&!specificPref&&!pref.brand){calculationReply(prefix,target);return}
  const names=matchingProducts(fq,pref.brand);
+ if(/(?:сравни|сравнение|чем отлич|в чем разниц|что лучше из)/.test(q)){
+  const choices=names.length===2?names:(state.selected.floor&&state.selected.wall&&productKey(state.selected.floor)!==productKey(state.selected.wall)?[state.selected.floor,state.selected.wall]:(state.shortlist.length===2?state.shortlist:[]));
+  if(choices.length!==2){reply("Назовите две конкретные коллекции или выберите отдельно пол и стены — сравню реальные форматы, толщину, поверхность и упаковку.");return}
+  reply(prefix+choices.map(catalogFacts).join(". ")+". Для влажного пола и совместимости применения проверим класс противоскольжения у менеджера. Цены и наличие не выдумываю.");return
+ }
+ if(/толщин|фасовк|сколько.*в упаковк|какая поверхност|матовая или полированная|характеристик/.test(q)&&!changes.updates.length){
+  const chosen=names.length===1?names[0]:(!names.length?(target&&state.selected[target]?state.selected[target]:dlg.lastProduct):null);
+  if(!chosen){reply("Уточните конкретный артикул или коллекцию; характеристики разных форматов могут отличаться.");return}
+  reply(catalogFacts(chosen)+". Это данные карточки каталога; отсутствующие свойства, наличие и цена требуют подтверждения менеджера.");return
+ }
+ if(/какой запас|сколько.*запас|запас на подрезк/.test(q)&&!changes.updates.length){
+  const current=Math.max(0,Math.min(50,Number($("reserve").value)||0));switchTo("calcSection");reply("Сейчас в расчёте запас "+current+"%. Он зависит от геометрии помещения, формата плитки, рисунка и подрезки. Для простой укладки часто начинают с 10%, для сложной раскладки уточняют отдельно. Измените процент — я пересчитаю количество.");return
+ }
  if(price&&!quantity&&!specificPref){switchTo("calcSection");const item=names.length===1?names[0]:dlg.lastProduct;reply(prefix+"Актуальные цены, наличие, тон и калибр подтверждает менеджер. "+(item?"Позиция: "+item.brand+" «"+item.name+"». ":"")+"Я могу сформировать запрос с количеством. Нажмите «Подготовить запрос менеджеру»." );return}
  if(names.length&&(/коллекц|артикул|найд|покажи|хочу|выб|плит|axima|аксима|age|эйдж|slim|слим|bobo|бобо/.test(q)||surface||tokenSku(q).some(t=>/[a-z]/.test(t)&&/\d/.test(t)))){
   if(names.length===1&&target&&(!specificPref||!pref.finish)){selectTile(names[0],target);return}
@@ -363,12 +382,13 @@ function unlockAudio(){
   if(state.audioContext?.state==="suspended")state.audioContext.resume().catch(()=>{})
  }catch{}
 }
+function avatarVoice(phase,time=0,open=0){window.dispatchEvent(new CustomEvent("maria:avatar-voice",{detail:{phase,time,open}}))}
 function stopSpeech(){
  state.voiceRequest++;
  if(state.audioSource){try{state.audioSource.stop()}catch{}state.audioSource.disconnect();state.audioSource=null}
  if(state.audio){state.audio.pause();state.audio=null}
  if(state.lipFrame)cancelAnimationFrame(state.lipFrame);
- state.lipFrame=0;state.speaking=false;
+ state.lipFrame=0;state.speaking=false;avatarVoice("stop");
  for(const b of soundBars)b.style.height="4px";
  sayStatus("Озвучка остановлена")
 }
@@ -387,14 +407,16 @@ async function speak(text){
    const buffer=await state.audioContext.decodeAudioData(bytes.buffer.slice(0));
    if(id!==state.voiceRequest||!state.voiceEnabled)return;
    const source=state.audioContext.createBufferSource();source.buffer=buffer;source.connect(state.audioContext.destination);
-   state.audioSource=source;state.speaking=true;const start=state.audioContext.currentTime;source.start();
-   source.onended=()=>{if(id===state.voiceRequest){state.audioSource=null;state.speaking=false;sayStatus("Ответ завершён");for(const b of soundBars)b.style.height="4px"}};
-   const animate=()=>{if(id!==state.voiceRequest||state.audioSource!==source)return;const t=state.audioContext.currentTime-start;const cue=data.cues[Math.min(data.cues.length-1,Math.max(0,Math.floor(t/.04)))];const openness=Number(cue?.open||0);soundBars.forEach((b,i)=>b.style.height=(4+Math.round(openness*(11+(i%3)*2)))+"px");state.lipFrame=requestAnimationFrame(animate)};
+   state.audioSource=source;state.speaking=true;const start=state.audioContext.currentTime;source.start();avatarVoice("speaking",0,0);
+   source.onended=()=>{if(id===state.voiceRequest){state.audioSource=null;state.speaking=false;avatarVoice("idle");sayStatus("Ответ завершён");for(const b of soundBars)b.style.height="4px"}};
+   const animate=()=>{if(id!==state.voiceRequest||state.audioSource!==source)return;const t=state.audioContext.currentTime-start;const cue=data.cues[Math.min(data.cues.length-1,Math.max(0,Math.floor(t/.04)))];const openness=Number(cue?.open||0);avatarVoice("speaking",t,openness);soundBars.forEach((b,i)=>b.style.height=(4+Math.round(openness*(11+(i%3)*2)))+"px");state.lipFrame=requestAnimationFrame(animate)};
    animate();sayStatus("Мария говорит · нажмите для остановки")
   }else{
-   const audio=new Audio("data:audio/wav;base64,"+data.audio);state.audio=audio;await audio.play();state.speaking=true;sayStatus("Мария говорит");audio.onended=()=>{state.audio=null;state.speaking=false;sayStatus("Ответ завершён")}
+   const audio=new Audio("data:audio/wav;base64,"+data.audio);state.audio=audio;await audio.play();if(id!==state.voiceRequest||state.audio!==audio){audio.pause();return}state.speaking=true;sayStatus("Мария говорит");avatarVoice("speaking",0,0);
+   const animate=()=>{if(id!==state.voiceRequest||state.audio!==audio)return;const t=audio.currentTime;const cue=data.cues[Math.min(data.cues.length-1,Math.max(0,Math.floor(t/.04)))];avatarVoice("speaking",t,Number(cue?.open||0));state.lipFrame=requestAnimationFrame(animate)};animate();
+   audio.onended=()=>{if(id===state.voiceRequest){state.audio=null;state.speaking=false;avatarVoice("idle");sayStatus("Ответ завершён")}}
   }
- }catch{if(id===state.voiceRequest)sayStatus("Не удалось воспроизвести голос. Ответ доступен текстом.")}
+ }catch{if(id===state.voiceRequest){avatarVoice("error");sayStatus("Не удалось воспроизвести голос. Ответ доступен текстом.")}}
  finally{clearTimeout(timer)}
 }
 $("toggleVoice").addEventListener("click",()=>{

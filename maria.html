@@ -8,6 +8,7 @@
 <title>Мария — подбор керамогранита | OMNITITANALEX</title>
 <link rel="stylesheet" href="maria.css">
 <script src="maria.js" defer></script>
+<script src="maria-avatar.js" defer></script>
 </head>
 <body>
 <header class="mast">
@@ -27,8 +28,9 @@
     <video id="mariaIntroVideo" playsinline preload="metadata" poster="assets/maria-portrait.webp"><source src="assets/maria-intro.mp4" type="video/mp4"></video>
     <div class="sound-bars" id="soundBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
    </div>
-   <div class="assistant-info"><div class="online">● Виртуальный консультант</div><h2>Мария</h2><p>Подберу материал для вашего интерьера</p><button type="button" class="video-button" id="playIntro">▶ Посмотреть приветствие</button></div>
+   <div class="assistant-info"><div class="online">● Виртуальный консультант</div><h2>Мария</h2><p>Подберу материал для вашего интерьера</p><button type="button" class="video-button" id="playIntro">▶ Посмотреть приветствие</button><button type="button" class="video-button avatar-toggle" id="mariaAvatarToggle" aria-expanded="false" aria-controls="mariaAvatarStage">◈ Мария в полный рост</button></div>
   </div>
+  <div id="mariaAvatarStage" class="avatar-stage" hidden><div id="mariaAvatarCanvas" aria-label="3D модель Марии в полный рост"></div><div class="avatar-controls"><button type="button" id="mariaAvatarWalk">Пройтись</button><span id="mariaAvatarStatus" role="status">Интерактивный 3D-прототип</span></div></div>
   <div class="chat-log" id="chatLog" role="log" aria-live="polite"><div class="message from-maria">Здравствуйте! Я Мария. Для какой комнаты выбираете плитку? Можем начать с ванной, кухни или гостиной — либо сразу открыть каталог.</div></div>
   <div class="suggestions" id="suggestions" role="group" aria-label="Быстрые действия">
    <button type="button" data-say="Хочу плитку в ванную">Ванная</button>
