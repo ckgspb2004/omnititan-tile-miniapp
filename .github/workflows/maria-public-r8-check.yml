@@ -1,0 +1,118 @@
+name: Public R8 direct GitHub Pages actual waveform proof
+on:
+  push:
+    branches: [maria-public-r8-check-20261227]
+    paths: ['.github/workflows/maria-public-r8-check.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Real local speech, waveform-driven fallback, full upgrade and explicit rig error
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check maria.js
+          node --input-type=module --check < assets/maria-live/live.js
+          python -m pip install playwright
+          python -m playwright install --with-deps webkit
+          mkdir -p r8-proof
+          cat > "$RUNNER_TEMP/r8-proof.py" <<'PY'
+          import time,json,os,hashlib,urllib.request
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          from functools import partial
+          from threading import Thread
+          from playwright.sync_api import sync_playwright
+          out=Path("r8-proof")
+          origin="https://ckgspb2004.github.io/omnititan-tile-miniapp"
+          exact={"assets/maria-live/live.js":"0d1b6f4244b3d0688b536d2a43b4b2dfd506941f","maria.js":"291b4e2f2fc6e66df8b79771e5a1e28ab69bc665","maria.html":"6e2440764fa0b5dfa8324f86e7354ca1296bedd6","index.html":"ff5e23ff9286394ed6996458fb0bf1317a6c7ccb"}
+          for file,sha in exact.items():
+              with urllib.request.urlopen(origin+"/"+file+"?v=20261227-light-r1",timeout=30) as resp:
+                  b=resp.read();blob=hashlib.sha1(("blob "+str(len(b))+"\0").encode()+b).hexdigest()
+                  assert resp.status==200 and blob==sha,(file,resp.status,blob,sha)
+                  print("PUBLIC_R8_EXACT_HTTP200",file,len(b),blob,flush=True)
+          rows=[]
+          def open_site(pw,engine,blocked=None):
+              browser=getattr(pw,engine).launch(headless=True)
+              options={"viewport":{"width":390,"height":844},"device_scale_factor":3,"has_touch":True,"is_mobile":True} if engine=="webkit" else {}
+              context=browser.new_context(**options)
+              external=[];server_tts=[];blocked_urls=[];heavy_requests=[];errors=[]
+              def route(r):
+                  url=r.request.url
+                  if "/api/maria/speech" in url:
+                      server_tts.append(url);r.abort()
+                  elif url.startswith(origin+"/") or url.startswith("blob:"+origin+"/"):
+                      if "/assets/maria-live/vendor/callable/" in url:heavy_requests.append(url)
+                      if blocked and blocked in url:blocked_urls.append(url);r.abort()
+                      else:r.continue_()
+                  else:external.append(url);r.abort()
+              context.route("**/*",route)
+              page=context.new_page();page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(origin+"/maria.html?v=20261227-light-r1",wait_until="domcontentloaded")
+              page.wait_for_function("document.querySelector('#catalogCountTop').textContent.startsWith('193')",timeout=45000)
+              assert page.locator("#localVoice").get_attribute("aria-pressed")=="true"
+              return browser,context,page,external,server_tts,blocked_urls,heavy_requests,errors
+          def ask(page,text):
+              page.locator("#chatQuestion").fill(text);page.locator("#sendQuestion").click()
+          def basic(page,previous_frames=0):
+              page.wait_for_function("(n)=>window.mariaLocalVoiceDiagnostics?.samples>24000 && window.mariaLiveDiagnostics?.stats.basicAudioFrames>n+5 && window.mariaLiveDiagnostics?.stats.basicSignalFrames>3 && window.mariaLiveDiagnostics?.stats.basicJawMax>.045 && document.querySelector('#mariaLiveCanvas')?.dataset.mode==='basic' && document.querySelector('#avatarStatus').textContent.includes('не точная артикуляция')",arg=previous_frames,timeout=45000)
+              got=page.evaluate("({voice:window.mariaLocalVoiceDiagnostics,stats:window.mariaLiveDiagnostics.stats,avatar:document.querySelector('#avatarStatus').textContent,status:document.querySelector('#voiceStatus').textContent,mode:document.querySelector('#mariaLiveCanvas').dataset.mode})")
+              assert got["voice"]["engine"]=="tiny-voca-ru" and got["voice"]["sampleRate"]==24000 and got["mode"]=="basic"
+              assert got["stats"]["audioFrames"]==0 and got["stats"]["basicEnergyMax"]>0.012
+              assert got["stats"]["basicJawMax"]>.045 and "новым голосом" in got["status"]
+              return got
+          def stop_basic(page):
+              page.locator("#toggleVoice").click()
+              page.wait_for_function("document.querySelector('#voiceStatus').textContent.includes('остановлена')",timeout=4000)
+              before=page.evaluate("window.mariaLiveDiagnostics.stats.basicAudioFrames")
+              page.wait_for_timeout(300)
+              assert page.evaluate("window.mariaLiveDiagnostics.stats.basicAudioFrames")==before
+              assert page.evaluate("document.querySelector('#mariaLiveCanvas').dataset.mode")=="idle"
+              return before
+          def natural_end(page):
+              page.wait_for_function("document.querySelector('#voiceStatus').textContent==='Ответ завершён'",timeout=30000)
+          def no_external(ext,tts,err):
+              assert not ext and not tts and not err,(ext,tts,err)
+          def catalog(page):
+              page.locator("#catalogSearch").fill("Медан")
+              page.wait_for_function("window.mariaApp.state.filtered.length===2 && document.querySelectorAll('#products .tile-card').length===2",timeout=10000)
+          with sync_playwright() as pw:
+              b,c,p,ext,tts,blocked,heavy,err=open_site(pw,"webkit","/assets/maria-live/vendor/callable/js/web.js")
+              try:
+                  t=time.perf_counter();ask(p,"Здравствуйте!");first=basic(p)
+                  elapsed=time.perf_counter()-t
+                  assert not heavy
+                  natural_end(p)
+                  p.wait_for_function("window.mariaLiveDiagnostics.stats.heavyState==='failed'",timeout=20000)
+                  assert len(blocked)==1
+                  prev=p.evaluate("window.mariaLiveDiagnostics.stats.basicAudioFrames")
+                  ask(p,"Спасибо!");third=basic(p,prev)
+                  p.screenshot(path=str(out/"public-r8-face.png"))
+                  stop_basic(p);catalog(p);no_external(ext,tts,err)
+                  assert len(blocked)==1
+                  row={"engine":"webkit","actual_public_url":origin+"/maria.html?v=20261227-light-r1","cold_seconds":elapsed,"first":first,"after_failure":third,"blockedHeavy":blocked,"external":ext,"server_tts":tts}
+                  rows.append(row);print("PUBLIC_R8_DIRECT_REAL_LOCAL_VOICE_BASIC_PASS",json.dumps({**row,"first":{"voice":first["voice"],"frames":first["stats"]["basicAudioFrames"],"signal":first["stats"]["basicSignalFrames"],"jaw":first["stats"]["basicJawMax"],"energy":first["stats"]["basicEnergyMax"]},"after_failure":{"frames":third["stats"]["basicAudioFrames"],"jaw":third["stats"]["basicJawMax"],"heavy":third["stats"]["heavyState"]}},ensure_ascii=False),flush=True)
+              except Exception:
+                  p.screenshot(path=str(out/"public-r8-failure.png"))
+                  print("BASIC_DIAGNOSTIC",p.evaluate("({voice:window.mariaLocalVoiceDiagnostics||null,stats:window.mariaLiveDiagnostics?.stats||null,error:window.mariaAvatarLastError||null,heavyError:window.mariaLipLastError||null,status:document.querySelector('#voiceStatus').textContent,avatar:document.querySelector('#avatarStatus').textContent})"),ext,tts,err,flush=True)
+                  raise
+              finally:c.close();b.close()
+          (out/"results.json").write_text(json.dumps(rows,ensure_ascii=False,indent=2))
+          PY
+          python "$RUNNER_TEMP/r8-proof.py"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-public-r8-direct-proof
+          path: r8-proof
+          retention-days: 1
+          if-no-files-found: error
