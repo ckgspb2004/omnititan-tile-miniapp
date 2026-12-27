@@ -154,7 +154,7 @@ function showMariaQuickOffer(items){
   b.append(img,name,size);
   b.addEventListener("click",()=>{
    const key=productKey(p);switchTo("catalogSection");
-   state.catalogFocus=list.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();
+   state.catalogFocus=state.shortlist.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();
    const i=state.filtered.findIndex(x=>productKey(x)===key),card=$("products").children[i];
    if(card){card.scrollIntoView({block:"center",behavior:"auto"});card.querySelector("button")?.focus({preventScroll:true})}
   });
@@ -535,7 +535,7 @@ function showRecommendations(items,intro,target=null,pref={},options={}){
  const greeting=/^Здравствуйте/i.test(intro)?"Здравствуйте! Я Мария. ":"";
  const question=target?"Какой вариант примерим "+surfaceAction(target)+"?":"Что подбираем сначала: пол или стены?";
  const spoken=greeting+"Предлагаю "+shown.join("; ")+". "+warning+question;
- state.catalogFocus=state.shortlist.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();switchTo("catalogSection");
+ state.catalogFocus=state.shortlist.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();switchTo("catalogSection");showMariaQuickOffer(state.shortlist);
  // A new meaningful offer gets exactly one reuse of the owner-approved muted
  // recording. Cards stay usable; real voice begins after the recording.
  const signature=JSON.stringify([state.roomName,target,Object.entries(pref).sort(),state.catalogFocus]);
@@ -1159,7 +1159,7 @@ async function init(){
    if(!mariaWalkSeen&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches)playMariaWalk();
    else if(!mariaWalkActive){loadMariaBody();setMariaWalkProgress("Автоматическое движение отключено настройкой уменьшения движения. Можно включить вручную.","Автодвижение отключено · покажу по нажатию")}
    state.welcomeShown=true;initialWelcomeRendering=true;
-   try{consultStarter("Здравствуйте! Я Мария. Я уже подобрала несколько коллекций с настоящими фото поверхности. Помогу примерить понравившуюся и рассчитать количество.");showMariaQuickOffer(state.shortlist)}
+   try{consultStarter("Здравствуйте! Я Мария. Я уже подобрала несколько коллекций с настоящими фото поверхности. Помогу примерить понравившуюся и рассчитать количество.")}
    finally{initialWelcomeRendering=false}
   }
  }catch{
