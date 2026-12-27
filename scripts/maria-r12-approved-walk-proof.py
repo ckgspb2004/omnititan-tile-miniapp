@@ -59,34 +59,22 @@ def stop(p):
  p.evaluate("document.querySelector('#toggleVoice').click()");p.wait_for_function("!window.mariaApp.state.speaking",timeout=5000)
 with sync_playwright() as pw:
  for engine in ("webkit","chromium"):
+  b=getattr(pw,engine).launch(headless=True)
+  c=b.new_context(viewport={"width":390,"height":730},has_touch=True,is_mobile=True,device_scale_factor=2)
+  p=c.new_page();p.goto(origin+"/maria.html");p.set_content("""<meta name="viewport" content="width=device-width,initial-scale=1"><video id="v" style="position:fixed;top:0;left:0;width:250px;height:365px;object-fit:contain" playsinline muted src="/assets/maria-approved-walk-20261227.mp4"></video><button id="go" style="position:fixed;bottom:15px" onclick="document.querySelector('#v').play()">Play</button>""")
+  p.locator("#go").click()
+  for i in range(7):
+   p.wait_for_timeout(1000)
+   print("STANDALONE_SAMPLE",engine,i,p.evaluate("({t:v.currentTime,paused:v.paused,ended:v.ended,ready:v.readyState,w:v.videoWidth,h:v.videoHeight,error:v.error?.message,buffered:Array.from({length:v.buffered.length},(_,i)=>[v.buffered.start(i),v.buffered.end(i)])})"),flush=True)
+   if i==2:p.screenshot(path=str(out/f"{engine}-standalone-mid.png"))
+  print("STANDALONE_ACTUAL_ENDED",engine,p.evaluate("v.ended&&v.currentTime>5"),flush=True)
+  c.close();b.close()
   b,c,p,ext,tts,requests,err=opened(pw,engine)
-  try:
-   ask(p,"Здравствуйте!");playing(p)
-   assert p.evaluate("window.mariaApp.state.shortlist.length>=2")
-   media=p.evaluate("""()=>{const v=document.querySelector('#mariaIntroVideo');return {width:v.videoWidth,height:v.videoHeight,duration:v.duration,muted:v.muted,loop:v.loop,current:v.currentTime,src:v.currentSrc}}""")
-   assert media["width"]==768 and media["height"]==1120 and 5.1<=media["duration"]<=5.2 and media["muted"] and not media["loop"],media
-   if engine=="webkit":
-    p.evaluate("window.scrollTo(0,window.scrollY+document.querySelector('#portraitStage').getBoundingClientRect().bottom+25)")
-    p.wait_for_function("document.querySelector('#mariaPortraitBox').classList.contains('is-pip')",timeout=3000)
-    assert p.evaluate("document.querySelector('#mariaPortraitBox').getBoundingClientRect().height>250")
-   p.wait_for_function("document.querySelector('#mariaIntroVideo').currentTime>.6",timeout=4000)
-   p.screenshot(path=str(out/f"{engine}-actual-approved-walk-start.png"))
-   p.wait_for_function("document.querySelector('#mariaIntroVideo').currentTime>2.7",timeout=5000)
-   assert not p.evaluate("window.mariaApp.state.speaking")
-   p.screenshot(path=str(out/f"{engine}-actual-approved-walk-palm.png"))
-   first=voice(p)
-   assert p.locator("#walkStatus").inner_text()=="Видеоприветствие завершено"
-   p.screenshot(path=str(out/f"{engine}-actual-interactive-voice-after.png"));stop(p)
-   # The explicit natural show command reuses the approved clip, not a new model call.
-   ask(p,"Покажи как ты ходишь");playing(p)
-   assert p.evaluate("window.mariaApp.state.lastReply.includes('записанную сцену')")
-   p.evaluate("document.querySelector('#playIntro').click()")
-   p.wait_for_function("!document.querySelector('#mariaPortraitBox').classList.contains('video-playing')&&!window.mariaApp.state.speaking",timeout=4000)
-   assert not ext and not tts and not err,(ext,tts,err)
-   print("APPROVED_EXACT_WALK_ACTUAL_BROWSER_LOCAL_VOICE_CATALOG_PASS",engine,json.dumps({"approved_sha256":"e7d444834fb10429f20598d48f41f1d3865f9aca308e0cf7c6a7ee864e9e35f4","media":media,"actual_local_voice_signals":first,"shortlist":p.evaluate("window.mariaApp.state.shortlist.length"),"explicit_motion_command":True,"no_external":True}),flush=True)
-  except Exception:
-   p.screenshot(path=str(out/f"{engine}-failure.png"))
-   print("R12_APPROVED_DIAGNOSTIC",engine,p.evaluate("({walk:document.querySelector('#walkStatus').textContent,status:document.querySelector('#voiceStatus').textContent,avatar:document.querySelector('#avatarStatus').textContent,box:document.querySelector('#mariaPortraitBox').className,media:(()=>{let v=document.querySelector('#mariaIntroVideo');return {current:v.currentTime,ready:v.readyState,network:v.networkState,paused:v.paused,ended:v.ended,error:v.error?.message,buffered:Array.from({length:v.buffered.length},(_,i)=>[v.buffered.start(i),v.buffered.end(i)]),rect:v.getBoundingClientRect().toJSON()}})(),src:document.querySelector('#mariaIntroVideo').getAttribute('src'),voice:window.mariaLocalVoiceDiagnostics||null,stats:window.mariaLiveDiagnostics?.stats||null,shortlist:window.mariaApp.state.shortlist.length})"),ext,tts,err,flush=True)
-   raise
-  finally:c.close();b.close()
+  p.locator("#playIntro").scroll_into_view_if_needed();p.locator("#playIntro").click()
+  p.evaluate("document.querySelector('#portraitStage').scrollIntoView({block:'center'})")
+  for i in range(7):
+   p.wait_for_timeout(1000)
+   print("IN_STAGE_SAMPLE",engine,i,p.evaluate("(()=>{let v=document.querySelector('#mariaIntroVideo');return {t:v.currentTime,paused:v.paused,ended:v.ended,ready:v.readyState,box:document.querySelector('#mariaPortraitBox').className,status:document.querySelector('#walkStatus').textContent,error:v.error?.message}})()"),flush=True)
+   if i==2:p.screenshot(path=str(out/f"{engine}-in-stage-mid.png"))
+  c.close();b.close()
 server.shutdown()

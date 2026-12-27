@@ -1,7 +1,7 @@
-name: R12 exact approved walking video browser and real assistant
+name: R12 standalone and in-stage approved original WebKit playback diagnostic
 on:
   push:
-    branches: [maria-r12-approved-walk-20261227]
+    branches: [maria-r12-standalone-webkit-diagnose-20261227]
 permissions:
   contents: read
 jobs:
