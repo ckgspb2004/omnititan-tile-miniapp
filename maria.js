@@ -67,48 +67,100 @@ function selectTile(p,surface){
  reply("Выбрала "+p.brand+" «"+p.name+"» для "+(surface==="floor"?"пола":"стен")+". "+(p.surface_photo?"Применяю отдельную фотографию поверхности из галереи товара.":"Фотография поверхности пока не подтверждена: интерьерное фото не накладываю.")+" Можем подобрать вторую поверхность или перейти к расчёту.",false);
  speak("Выбрала "+p.name+" для "+(surface==="floor"?"пола":"стен")+". Можем подобрать вторую поверхность или рассчитать количество.")
 }
-async function updateScene(src){
- state.sceneSrc=src;state.scene=await loadImage(src);drawRoom()
+// Preset-specific calibrated geometry; arbitrary photos require owner-marked corners.
+let roomLoadId=0,manualGeometry={floor:[],wall:[]},calibration=null;
+const canvas=$("roomPreview");
+const roomRenderer=window.OmniRoomRenderer;
+function setCalibrationStatus(text){const el=$("roomCalibrationStatus");if(el)el.textContent=text;}
+function setRoomControls(){
+ const custom=state.sceneSrc==="custom";
+ if($("roomManualControls"))$("roomManualControls").hidden=!custom;
+ if(!custom){const bath=state.sceneSrc.endsWith("bathroom-preview.webp");
+  setCalibrationStatus(bath?"В исходном фото ванной пол виден только снизу. Наносим плитку именно на видимый пол, не на тумбу или стену. Масштаб ориентировочный, шов 2 мм.":"Гостиная: нанесение по видимым границам, мебель и стекло сохранены. Масштаб ориентировочный, шов 2 мм.");
+ }else if(!calibration){
+  const named=["floor","wall"].filter(t=>manualGeometry[t].length).map(t=>t==="floor"?"пол":"стены");
+  setCalibrationStatus(named.length?"Размечено: "+named.join(", ")+". При необходимости отметьте мебель или предметы как исключения. Масштаб по указанным размерам помещения ориентировочный.":"Отметьте четыре угла пола или стены по фотографии. До разметки плитка не наносится.");
+ }
 }
-const canvas=$("roomPreview"),ctx=canvas.getContext("2d");
-function drawRegion(points,texture,defaultColor){
- const W=canvas.width,H=canvas.height;
- ctx.save();ctx.beginPath();ctx.moveTo(points[0][0]*W,points[0][1]*H);
- for(const point of points.slice(1))ctx.lineTo(point[0]*W,point[1]*H);
- ctx.closePath();ctx.clip();ctx.globalAlpha=.69;
- if(texture){
-  const cell=105;
-  const ratio=texture.width/Math.max(texture.height,1);
-  const tw=ratio>1.5?cell*1.55:cell,th=ratio<.7?cell*1.4:cell;
-  for(let y=-th;y<H+th;y+=th)for(let x=-tw;x<W+tw;x+=tw)ctx.drawImage(texture,x,y,tw,th)
- }else{ctx.fillStyle=defaultColor;ctx.fillRect(0,0,W,H)}
- ctx.restore();
- ctx.save();ctx.lineWidth=2;ctx.strokeStyle="#fff9";ctx.beginPath();ctx.moveTo(points[0][0]*W,points[0][1]*H);
- for(const point of points.slice(1))ctx.lineTo(point[0]*W,point[1]*H);
- ctx.closePath();ctx.stroke();ctx.restore()
+async function updateScene(src){
+ const id=++roomLoadId;
+ calibration=null;manualGeometry={floor:[],wall:[]};state.sceneSrc=src;state.scene=null;
+ setRoomControls();
+ const im=await loadImage(src);if(id!==roomLoadId)return;
+ state.scene=im;drawRoom()
 }
 let drawToken=0;
 async function drawRoom(){
  const token=++drawToken;
- const scene=state.scene||await loadImage(state.sceneSrc);
+ const scene=state.scene||(state.sceneSrc==="custom"?null:await loadImage(state.sceneSrc));
  const floor=state.textures.floor||(state.selected.floor?.surface_photo?await loadImage(state.selected.floor.surface_photo):null);
  const wall=state.textures.wall||(state.selected.wall?.surface_photo?await loadImage(state.selected.wall.surface_photo):null);
  if(token!==drawToken)return;
- ctx.clearRect(0,0,canvas.width,canvas.height);
- if(scene)ctx.drawImage(scene,0,0,canvas.width,canvas.height);
- else{ctx.fillStyle="#284359";ctx.fillRect(0,0,canvas.width,canvas.height)}
- // Never paint an invented gray tile when an authentic product surface is absent.
- if(wall)drawRegion([[.06,.07],[.43,.07],[.43,.66],[.06,.66]],wall,"#5b6974");
- if(floor)drawRegion([[.06,.7],[.73,.7],[.99,.99],[.01,.99]],floor,"#4a5561");
+ if(!roomRenderer)return;
+ if(scene){
+  const width=scene.naturalWidth||scene.width,height=scene.naturalHeight||scene.height;
+  const scale=Math.min(1,1100/width,1100/height);
+  canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+  canvas.style.aspectRatio=canvas.width+"/"+canvas.height;
+ }
+ const geometry=state.sceneSrc==="custom"?manualGeometry:roomRenderer.preset(state.sceneSrc);
+ const layers={floor:{image:floor,format:parseFormat(state.selected.floor)},wall:{image:wall,format:parseFormat(state.selected.wall)}};
+ try{roomRenderer.draw(canvas,scene,layers,geometry);}
+ catch(e){const ctx=canvas.getContext("2d");if(scene)ctx.drawImage(scene,0,0,canvas.width,canvas.height);setCalibrationStatus("Не удалось применить фото поверхности: исходное фото сохранено.");console.warn("Room preview failed",e);}
+ if(calibration?.points.length){
+  const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;ctx.save();ctx.lineWidth=2;ctx.strokeStyle="#54bfff";ctx.fillStyle="#54bfff";
+  ctx.beginPath();calibration.points.forEach(([x,y],i)=>i?ctx.lineTo(x*w,y*h):ctx.moveTo(x*w,y*h));ctx.stroke();
+  for(const [x,y] of calibration.points){ctx.beginPath();ctx.arc(x*w,y*h,6,0,Math.PI*2);ctx.fill();}
+  ctx.restore();
+ }
  state.renderVersion=(state.renderVersion||0)+1;
 }
+function startCalibration(kind,type){
+ if(state.sceneSrc!=="custom")return;
+ if(kind==="hole"&&!manualGeometry[type].length){setCalibrationStatus("Сначала отметьте границы поверхности.");return;}
+ calibration={kind,type,points:[]};
+ setCalibrationStatus(kind==="surface"?"Коснитесь 4 углов по порядку: дальний левый, дальний правый, ближний правый, ближний левый.":"Отметьте не менее 3 точек контура предмета, затем нажмите «Готово».");drawRoom();
+}
+function roomMetres(type){
+ const l=Number($("length").value),w=Number($("width").value),h=Number($("height").value);
+ return type==="floor"?[l,w]:[l,h];
+}
+function finishCalibration(){
+ if(!calibration)return;
+ const c=calibration,type=c.type;
+ if(c.kind==="surface"){
+  const m=roomMetres(type);if(!m.every(x=>Number.isFinite(x)&&x>0&&x<=100)){setCalibrationStatus("Укажите размеры помещения в разделе «Расчёт».");return;}
+  const plane=roomRenderer.makeManual(c.points,m);
+  if(!plane){setCalibrationStatus("Углы должны образовывать выпуклый четырёхугольник. Начните разметку снова.");return;}
+  manualGeometry[type]=[plane];
+ }else{
+  if(c.points.length<3){setCalibrationStatus("Для предмета необходимо минимум три точки.");return;}
+  manualGeometry[type][0].holes.push(c.points.map(p=>p.slice()));
+ }
+ calibration=null;setRoomControls();drawRoom();
+}
+if($("roomMarkFloor"))$("roomMarkFloor").addEventListener("click",()=>startCalibration("surface","floor"));
+if($("roomMarkWall"))$("roomMarkWall").addEventListener("click",()=>startCalibration("surface","wall"));
+if($("roomMaskFloor"))$("roomMaskFloor").addEventListener("click",()=>startCalibration("hole","floor"));
+if($("roomMaskWall"))$("roomMaskWall").addEventListener("click",()=>startCalibration("hole","wall"));
+if($("roomFinishMark"))$("roomFinishMark").addEventListener("click",finishCalibration);
+if($("roomClearMark"))$("roomClearMark").addEventListener("click",()=>{calibration=null;manualGeometry={floor:[],wall:[]};setRoomControls();drawRoom();});
+canvas.addEventListener("click",e=>{
+ if(!calibration)return;const r=canvas.getBoundingClientRect();
+ const p=[Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))];
+ if(calibration.kind==="surface"&&calibration.points.length===4)calibration.points=[];
+ if(calibration.points.length>=32)return;
+ calibration.points.push(p);if(calibration.kind==="surface"&&calibration.points.length===4){finishCalibration();return;}
+ setCalibrationStatus("Точек отмечено: "+calibration.points.length+(calibration.kind==="surface"?" / 4":" · нажмите «Готово» после контура."));drawRoom();
+});
+setRoomControls();
 function loadUploadedImage(file,cb){
  if(!file)return;
  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>8*1024*1024){appendMessage("maria","Загрузите JPG, PNG или WebP размером до 8 МБ.");return}
  const url=URL.createObjectURL(file);
  const im=new Image();im.onload=()=>{cb(im);URL.revokeObjectURL(url)};im.onerror=()=>{URL.revokeObjectURL(url);appendMessage("maria","Не удалось открыть изображение. Попробуйте другое фото.")};im.src=url
 }
-$("roomUpload").addEventListener("change",e=>loadUploadedImage(e.target.files?.[0],im=>{state.scene=im;drawRoom();appendMessage("maria","Фотография комнаты добавлена. Границы нанесения предварительные: для точного проекта потребуется ручная корректировка.")}));
+$("roomUpload").addEventListener("change",e=>{const id=++roomLoadId;loadUploadedImage(e.target.files?.[0],im=>{if(id!==roomLoadId)return;state.sceneSrc="custom";state.scene=im;manualGeometry={floor:[],wall:[]};calibration=null;setRoomControls();drawRoom();appendMessage("maria","Фотография комнаты добавлена. Отметьте углы пола или стены; без ручной разметки ничего не накладываю.")})});
 $("tileUpload").addEventListener("change",e=>loadUploadedImage(e.target.files?.[0],im=>{state.textures[state.surface]=im;drawRoom();appendMessage("maria","Добавила вашу фотографию поверхности плитки на "+(state.surface==="floor"?"пол":"стену")+". Это предварительная визуализация.")}));
 $("demoBathroom").addEventListener("click",()=>updateScene("assets/bathroom-preview.webp"));
 $("demoLiving").addEventListener("click",()=>updateScene("assets/hero-interior.webp"));
