@@ -34,8 +34,12 @@
   const fill=new THREE.DirectionalLight(0xbad7ff,1.3);fill.position.set(2,2,2);scene.add(fill);
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(12,12),new THREE.MeshStandardMaterial({color:0x758091,roughness:.8}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
   const loaded=await new GLTFLoader().loadAsync("assets/maria-rig-preview.glb");
-  const model=loaded.scene, actor=new THREE.Group(),bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
-  if(!Number.isFinite(size.y)||size.y<.8||size.y>2.6)throw Error("Avatar height incorrect");
+  const model=loaded.scene,actor=new THREE.Group(),bounds=new THREE.Box3();
+  // GLTF skin matrices are not guaranteed to have been updated at parse time.
+  // Frame the actual exported rest-pose mesh bounds, not an uninitialised skinned box.
+  model.updateMatrixWorld(true);model.traverse(o=>{if(o.isMesh&&o.geometry?.attributes?.position){o.geometry.computeBoundingBox();if(o.geometry.boundingBox)bounds.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld))}});
+  const size=bounds.getSize(new THREE.Vector3());
+  if(bounds.isEmpty()||!Number.isFinite(size.y)||size.y<.8||size.y>2.6)throw Error("Avatar height incorrect: "+size.y);
   model.position.y-=bounds.min.y;actor.add(model);scene.add(actor);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
   const jaw=model.getObjectByName("jaw");if(!jaw||!jaw.isBone)throw Error("Jaw bone missing");
