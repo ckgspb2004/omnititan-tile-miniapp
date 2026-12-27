@@ -34,6 +34,7 @@ jobs:
           (async()=>{
             const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
             const page=await browser.newPage({viewport:{width:1340,height:940}});
+            await page.route('**/api/maria/speech',route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":"QA fixture"}'}));
             const jsErrors=[];
             page.on('pageerror',e=>jsErrors.push(String(e)));
             const res=await page.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'networkidle'});
@@ -96,6 +97,7 @@ jobs:
             await browser.close();
             const safari=await webkit.launch({headless:true});
             const mobile=await safari.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+            await mobile.route('**/api/maria/speech',route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":"QA fixture"}'}));
             const errs=[];mobile.on('pageerror',e=>errs.push(String(e)));
             await mobile.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'networkidle'});
             await mobile.waitForFunction(()=>window.mariaApp?.state?.products?.length===193);
