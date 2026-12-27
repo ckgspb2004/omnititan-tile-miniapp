@@ -63,6 +63,29 @@ jobs:
             }
             console.log('CATALOG_SOURCE_IMAGES_PASS',brands);
             const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+            // The user-visible launcher intentionally opens the real Maria dialog.
+            // Retain all previous legacy behavior assertions by opening its existing
+            // panel only inside the regression harness, not exposing it at runtime.
+            const legacyOpen=target=>target.evaluate(()=>{
+              document.getElementById('guidePanel').hidden=false;
+              document.getElementById('guideLaunch').hidden=true;
+              guideRender();
+            });
+            for(const base of ['https://ckgspb2004.github.io/omnititan-tile-miniapp/','https://ageart.com.ru/omnititan-showroom/']){
+              const live=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+              await live.route('**/*',route=>route.request().url().startsWith(base)||route.request().url().startsWith('data:')?route.continue():route.abort());
+              await live.goto(base+'?guide=off',{waitUntil:'domcontentloaded'});
+              await live.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'),{timeout:25000});
+              await live.locator('#guideLaunch').click();
+              await live.waitForFunction(()=>document.getElementById('mariaConsultDialog')?.open);
+              const frame=live.frameLocator('#mariaConsultDialog iframe');
+              await frame.locator('#chatQuestion').waitFor({state:'visible',timeout:25000});
+              await frame.locator('#catalogCountTop').filter({hasText:/193/}).waitFor({timeout:25000});
+              await live.locator('#mariaConsultDialog > button').click();
+              if(await live.locator('#mariaConsultDialog').evaluate(el=>el.open))throw Error('Live real Maria return failed');
+              console.log('LIVE_REAL_MARIA_ENTRY_RETURN_PASS',base);
+              await live.close();
+            }
             const page=await browser.newPage({viewport:{width:1440,height:900}});
             const errors=[];page.on('pageerror',e=>errors.push(String(e)));
             await page.goto('http://127.0.0.1:8765/?guide=off',{waitUntil:'networkidle'});
@@ -84,7 +107,7 @@ jobs:
             await page.locator('#tileDetailFloor').click();
             await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0,{timeout:12000});
             if(!await page.evaluate(()=>regionStates.floor.textureKind==='source-gallery-surface'&&regionStates.floor.src.includes('assets/tile-surfaces/')))throw Error('Only approved real tile slab photographs may be used on floor');
-            await page.locator('#guideLaunch').click();
+            await legacyOpen(page);
             await page.locator('#guideQuestion').fill('Рассчитать количество плитки');
             await page.locator('#guideAsk').click();
             if(!await page.locator('#guideText').innerText().then(x=>x.includes('калькулятор')))throw Error('Maria text question did not trigger calculation reply');
@@ -95,23 +118,23 @@ jobs:
                 start(){this.onresult({results:[[{transcript:'Рассчитать количество плитки'}]]})}
               };
             });
-            if(!await page.locator('#guidePanel').isVisible())await page.locator('#guideLaunch').click();
+            if(!await page.locator('#guidePanel').isVisible())await legacyOpen(page);
             await page.locator('#guideMic').click();
             if(!await page.locator('#guideText').innerText().then(x=>x.includes('калькулятор')))throw Error('Maria microphone recognition did not trigger calculation reply');
             console.log('MARIA_MICROPHONE_QUESTION_QA_PASS');
-            await page.locator('#guideLaunch').click();
+            await legacyOpen(page);
             await page.locator('#guideQuestion').fill('Сколько плитки нужно на пол 12 квадратных метров?');
             await page.locator('#guideAsk').click();
             if(!await page.locator('#guideText').innerText().then(x=>x.includes('калькулятор')))throw Error('Maria incorrectly routed quantity question to floor preview');
             console.log('MARIA_QUANTITY_INTENT_QA_PASS');
-            if(!await page.locator('#guidePanel').isVisible())await page.locator('#guideLaunch').click();
+            if(!await page.locator('#guidePanel').isVisible())await legacyOpen(page);
             await page.locator('#guideQuestion').fill('Сколько стоит керамогранит?');
             await page.locator('#guideAsk').click();
             if(!await page.locator('#guideText').innerText().then(x=>x.includes('Наличие и цены подтвердит менеджер')))throw Error('Maria incorrectly treated price as quantity');
             if(!await page.locator('#inquiryDialog').evaluate(el=>el.open))throw Error('Maria price enquiry did not open quote');
             await page.locator('#inquiryDialog').evaluate(el=>el.close());
             console.log('MARIA_PRICE_INTENT_QA_PASS');
-            if(!await page.locator('#guidePanel').isVisible())await page.locator('#guideLaunch').click();
+            if(!await page.locator('#guidePanel').isVisible())await legacyOpen(page);
             const coverage=await page.evaluate(()=>{
               const missing=products.filter(p=>{
                 const name=mariaSearchNormalize(p[1]);
@@ -189,7 +212,7 @@ jobs:
 
             const media=await page.evaluate(()=>{const v=document.querySelector('#mariaIntroVideo');return {src:v?.querySelector('source')?.getAttribute('src'),button:!!document.querySelector('#mariaIntroPlay')}});
             if(media.src!=='assets/maria-intro.mp4'||!media.button)throw Error('Maria real recorded video source missing');
-            await page.locator('#guideLaunch').click();
+            await legacyOpen(page);
             await page.locator('#mariaIntroPlay').click();
             await page.waitForFunction(()=>{const v=document.querySelector('#mariaIntroVideo');return v&&!v.paused&&v.currentTime>0.12&&!v.muted&&v.parentElement.classList.contains('video-playing')},{timeout:12000});
             console.log('MARIA_VIDEO_AUDIO_PLAYBACK_PASS');
@@ -200,14 +223,14 @@ jobs:
             await page.locator('#guideAsk').click();
             await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0&&document.querySelector('#guidePanel').hidden);
             if(await page.locator('#surfaceFloor').getAttribute('aria-pressed')!=='true')throw Error('Maria floor command did not select floor');
-            await page.locator('#guideLaunch').click();
+            await legacyOpen(page);
             await page.locator('#guideQuestion').fill('на стену');
             await page.locator('#guideAsk').click();
             await page.waitForFunction(()=>regionStates.wall.enabled&&regionStates.wall.image?.naturalWidth>0&&document.querySelector('#guidePanel').hidden);
             if(await page.locator('#surfaceWall').getAttribute('aria-pressed')!=='true')throw Error('Maria wall command did not select wall');
             if(!await page.evaluate(()=>regionStates.floor.enabled&&regionStates.wall.enabled))throw Error('Maria lost one of two surfaces');
             console.log('MARIA_FLOOR_WALL_TEXT_COMMANDS_PASS');
-            await page.locator('#guideLaunch').click();
+            await legacyOpen(page);
             await page.locator('#guideQuestion').fill('AXIMA Livorno на пол');
             await page.locator('#guideAsk').click();
             await page.waitForFunction(()=>regionStates.floor.key.toLocaleLowerCase('ru').includes('livorno')&&document.querySelector('#guidePanel').hidden);
@@ -215,7 +238,7 @@ jobs:
             await page.locator('#mariaStudioCalc').click();
             await page.waitForFunction(()=>document.activeElement?.id==='length'&&document.querySelector('#guidePanel').hidden);
             console.log('MARIA_NAMED_SKU_TO_FLOOR_TO_CALCULATOR_PASS');
-            await page.locator('#guideLaunch').click();
+            await legacyOpen(page);
             await page.locator('#guideQuestion').fill('Покажи AGE ART');
             await page.locator('#guideAsk').click();
             await page.waitForFunction(()=>document.querySelector('#guidePanel').hidden&&brand==='AGE ART');
@@ -226,14 +249,14 @@ jobs:
             console.log('MARIA_BRAND_COMMAND_OPENS_FULL_CATALOG_PASS');
 
 
-            await page.locator('#guideLaunch').click();
+            await legacyOpen(page);
             await page.locator('[data-maria-action="calc"]').click();
             await page.waitForFunction(()=>document.querySelector('#guidePanel').hidden&&document.activeElement?.id==='length');
             const calcContent=await page.locator('#calcBreakdown').innerText();
             const currentEstimate=await page.evaluate(()=>window.omnititanEstimate);
             if(!calcContent.includes(currentEstimate.floor.pieces+' шт.')||!calcContent.includes(currentEstimate.wall.pieces+' шт.'))throw Error('Maria calculator did not display current quantities');
             console.log('MARIA_CALCULATOR_ACTION_PASS');
-            await page.locator('#guideLaunch').click();
+            await legacyOpen(page);
             await page.locator('[data-maria-action="order"]').click();
             if(!(await page.locator('#inquiryDialog').evaluate(el=>el.open)))throw Error('Sales action did not open inquiry');
             const quote=await page.locator('#inquiryMessage').inputValue();
@@ -268,7 +291,7 @@ jobs:
             const mobileErrors=[];mobile.on('pageerror',e=>mobileErrors.push(String(e)));
             await mobile.goto('http://127.0.0.1:8765/?guide=off',{waitUntil:'networkidle'});
             await mobile.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'));
-            await mobile.locator('#guideLaunch').click();
+            await legacyOpen(mobile);
             await mobile.locator('#guideQuestion').fill('на стену');
             await mobile.locator('#guideAsk').click();
             await mobile.waitForFunction(()=>regionStates.wall.enabled&&regionStates.wall.image?.naturalWidth>0&&document.querySelector('#guidePanel').hidden);
@@ -290,7 +313,7 @@ jobs:
             const tileLayout=await iphone.locator('#stageMaterials .material').first().evaluate(el=>{const card=el.getBoundingClientRect(),pic=el.querySelector('img').getBoundingClientRect(),label=el.querySelector('strong').getBoundingClientRect();return {cardHeight:card.height,pictureHeight:pic.height,labelHeight:label.height,text:el.querySelector('strong').textContent}});
             if(tileLayout.cardHeight<175||tileLayout.pictureHeight<110||tileLayout.labelHeight<10)throw Error('iPhone catalog cards collapsed into image strips: '+JSON.stringify(tileLayout));
             console.log('IPHONE_CATALOG_CARDS_FULL_HEIGHT_PASS',JSON.stringify(tileLayout));
-            await iphone.locator('#guideLaunch').click();
+            await legacyOpen(iphone);
             await iphone.locator('#guideQuestion').fill('на стену');
             await iphone.locator('#guideAsk').click();
             await iphone.waitForFunction(()=>regionStates.wall.enabled&&regionStates.wall.image?.naturalWidth>0&&document.querySelector('#guidePanel').hidden);
@@ -324,7 +347,7 @@ jobs:
             const speechPayload={audio:Buffer.concat([header,pcm]).toString('base64'),cues:Array.from({length:75},()=>({open:.45}))};
             await speakingPage.route('**/omnititan-maria/api/maria/speech',route=>route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(speechPayload)}));
             await speakingPage.goto('http://127.0.0.1:8765/?guide=off',{waitUntil:'networkidle'});
-            await speakingPage.locator('#guideLaunch').click();
+            await legacyOpen(speakingPage);
             await speakingPage.locator('#guideVoice').click();
             await speakingPage.waitForFunction(()=>mariaAudioContext?.state==='running'&&mariaAudioSource!==null,{timeout:12000});
             await speakingPage.locator('#guideVoice').click();
