@@ -1,7 +1,7 @@
 name: Combined calibrated Maria room QA
 on:
   push:
-    branches: [maria-room-integrated-20261227]
+    branches: [maria-room-final-20261227]
 permissions:
   contents: read
 jobs:
