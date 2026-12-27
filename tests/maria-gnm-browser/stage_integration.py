@@ -4,6 +4,7 @@ This modifies only isolated test copy; never the main branch or deployed site.
 import pathlib,sys,shutil,hashlib
 root=pathlib.Path(sys.argv[1]);web=pathlib.Path(sys.argv[2]);assets=pathlib.Path(sys.argv[3])
 assert root.resolve()!=web.resolve()
+web.mkdir(parents=True,exist_ok=True)
 for p in root.iterdir():
  if p.name in (".git",".github","tests","node_modules"):continue
  if p.is_file():shutil.copy(p,web/p.name)
