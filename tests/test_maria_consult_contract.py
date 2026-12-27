@@ -123,6 +123,11 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(self.call(req("Какой размер? секретный"))[1]["reason"],"unsupported_vocabulary");self.no_provider()
     def test_unsupported_intent_no_inference(self):
         self.assertEqual(self.call(req("А второй?"))[1]["reason"],"unsupported_intent");self.no_provider()
+    def test_ambiguous_question_cannot_select_arbitrarily(self):
+        self.assertEqual(self.call(req("Какая толщина?"))[1]["reason"],"intent_out_of_scope")
+        self.transport.response=response({"intent":"clarify","ids":[],"field":None})
+        code,out=self.call(req("Какая толщина?"))
+        self.assertEqual(code,200);self.assertEqual(out["facts"],[])
     def test_price_not_zero(self):
         for meta in ({"provider":"cloud.ru","prompt_tokens_cost":0.01,"generated_tokens_cost":0},
                      {"provider":"cloud.ru","prompt_tokens_cost":0},
