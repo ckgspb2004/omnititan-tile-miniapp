@@ -639,7 +639,7 @@ function loadMariaLive(ctx){
     window.mariaLiveDiagnostics=avatar;
     setAvatarStatus(state.deviceVoicePreferred?"Голос устройства · без мимики":"Мимика готова к речи");
     return avatar
-   }catch(e){canvas.remove();setAvatarStatus("Мимика недоступна на этом устройстве");throw e}
+   }catch(e){canvas.remove();window.mariaAvatarLastError={name:String(e?.name||"Error"),message:String(e?.message||e).slice(0,180)};setAvatarStatus("Мимика недоступна на этом устройстве");throw e}
   })().catch(e=>{mariaLiveInit=null;throw e});
  }
  return mariaLiveInit
@@ -650,7 +650,7 @@ function stopSpeechRoute(){
 }
 function unlockAudio(){
  try{if(!state.audioContext){const C=window.AudioContext||window.webkitAudioContext;if(C)state.audioContext=new C()}
-  if(state.audioContext?.state==="suspended")state.audioContext.resume().catch(()=>{});if(state.voiceEnabled&&state.audioContext)loadMariaLive(state.audioContext).catch(()=>{})
+  if(state.audioContext?.state==="suspended")state.audioContext.resume().catch(()=>{});if(state.voiceEnabled&&state.audioContext&&!state.localVoicePreferred)loadMariaLive(state.audioContext).catch(()=>{}) // Do not initialize two neural runtimes concurrently on the first local-voice request; speak() loads the avatar after WAV is ready.
  }catch{}
 }
 function stopSpeech(){
