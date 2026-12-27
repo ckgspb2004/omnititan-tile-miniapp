@@ -6,7 +6,7 @@ const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floo
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
 const speechPanel=$("mariaPortraitBox"),soundBars=[...document.querySelectorAll("#soundBars i")];
 const imgCache=new Map();
-const UI_BUILD="20261227-proactive-r1";
+const UI_BUILD="20261227-proactive-r2";
 const norm=s=>String(s||"").toLocaleLowerCase("ru").replaceAll("ё","е").replace(/(\d)\s*[×хx]\s*(?=\d)/gi,"$1x").replace(/[^а-яa-z0-9]+/g," ").trim();
 const translit={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"ch",щ:"sch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya"};
 const latin=s=>norm(s).replace(/[а-я]/g,c=>translit[c]||c);
@@ -136,6 +136,30 @@ function switchSurface(surface){
 }
 $("chooseFloor").addEventListener("click",()=>{switchSurface("floor");renderProducts()});
 $("chooseWall").addEventListener("click",()=>{switchSurface("wall");renderProducts()});
+// The mobile catalogue is below the full-height figure. Show a compact,
+// first-screen preview of the SAME real shortlist, not another dialogue or
+// automatic material choice. All three buttons navigate to their real card.
+function hideMariaQuickOffer(){const el=$("mariaQuickOffer");if(el)el.hidden=true}
+function showMariaQuickOffer(items){
+ const panel=$("mariaQuickOffer"),cards=$("mariaQuickCards");if(!panel||!cards)return;
+ cards.replaceChildren();const list=items.slice(0,3).filter(p=>p.surface_photo);
+ if(!list.length){panel.hidden=true;return}
+ for(const p of list){
+  const b=document.createElement("button");b.type="button";b.className="maria-quick-tile";b.setAttribute("aria-label","Посмотреть "+p.brand+" "+p.name+" в каталоге");
+  const img=new Image();img.src=p.surface_photo;img.alt="";img.width=80;img.height=54;img.onerror=()=>{img.remove()};
+  const name=document.createElement("strong");name.textContent=p.name;
+  const size=document.createElement("small");size.textContent=p.format||"Формат уточняется";
+  b.append(img,name,size);
+  b.addEventListener("click",()=>{
+   const key=productKey(p);switchTo("catalogSection");
+   state.catalogFocus=list.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();
+   const i=state.filtered.findIndex(x=>productKey(x)===key),card=$("products").children[i];
+   if(card){card.scrollIntoView({block:"center",behavior:"auto"});card.querySelector("button")?.focus({preventScroll:true})}
+  });
+  cards.append(b)
+ }
+ panel.hidden=false
+}
 function renderProducts(){
  const q=latin(norm($("catalogSearch").value).replace(/эйдж арт слим/g,"age art slim").replace(/эйдж арт/g,"age art").replace(/аксима/g,"axima").replace(/бобо/g,"bobo"));
  const b=$("brandSelect").value;
@@ -161,8 +185,8 @@ function renderProducts(){
  $("loadMore").hidden=!state.catalogFocus&&list.length<=state.limit;
  $("loadMore").textContent=state.catalogFocus?"Показать весь каталог":"Показать ещё"
 }
-$("catalogSearch").addEventListener("input",()=>{state.catalogFocus=null;state.limit=12;renderProducts()});
-$("brandSelect").addEventListener("change",()=>{state.catalogFocus=null;state.limit=12;renderProducts()});
+$("catalogSearch").addEventListener("input",()=>{hideMariaQuickOffer();state.catalogFocus=null;state.limit=12;renderProducts()});
+$("brandSelect").addEventListener("change",()=>{hideMariaQuickOffer();state.catalogFocus=null;state.limit=12;renderProducts()});
 $("loadMore").addEventListener("click",()=>{if(state.catalogFocus){state.catalogFocus=null;state.limit=12}else state.limit+=12;renderProducts()});
 function loadImage(src){
  if(imgCache.has(src))return imgCache.get(src);
@@ -176,7 +200,7 @@ function loadImage(src){
  return promise;
 }
 function selectTile(p,surface){
- state.userEngaged=true;activateQuestionVoice();state.dialog.starterOffer=false;state.selected[surface]=p;state.dialog.lastProduct=p;state.dialog.activeSurface=surface;state.dialog.pendingChoice=null;state.dialog.awaiting=null;state.dialog.consultation={kind:"selected",products:[p],surface,field:null};
+ hideMariaQuickOffer();state.userEngaged=true;activateQuestionVoice();state.dialog.starterOffer=false;state.selected[surface]=p;state.dialog.lastProduct=p;state.dialog.activeSurface=surface;state.dialog.pendingChoice=null;state.dialog.awaiting=null;state.dialog.consultation={kind:"selected",products:[p],surface,field:null};
  const key=productKey(p);state.textures[surface]=null;
  $("floorChosen").textContent=state.selected.floor?state.selected.floor.brand+" · "+state.selected.floor.name:"Не выбран";
  $("wallChosen").textContent=state.selected.wall?state.selected.wall.brand+" · "+state.selected.wall.name:"Не выбраны";
@@ -775,12 +799,13 @@ function handleQuestion(raw){
 function syncVoiceButton(){
  const label=state.voiceEnabled?"🔈 Выключить голос":"🔊 Включить голос Марии";
  $("toggleVoice").setAttribute("aria-pressed",String(state.voiceEnabled));$("toggleVoice").textContent=label;
+ const quickVoice=$("mariaQuickVoice");if(quickVoice){quickVoice.setAttribute("aria-pressed",String(state.voiceEnabled));quickVoice.textContent=state.voiceEnabled?"🔈 Выключить голос":"🔊 Включить голос"}
  const walkVoice=$("mariaWalkVoice");if(walkVoice){walkVoice.setAttribute("aria-pressed",String(state.voiceEnabled));walkVoice.textContent=state.voiceEnabled?"🔈 Голос включён":"🔊 Включить голос"}
 }
 function activateQuestionVoice(){if(!state.voiceEnabled&&!state.voiceOptedOut){state.voiceEnabled=true;syncVoiceButton()}unlockAudio()}
 function submitQuestion(raw){
  if(!raw||!raw.trim())return;
- state.userEngaged=true;
+ hideMariaQuickOffer();state.userEngaged=true;
  if(mariaWalkActive)finishMariaWalk("cancel",false);
  mariaWalkWelcome=false;
  activateQuestionVoice();
@@ -958,6 +983,7 @@ function toggleMariaVoice(){
 }
 $("toggleVoice").addEventListener("click",toggleMariaVoice);
 $("mariaWalkVoice")?.addEventListener("click",toggleMariaVoice);
+$("mariaQuickVoice")?.addEventListener("click",toggleMariaVoice);
 $("microphone").addEventListener("click",()=>{
  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!R){reply("Голосовой ввод недоступен в этом браузере. Напишите вопрос в поле ниже.");return}
@@ -1105,7 +1131,7 @@ async function init(){
    if(!mariaWalkSeen&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches)playMariaWalk();
    else if(!mariaWalkActive)loadMariaBody();
    state.welcomeShown=true;initialWelcomeRendering=true;
-   try{consultStarter("Здравствуйте! Я Мария. Я уже подобрала несколько коллекций с настоящими фото поверхности. Помогу примерить понравившуюся и рассчитать количество.")}
+   try{consultStarter("Здравствуйте! Я Мария. Я уже подобрала несколько коллекций с настоящими фото поверхности. Помогу примерить понравившуюся и рассчитать количество.");showMariaQuickOffer(state.shortlist)}
    finally{initialWelcomeRendering=false}
   }
  }catch{
