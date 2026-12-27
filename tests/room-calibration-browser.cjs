@@ -51,11 +51,11 @@ async function run(name,engine){
  }
  await capture("bath-floor","#demoBathroom",[[.3,.75],[.65,.43],[.2,.3],[.795,.95]],[[.91,.965],[.38,.985]]);
  await capture("living-floor","#demoLiving",[[.65,.62],[.38,.78],[.15,.2],[.5,.58]],[[.1,.93],[.86,.91]]);
- await page.locator("#roomChooseWall").click();await page.locator("#catalogSearch").fill("Barcelona кофейная");
- await page.getByRole("button",{name:"Примерить AXIMA Barcelona кофейная на стены"}).click();
- await page.waitForFunction(()=>mariaApp.state.selected.wall?.name==="Barcelona кофейная");
+ await page.locator("#roomChooseWall").click();await page.locator("#catalogSearch").fill("Bari Белый");
+ await page.getByRole("button",{name:"Примерить AXIMA Bari Белый на стены"}).click();
+ await page.waitForFunction(()=>mariaApp.state.selected.wall?.name==="Bari Белый");
  await capture("living-both","#demoLiving",[[.65,.62],[.38,.78],[.38,.18]],[[.1,.93],[.11,.17]]);
- await capture("bath-both","#demoBathroom",[[.3,.75],[.65,.43],[.09,.35],[.795,.95]],[[.91,.965],[.31,.28]]);
+ await capture("bath-both","#demoBathroom",[[.3,.75],[.65,.54],[.09,.35],[.795,.95]],[[.91,.965],[.31,.28]]);
  assert.equal(await page.evaluate(()=>mariaApp.state.selected.floor.name),"Alicante коричневый");
  await page.locator("#roomUpload").setInputFiles(path.join(root,"assets/hero-interior.webp"));
  await page.waitForFunction(()=>mariaApp.state.sceneSrc==="custom"&&mariaApp.state.scene);
