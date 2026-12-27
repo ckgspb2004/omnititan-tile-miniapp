@@ -417,13 +417,44 @@ function recommended(p,excluded=new Set()){
   return true
  }).sort((a,b)=>Number(Boolean(b.surface_photo))-Number(Boolean(a.surface_photo))).slice(0,5)
 }
-function showRecommendations(items,intro,target=null,pref={}){
- state.shortlist=items.slice(0,5);dlg.shortlistSurface=target;dlg.pendingChoice=null;dlg.awaiting="choice";dlg.consultation={kind:"shortlist",products:[...state.shortlist],surface:target,field:null,pref:{...pref}};
+// A consultant starts with real photographed examples, not an invented price,
+// stock claim or auto-selection. The exact catalogue remains authoritative.
+function starterProducts(pref={}){
+ const pool=recommendedStarterPool(pref);
+ const result=[];
+ const matches=p=>pool.filter(x=>p(x)&&!result.includes(x));
+ const pick=p=>{const x=matches(p)[0];if(x)result.push(x)};
+ pick(x=>x.brand==="AXIMA"&&/светло.сер|светло.беж/.test(norm(x.name))&&/600\s*[×xх]\s*600/.test(x.format||""));
+ pick(x=>x.brand==="AGE ART"&&/travertin|marble|carrara/.test(norm(x.name))&&/1200\s*[×xх]\s*600/.test(x.format||""));
+ pick(x=>x.brand==="AXIMA"&&/светло.беж|бел/.test(norm(x.name))&&/1200\s*[×xх]\s*600/.test(x.format||""));
+ for(const x of pool){if(result.length===3)break;if(!result.includes(x))result.push(x)}
+ return result;
+}
+function recommendedStarterPool(pref){
+ if(Object.keys(pref).length)return recommended(pref).filter(x=>x.surface_photo);
+ return state.products.filter(x=>x.surface_photo&&parseFormat(x));
+}
+function consultStarter(intro,target=null,pref={}){
+ const items=starterProducts(pref);
+ if(!items.length){showRecommendations(recommended(pref),intro,target,pref);return}
+ showRecommendations(items,intro,target,pref,{starter:true});
+}
+function recommendationContext(target,pref,starter=false){
+ if(target==="floor")return state.roomName==="ванной"?"Для мокрого пола менеджер должен подтвердить класс противоскольжения. Пока это визуальные варианты. ":"";
+ if(pref.finish)return"Тип поверхности и пригодность для проекта уточнит менеджер; класс противоскольжения не подтверждён. ";
+ return "";
+}
+function showRecommendations(items,intro,target=null,pref={},options={}){
+ dlg.starterOffer=Boolean(options.starter);state.shortlist=items.slice(0,5);dlg.shortlistSurface=target;dlg.pendingChoice=null;dlg.awaiting="choice";dlg.consultation={kind:"shortlist",products:[...state.shortlist],surface:target,field:null,pref:{...pref}};
  if(!state.shortlist.length){state.catalogFocus=[];$("catalogSearch").value="";$("brandSelect").value="all";renderProducts();switchTo("catalogSection");reply(intro+" Точных вариантов в имеющихся данных не нашла. Можно изменить оттенок, убрать ограничение «любой формат» или «любой бренд». Не буду подменять свойства догадкой.");return}
  const names=state.shortlist.map((p,i)=>(i+1)+". "+p.brand+" · "+p.name+" ("+(p.format||"формат уточняется")+")");
- const warning=(pref.finish?"\nТип поверхности и пригодность для влажного пола уточнит менеджер; класс противоскольжения не подтверждён.":"");
- const next=target?"Укажите номер варианта, и я применю его "+surfaceAction(target)+".":"Укажите номер варианта и поверхность: пол или стены.";
- reply(intro+"\n"+names.join("\n")+warning+"\n"+next,false);speak(intro+" "+next);
+ const warning=recommendationContext(target,pref,options.starter);
+ const next=target?"Какой вариант примерим "+surfaceAction(target)+"? Можно назвать номер или попросить другой оттенок.":"Что подбираем сначала: пол или стены? Можно выбрать номер либо назвать комнату, оттенок и размер.";
+ const shown=state.shortlist.slice(0,3).map(p=>p.name);
+ reply(intro+"\n"+names.join("\n")+(warning?"\n"+warning.trim():"")+"\n"+next,false);
+ // Speak real product names as well as a useful next step; don't read the whole
+ // list if five long imported names would exceed the local speech limit.
+ speak((intro+" Например: "+shown.join("; ")+". "+warning+next).slice(0,485));
  state.catalogFocus=state.shortlist.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();switchTo("catalogSection")
 }
 function reply(text,withVoice=true){state.lastReply=text;appendMessage("maria",text);if(withVoice)speak(text.replace(/\n/g,". ").slice(0,490))}
@@ -631,7 +662,12 @@ function handleQuestion(raw){
   if(!same&&dlg.awaiting==="choice"&&state.shortlist.length>1&&!dlg.pendingChoice){reply("Уточните номер из последнего списка, чтобы не применить другую коллекцию.");return}
   chooseReference(dlg.pendingChoice||(same?dlg.lastProduct:null)||(state.shortlist.length===1&&dlg.awaiting==="choice"?state.shortlist[0]:null)||dlg.lastProduct,surface);return
  }
- if(onlySurface&&dlg.awaiting==="choice"&&state.shortlist.length){dlg.shortlistSurface=surface;if(state.shortlist.length===1){selectTile(state.shortlist[0],surface);return}reply("Хорошо, варианты для "+surfaceName(surface)+". Выберите номер из нашего списка.");return}
+ if(onlySurface&&dlg.awaiting==="choice"&&state.shortlist.length){
+  dlg.shortlistSurface=surface;
+  const shared={...dlg.unassigned,...dlg.preferences[surface]};dlg.preferences[surface]=shared;dlg.unassigned={};
+  if(dlg.starterOffer){dlg.starterOffer=false;consultStarter("Теперь покажу варианты для "+surfaceName(surface)+(state.roomName?" "+state.roomName:"")+".",surface,shared);return}
+  if(state.shortlist.length===1){selectTile(state.shortlist[0],surface);return}
+  reply("Хорошо, варианты для "+surfaceName(surface)+". "+recommendationContext(surface,shared)+"Выберите номер из нашего списка.");return}
  if(changes.updates.length&&!specificPref&&!pref.brand){calculationReply(prefix,target);return}
  const names=matchingProducts(fq,pref.brand);
  if(price&&!quantity&&!specificPref){switchTo("calcSection");const item=names.length===1?names[0]:dlg.lastProduct;reply(prefix+"Актуальные цены, наличие, тон и калибр подтверждает менеджер. "+(item?"Позиция: "+item.brand+" «"+item.name+"». ":"")+"Я могу сформировать запрос с количеством. Нажмите «Подготовить запрос менеджеру»." );return}
@@ -656,14 +692,21 @@ function handleQuestion(raw){
  }
  if(quantity){calculationReply(prefix||"Открыла расчёт. ",target);return}
  if(price){switchTo("calcSection");reply("Цену и наличие подтверждает менеджер. Подготовлю текст запроса по выбранным товарам без выдуманных условий.");return}
- if(room){dlg.awaiting="preferences";reply("Для "+room+" подберём пол и стены отдельно. Какой оттенок хотите"+(target?" для "+surfaceName(target):" для пола или стен")+"? Можно назвать бренд, формат или артикул.");return}
- if(onlySurface){dlg.awaiting="preferences";reply("Подберём варианты для "+surfaceName(surface)+". Предпочитаете светлые, бежевые, серые или тёмные оттенки?");return}
+ if(room||onlySurface){
+  const where=surface==="both"?null:target;
+  dlg.starterOffer=true;
+  const saved=where?dlg.preferences[where]:dlg.unassigned;
+  consultStarter(room?"Для "+room+" предложу несколько вариантов, которые можно сравнить на настоящих фото плитки.":"Начнём с "+surfaceName(where)+". Вот несколько вариантов с фото.",where,saved);return
+ }
  if(/каталог|ассортимент|бренд|производител/.test(q)){state.catalogFocus=null;renderProducts();switchTo("catalogSection");reply("В каталоге представлены AXIMA, AGE ART, AGE ART Slim и BOBO. Введите название, артикул или оттенок. Выбирайте плитку отдельно для пола и стен.");return}
  if(/пример|интерьер|комнат|визуал|фото|изображен/.test(q)){switchTo("roomSection");reply("Открыла примерку. Можно выбрать готовую комнату или загрузить свою фотографию. Выберите коллекцию на пол и на стены — я покажу предварительный эскиз.");return}
  if(/заявк|коммерческ|предложен|менеджер/.test(q)){switchTo("calcSection");reply("Откройте расчёт и нажмите «Подготовить запрос менеджеру». Сформирую готовый текст с артикулами, количеством и условиями для проверки.");return}
- if(/что умеешь|помоги|помощ|как работа/.test(q)){reply("Я подбираю плитку по коллекции, оттенку и помещению, показываю предварительную примерку, рассчитываю количество и формирую запрос менеджеру. Начнём с помещения?");return}
- if(/привет|здравств|добрый/.test(q)){reply("Здравствуйте! Подберём плитку. Скажите, для какой комнаты выбираете материал, или назовите понравившуюся коллекцию.");return}
- if(/спасибо|благодар/.test(q)){reply("Рада помочь! Можем сравнить другие коллекции или рассчитать материал к заказу.");return}
+ if(/^(?:нет спасибо|спасибо не надо|не надо|не сейчас|пока не нужно|пока)$/i.test(q)){dlg.starterOffer=false;reply("Конечно, не тороплю. Каталог и расчёт остаются под рукой, когда захотите продолжить.");return}
+ if(/^(?:привет[а-я]*|здравств[а-я]*|добрый (?:день|вечер)|доброе утро|здравия)(?: |$)/.test(q)||/что умеешь|помоги|помощ|как работа|что (?:можешь )?предложить|что посоветуешь|что порекомендуешь|покажи что нибудь|нужна плитка|хочу плитку/.test(q)){
+  if(state.selected.floor||state.selected.wall||state.roomName&&state.shortlist.length){reply("Я рядом. "+(state.roomName?"Продолжим подбор для "+state.roomName+". ":"")+"Можем посмотреть другой оттенок, примерить материал на оставшуюся поверхность или рассчитать количество. Что удобнее?");return}
+  dlg.starterOffer=true;consultStarter("Здравствуйте! Я Мария. Давайте начнём с нескольких коллекций с настоящими фото поверхности. Помогу примерить понравившуюся и рассчитать количество.");return
+ }
+ if(/спасибо|благодар/.test(q)){reply("Пожалуйста! Если захотите, сравним другие коллекции или посчитаем, сколько плитки нужно.");return}
  reply((state.roomName?"Продолжим подбор для "+state.roomName+". ":"")+"Уточните оттенок, коллекцию, артикул или размеры. Пол и стены могу подобрать отдельно.")
 }
 function syncVoiceButton(){ $("toggleVoice").setAttribute("aria-pressed",String(state.voiceEnabled));$("toggleVoice").textContent=state.voiceEnabled?"🔈 Выключить голос":"🔊 Озвучивать ответы" }
