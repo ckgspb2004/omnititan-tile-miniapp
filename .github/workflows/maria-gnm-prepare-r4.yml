@@ -1,0 +1,80 @@
+name: Prepare isolated r4 release candidate
+on:
+  push:
+    branches: [maria-gnm-photo-fit-20261227]
+    paths: ['.github/workflows/maria-gnm-prepare-r4.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: maria-gnm-numeric-rig-development-only
+          run-id: 52126325673
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/rig
+      - uses: actions/download-artifact@v4
+        with:
+          name: maria-local-speech-motion-runtime-dev-only
+          run-id: 52128297261
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/motion
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare and test exact candidate including cache version
+        run: |
+          python -m py_compile tests/maria-gnm-browser/{prepare,stage_integration,integration_qa}.py
+          (cd "$RUNNER_TEMP/motion" && sha256sum -c SHA256SUMS)
+          python -m pip install numpy pillow playwright
+          python -m playwright install --with-deps chromium webkit
+          python tests/maria-gnm-browser/prepare.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/rig" "$RUNNER_TEMP/motion" "$RUNNER_TEMP/asset"
+          python tests/maria-gnm-browser/stage_integration.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/showroom" "$RUNNER_TEMP/asset"
+          python - <<'PY'
+          import pathlib,os
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'showroom'
+          f=p/'maria.html';s=f.read_text()
+          for n in ('maria.css','maria.js'):
+           old=n+'?v=20261227-r2';assert s.count(old)==1;s=s.replace(old,n+'?v=20261227-r4')
+          f.write_text(s)
+          f=p/'index.html';s=f.read_text();assert s.count('maria.html?v=20261227-r3')==2;f.write_text(s.replace('maria.html?v=20261227-r3','maria.html?v=20261227-r4'))
+          PY
+          cp "$RUNNER_TEMP/rig/LICENSE-GNM" "$RUNNER_TEMP/showroom/assets/maria-live/LICENSE-GNM"
+          printf '%s\n' 'Maria live-face module. GNM geometry and Callable Lipsync Apache-2.0; ONNX Runtime MIT. Existing approved synthetic portrait; material reference textures for oral cavity and eyelids. Client-side face rendering; body remains the original still. Voice uses the existing site service and falls back to existing playback if animation cannot load. No external audio model request.' > "$RUNNER_TEMP/showroom/assets/maria-live/NOTICE.txt"
+          node --check "$RUNNER_TEMP/showroom/maria.js"
+          node --input-type=module --check < "$RUNNER_TEMP/showroom/assets/maria-live/live.js"
+          python tests/maria-gnm-browser/integration_qa.py "$RUNNER_TEMP/showroom" "$RUNNER_TEMP/motion/speech-qa.wav" "$RUNNER_TEMP/qa"
+      - uses: actions/checkout@v4
+        with:
+          ref: maria-live-r4-release-20261227
+          path: release-candidate
+          persist-credentials: true
+      - name: Commit only reviewed candidate files to separate branch; never main
+        run: |
+          cd release-candidate
+          test "$(git rev-parse HEAD)" = 340bff925eddfbbd7a447fb9dd0b47232ee67aa5
+          test ! -e assets/maria-live
+          cp "$RUNNER_TEMP/showroom/"{maria.js,maria.css,maria.html,index.html} .
+          cp -r "$RUNNER_TEMP/showroom/assets/maria-live" assets/
+          git add -- maria.js maria.css maria.html index.html assets/maria-live/
+          git diff --cached --name-only | python -c 'import sys; paths=[x.strip() for x in sys.stdin if x.strip()]; assert paths and all(p in {"maria.js","maria.css","maria.html","index.html"} or p.startswith("assets/maria-live/") for p in paths); print("R4_EXACT_SCOPE",len(paths))'
+          test ! -f assets/maria-live/speech-qa.wav
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Candidate r4: verified client-side live Maria face with existing voice fallback"
+          git push origin HEAD:refs/heads/maria-live-r4-release-20261227
+          printf 'R4_RELEASE_CANDIDATE_COMMIT %s\n' "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-r4-candidate-qa-only
+          path: ${{ runner.temp }}/qa/
+          retention-days: 1
+          if-no-files-found: warn
