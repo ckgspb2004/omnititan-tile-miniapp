@@ -2,7 +2,7 @@
 (()=>{
 const $=id=>document.getElementById(id);
 const formatNumber=(n,d=2)=>Number(n||0).toLocaleString("ru-RU",{minimumFractionDigits:d,maximumFractionDigits:d});
-const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floor",selected:{floor:null,wall:null},textures:{floor:null,wall:null},scene:null,sceneSrc:"assets/bathroom-preview.webp",room:null,voiceEnabled:false,voiceOptedOut:false,voiceAbort:null,deviceUtterance:null,deviceWatchdog:0,deviceVoicePreferred:false,localVoicePreferred:true,audio:null,audioSource:null,audioContext:null,voiceRequest:0,lipFrame:0,speaking:false,shortlist:[],roomName:"",lastReply:"",lastAudioResult:"",catalogFocus:null,areaOverrides:{floor:null,wall:null},dialog:{activeSurface:null,shortlistSurface:null,pendingChoice:null,lastProduct:null,awaiting:null,preferences:{floor:{},wall:{}},unassigned:{}}};
+const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floor",selected:{floor:null,wall:null},textures:{floor:null,wall:null},scene:null,sceneSrc:"assets/bathroom-preview.webp",room:null,voiceEnabled:false,voiceOptedOut:false,voiceAbort:null,deviceUtterance:null,deviceWatchdog:0,deviceVoicePreferred:false,localVoicePreferred:true,audio:null,audioSource:null,audioContext:null,voiceRequest:0,lipFrame:0,speaking:false,shortlist:[],roomName:"",lastReply:"",lastSpeech:"",lastAudioResult:"",catalogFocus:null,areaOverrides:{floor:null,wall:null},dialog:{activeSurface:null,shortlistSurface:null,pendingChoice:null,lastProduct:null,awaiting:null,preferences:{floor:{},wall:{}},unassigned:{}}};
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
 const speechPanel=$("mariaPortraitBox"),soundBars=[...document.querySelectorAll("#soundBars i")];
 const imgCache=new Map();
@@ -509,7 +509,7 @@ function showRecommendations(items,intro,target=null,pref={},options={}){
  speak(greeting+"Предлагаю "+shown.join("; ")+". "+warning+question);
  state.catalogFocus=state.shortlist.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();switchTo("catalogSection")
 }
-function reply(text,withVoice=true){state.lastReply=text;appendMessage("maria",text);if(withVoice)speak(text)}
+function reply(text,withVoice=true){state.lastReply=text;state.lastSpeech="";appendMessage("maria",text);if(withVoice)speak(text)}
 function applySpokenDimensions(raw,explicitSurface){
  const s=String(raw).toLowerCase().replace(/,/g,".").replace(/(\d)\s*(?:метров|метра|метр|м)(?=\s|$)/g,"$1");
  const num="(\\d+(?:\\.\\d+)?)",sep="\\s*(?:на|х|×|x|\\*)\\s*";
@@ -857,16 +857,17 @@ function speakDevice(text,id){
  try{sayStatus("Подключаю русский голос устройства…");synth.speak(u);if(valid()&&!state.speaking){state.deviceWatchdog=setTimeout(()=>{if(valid()&&!state.speaking){try{synth.cancel()}catch{}failed()}},4000)};return true}catch{failed();return false}
 }
 try{window.speechSynthesis?.getVoices()}catch{}
-$("retryVoice").addEventListener("click",()=>{state.voiceEnabled=true;state.voiceOptedOut=false;syncVoiceButton();unlockAudio();const text=state.lastReply||"Здравствуйте! Я Мария.";stopSpeech();const id=state.voiceRequest;if(!speakDevice(text,id)){state.deviceVoicePreferred=false;speak(text)}});
+$("retryVoice").addEventListener("click",()=>{state.voiceEnabled=true;state.voiceOptedOut=false;syncVoiceButton();unlockAudio();const text=state.lastSpeech||state.lastReply||"Здравствуйте! Я Мария.";stopSpeech();const id=state.voiceRequest;if(!speakDevice(text,id)){state.deviceVoicePreferred=false;speak(text)}});
 $("localVoice").addEventListener("click",()=>{
  const chosen=!state.localVoicePreferred;
  state.localVoicePreferred=chosen;state.deviceVoicePreferred=false;
  $("localVoice").setAttribute("aria-pressed",String(chosen));
  $("localVoice").textContent=chosen?"Новый голос · включён":"Попробовать новый голос";
- if(chosen){state.voiceEnabled=true;state.voiceOptedOut=false;syncVoiceButton();unlockAudio();speak(state.lastReply||"Здравствуйте! Я Мария. Помогу подобрать плитку для вашего интерьера.")}
+ if(chosen){state.voiceEnabled=true;state.voiceOptedOut=false;syncVoiceButton();unlockAudio();speak(state.lastSpeech||state.lastReply||"Здравствуйте! Я Мария. Помогу подобрать плитку для вашего интерьера.")}
  else stopSpeech()
 });
 async function speak(text){
+ text=prepareTileSpeech(text);state.lastSpeech=text;
  // R11 shortlist rendering deliberately sends written reply and spoken copy separately.
  // Intercept the real spoken copy exactly once instead of interrupting it from reply().
  if(mariaWalkWelcome){
@@ -874,7 +875,6 @@ async function speak(text){
   if(!mariaWalkSeen&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){playMariaWalk(state.voiceEnabled&&text?text:null);return}
  }
  if(!state.voiceEnabled||!text)return;
- text=prepareTileSpeech(text);if(!text)return;
  stopSpeech();const id=state.voiceRequest;unlockAudio();sayStatus("Мария готовит ответ…");
  if(!state.localVoicePreferred&&state.deviceVoicePreferred&&speakDevice(text,id))return;
  const controller=new AbortController();state.voiceAbort=controller;let timer=0;
@@ -933,7 +933,7 @@ async function speak(text){
 $("toggleVoice").addEventListener("click",()=>{
  if(state.speaking){stopSpeech();return}
  state.voiceEnabled=!state.voiceEnabled;state.voiceOptedOut=!state.voiceEnabled;syncVoiceButton();
- if(state.voiceEnabled){unlockAudio();speak(state.lastReply||"Здравствуйте! Я Мария. Помогу подобрать плитку для вашего интерьера.")}else stopSpeech()
+ if(state.voiceEnabled){unlockAudio();speak(state.lastSpeech||state.lastReply||"Здравствуйте! Я Мария. Помогу подобрать плитку для вашего интерьера.")}else stopSpeech()
 });
 $("microphone").addEventListener("click",()=>{
  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
