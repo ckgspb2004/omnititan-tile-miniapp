@@ -1,0 +1,97 @@
+name: Maria r5 first question and voice fallback isolation
+on:
+  push:
+    branches: [maria-first-voice-r5-20261227]
+    paths: ['.github/workflows/maria-r5-voice-qa.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - run: |
+          node --check maria.js
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-r5-http.log 2>&1 &
+          node <<'JS'
+          const {chromium,webkit}=require('playwright');
+          const assert=require('node:assert/strict');
+          async function scenario(engine,name){
+            const browser=await engine.launch({headless:true});
+            try{
+              const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:3});
+              const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+              await page.addInitScript(()=>{
+                window.__spoken=[];
+                Object.defineProperty(window,'SpeechSynthesisUtterance',{configurable:true,value:class{constructor(t){this.text=t}}});
+                Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+                  getVoices:()=>[{name:'Fake local RU fixture',lang:'ru-RU',localService:true}],
+                  speak:u=>{window.__spoken.push(u.text);setTimeout(()=>{u.onstart?.();setTimeout(()=>u.onend?.(),50)},5)},
+                  cancel:()=>{}
+                }});
+              });
+              let remote=0;
+              await page.route('**/api/maria/speech',r=>{remote++;return r.fulfill({status:403,contentType:'application/json',body:'{"error":"fixture only"}'})});
+              const res=await page.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'domcontentloaded'});
+              assert.equal(res.status(),200);
+              await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===193);
+              assert.equal(remote,0);
+              await page.locator('#chatQuestion').fill('Хочу плитку в ванную');
+              await page.locator('#sendQuestion').click();
+              await page.waitForFunction(()=>window.__spoken.length===1);
+              let answer=await page.evaluate(()=>window.mariaApp.state.lastReply);
+              assert(answer && !answer.includes('Не удалось обработать вопрос'),answer);
+              assert.equal(await page.locator('#toggleVoice').getAttribute('aria-pressed'),'true');
+              await page.waitForFunction(()=>document.querySelector('#voiceStatus').textContent.includes('Ответ завершён'));
+              assert.equal(remote,1);
+              await page.locator('#chatQuestion').fill('Привет');
+              await page.locator('#sendQuestion').click();
+              await page.waitForFunction(()=>window.__spoken.length===2);
+              await page.waitForFunction(()=>document.querySelector('#voiceStatus').textContent.includes('Ответ завершён'));
+              assert.equal(remote,1);
+              assert.match(await page.evaluate(()=>window.mariaApp.state.lastReply),/Здравствуйте/);
+              await page.locator('#toggleVoice').click();
+              assert.equal(await page.locator('#toggleVoice').getAttribute('aria-pressed'),'false');
+              await page.locator('#chatQuestion').fill('Спасибо');
+              await page.locator('#sendQuestion').click();
+              await page.waitForTimeout(250);
+              assert.equal(await page.evaluate(()=>window.__spoken.length),2);
+              assert.equal(remote,1);
+              assert.equal(errors.length,0,errors.join('\n'));
+              console.log('R5_OWNER_PHRASE_FIRST_VOICE_403_DEVICE_FALLBACK_MUTE_PASS',name);
+            }finally{await browser.close()}
+          }
+          async function noVoice(){
+            const b=await chromium.launch({headless:true});try{
+              const p=await b.newPage();await p.addInitScript(()=>Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{getVoices:()=>[],cancel:()=>{}}}));
+              await p.route('**/api/maria/speech',r=>r.fulfill({status:502,contentType:'text/plain',body:'fixture only'}));
+              await p.goto('http://127.0.0.1:8765/maria.html');await p.waitForFunction(()=>window.mariaApp?.state?.products?.length===193);
+              await p.locator('#chatQuestion').fill('Привет');await p.locator('#sendQuestion').click();
+              await p.locator('#retryVoice').waitFor({state:'visible'});
+              assert.match(await p.locator('#voiceStatus').innerText(),/Русский голос устройства не найден/);
+              console.log('R5_NO_DEVICE_VOICE_EXPLICIT_RETRY_TEXT_PASS');
+            }finally{await b.close()}
+          }
+          async function serverAudio(){
+            const b=await chromium.launch({headless:true});try{
+              const p=await b.newPage();let calls=0;
+              const rate=22050,n=rate,buf=Buffer.alloc(44+n*2);
+              buf.write('RIFF',0);buf.writeUInt32LE(buf.length-8,4);buf.write('WAVEfmt ',8);buf.writeUInt32LE(16,16);buf.writeUInt16LE(1,20);buf.writeUInt16LE(1,22);buf.writeUInt32LE(rate,24);buf.writeUInt32LE(rate*2,28);buf.writeUInt16LE(2,32);buf.writeUInt16LE(16,34);buf.write('data',36);buf.writeUInt32LE(n*2,40);
+              for(let i=0;i<n;i++)buf.writeInt16LE(Math.round(2000*Math.sin(i*2*Math.PI*170/rate)),44+i*2);
+              await p.route('**/api/maria/speech',r=>{calls++;return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({audio:buf.toString('base64'),mime:'audio/wav',duration:1,cues:Array.from({length:25},(_,i)=>({time:i*.04,open:.4}))})})});
+              await p.goto('http://127.0.0.1:8765/maria.html');await p.waitForFunction(()=>window.mariaApp?.state?.products?.length===193);
+              await p.locator('#chatQuestion').fill('Привет');await p.locator('#sendQuestion').click();
+              await p.waitForFunction(()=>/Мария говорит|Ответ завершён/.test(document.querySelector('#voiceStatus').textContent),{},{timeout:25000});
+              assert.equal(calls,1);
+              assert.equal(await p.evaluate(()=>window.mariaApp.state.deviceVoicePreferred),false);
+              console.log('R5_FIRST_QUESTION_SERVER_AUDIO_FIXTURE_PASS');
+            }finally{await b.close()}
+          }
+          (async()=>{await scenario(chromium,'Chromium');await scenario(webkit,'WebKit');await noVoice();await serverAudio()})().catch(e=>{console.error(e);process.exit(1)});
+          JS
