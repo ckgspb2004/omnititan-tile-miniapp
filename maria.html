@@ -28,7 +28,6 @@
   <div class="assistant-head">
    <div id="portraitStage" class="portrait-stage"><div class="portrait-box" id="mariaPortraitBox">
     <img src="assets/maria-alex-approved-20261227.webp" alt="Мария — виртуальный консультант" id="mariaPortrait" width="720" height="1047">
-    <video id="mariaIntroVideo" playsinline muted preload="none" poster="assets/maria-alex-approved-20261227.webp" data-walk-src="assets/maria-approved-walk-20261227.mp4" aria-label="Записанное видеоприветствие Марии без звука"></video>
     <div class="sound-bars" id="soundBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <button id="avatarPipClose" class="avatar-pip-close" type="button" aria-label="Закрыть маленькое окно Марии" hidden>×</button>
    </div></div>
@@ -93,4 +92,5 @@
  <footer class="footer">OMNITITANALEX · Цифровой помощник. Это виртуальная система подбора, а не живой человек. Ответы доступны текстом и голосом. Видеоразговор в реальном времени ещё не подключён. Данные о цене и наличии не выдумываются.</footer>
 </main>
 <aside class="maria-mobile-dock" id="mariaMobileDock" aria-label="Мария рядом" hidden><span class="maria-dock-face" aria-hidden="true"><img src="assets/maria-alex-approved-20261227.webp" alt="" width="160" height="233"></span><div><strong>Мария</strong><span id="mariaDockContext">Помогу с выбором и расчётом</span></div><button type="button" id="mariaDockAsk" aria-label="Задать вопрос Марии">Спросить</button></aside>
+<section id="mariaWalkOverlay" role="dialog" aria-modal="true" aria-label="Записанное видеоприветствие Марии" hidden><div class="maria-walk-card"><div class="maria-walk-top"><span>Мария · записанная сцена без звука</span><button id="mariaWalkSkip" type="button" class="video-button">Пропустить</button></div><video id="mariaIntroVideo" playsinline muted preload="none" poster="assets/maria-alex-approved-20261227.webp" data-walk-src="assets/maria-approved-walk-20261227.mp4" aria-label="Записанное видеоприветствие Марии без звука"></video><canvas id="mariaRecordedFrames" width="384" height="560" hidden aria-label="Записанные кадры видеоприветствия Марии"></canvas><small>После сцены продолжится живой подбор плитки.</small></div></section>
 </body></html>

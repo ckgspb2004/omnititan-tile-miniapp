@@ -1,0 +1,31 @@
+name: R12 approved recording - actual native and frame fallback with local voice
+on:
+  push:
+    branches: [maria-r12-recorded-fallback-20261227]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test exact approved recorded motion to real consultant speech
+        run: |
+          echo 'e7d444834fb10429f20598d48f41f1d3865f9aca308e0cf7c6a7ee864e9e35f4  assets/maria-approved-walk-20261227.mp4' | sha256sum -c -
+          node --check maria.js
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium webkit
+          python scripts/maria-r12-frame-fallback-proof.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-r12-real-recorded-frames-proof
+          path: r12-approved-proof
+          retention-days: 1
+          if-no-files-found: ignore

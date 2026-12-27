@@ -38,3 +38,9 @@
 #walkStatus[hidden]{display:none!important}#walkStatus{display:block;color:#b7cbdc;font-size:11px;line-height:1.4;margin:5px 0}
 .portrait-box.video-playing #mariaIntroVideo{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;object-position:center!important;background:#182d42;z-index:1}
 .portrait-box.video-playing .sound-bars{display:none!important}
+
+/* Solid viewport video surface independent of the portrait/PiP/live GL tree. */
+#mariaWalkOverlay[hidden]{display:none!important}#mariaWalkOverlay{position:fixed;inset:0;z-index:2000;display:flex;justify-content:center;align-items:center;background:rgba(4,13,24,.96);padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));overflow:hidden}
+.maria-walk-card{display:flex;flex-direction:column;align-items:center;gap:5px;width:min(100%,550px);max-height:100%;color:#eaf3fc}.maria-walk-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;font-size:12px}.maria-walk-top button{white-space:nowrap;min-height:38px}#mariaIntroVideo{display:block;flex:0 1 auto;width:auto;max-width:100%;height:min(calc(100dvh - 85px),660px);max-height:calc(100vh - 85px);aspect-ratio:768/1120;object-fit:contain;object-position:center;background:#102034;border-radius:12px}.maria-walk-card small{font-size:11px;color:#b8ccdd;text-align:center}
+
+#mariaIntroVideo[hidden],#mariaRecordedFrames[hidden]{display:none!important}#mariaRecordedFrames{display:block;flex:0 1 auto;width:auto;max-width:100%;height:min(calc(100dvh - 85px),660px);max-height:calc(100vh - 85px);aspect-ratio:384/560;object-fit:contain;background:#102034;border-radius:12px}

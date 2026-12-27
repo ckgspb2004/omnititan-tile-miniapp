@@ -1,0 +1,141 @@
+{
+  "source_sha256": "e7d444834fb10429f20598d48f41f1d3865f9aca308e0cf7c6a7ee864e9e35f4",
+  "source_bytes": 2906466,
+  "source_fps": 24,
+  "frame_count": 124,
+  "frame_width": 384,
+  "frame_height": 560,
+  "columns": 4,
+  "rows": 2,
+  "audio": false,
+  "sheets": [
+    {
+      "path": "frame-01.webp",
+      "first_frame": 0,
+      "frame_count": 8,
+      "bytes": 160790,
+      "sha256": "c15619081e6a23ace7858bc1b7a869ee494a78ead948a686ce81508867b2103a",
+      "git_blob": "782cfe0e288b671f2cc570eafd5a8389217cb789"
+    },
+    {
+      "path": "frame-02.webp",
+      "first_frame": 8,
+      "frame_count": 8,
+      "bytes": 160084,
+      "sha256": "ad8855e7a6235fc5539327a740378b730c382cec090374940167223c17056505",
+      "git_blob": "78b274a7a9df740ab7d0f72abe998a5d641e507c"
+    },
+    {
+      "path": "frame-03.webp",
+      "first_frame": 16,
+      "frame_count": 8,
+      "bytes": 162184,
+      "sha256": "0eb6d275a7d7c22e7971cfba66cb097b17e480c4217f3cbdc25e04fb49c85bd3",
+      "git_blob": "9818aca34e5ec2a4cbd67a48f882f74cef291ed2"
+    },
+    {
+      "path": "frame-04.webp",
+      "first_frame": 24,
+      "frame_count": 8,
+      "bytes": 160616,
+      "sha256": "fabc58b5a8a89cc97be2a76c066f810a80412a3efa5eaf8d550249ed8628b6e5",
+      "git_blob": "91f83c06586c61b0d43ad00c12985ccc59c0e5a5"
+    },
+    {
+      "path": "frame-05.webp",
+      "first_frame": 32,
+      "frame_count": 8,
+      "bytes": 161134,
+      "sha256": "dda25f600669a531fb590f8f827c9ee1ddd8e24c0e6a272da90360d99c9045de",
+      "git_blob": "f2b1cb9b50008ae36c36226123c9c1e0867111e2"
+    },
+    {
+      "path": "frame-06.webp",
+      "first_frame": 40,
+      "frame_count": 8,
+      "bytes": 161416,
+      "sha256": "68d3088bc455d0b0b6f9e39f1532ef7ff4899c3de0ec0f8ce580390787f1a5a1",
+      "git_blob": "d141198e740cee025ee2da3e203cb32f79796a70"
+    },
+    {
+      "path": "frame-07.webp",
+      "first_frame": 48,
+      "frame_count": 8,
+      "bytes": 161820,
+      "sha256": "13b30a13a6f6ba76408330a3fb3cedd4aac889114f55881c8f76a43ca5d6a270",
+      "git_blob": "dcb5ae6bf7c90f72d71a2bfc5c3e125568a41960"
+    },
+    {
+      "path": "frame-08.webp",
+      "first_frame": 56,
+      "frame_count": 8,
+      "bytes": 163350,
+      "sha256": "6ed03602fe118f722e3542266589b6bacd45e62b06601529b478d529825f3efb",
+      "git_blob": "f12be6c0d727c5818b5c017a5053a81d53b97391"
+    },
+    {
+      "path": "frame-09.webp",
+      "first_frame": 64,
+      "frame_count": 8,
+      "bytes": 165696,
+      "sha256": "55d6abbedd9322979210c832653a72dfda65ef8679775da3cff93d0a400f1ef3",
+      "git_blob": "cc8b56c9c143e2d626a285f1f97fd4573c46a9da"
+    },
+    {
+      "path": "frame-10.webp",
+      "first_frame": 72,
+      "frame_count": 8,
+      "bytes": 163904,
+      "sha256": "3920735ac1a052ab634cd796752d935f50767de5a26291f570ae63f02e37c3c3",
+      "git_blob": "a7bb6bf5ff1a8aeb342cb74a8d5a3fda2fd488ef"
+    },
+    {
+      "path": "frame-11.webp",
+      "first_frame": 80,
+      "frame_count": 8,
+      "bytes": 163074,
+      "sha256": "e05c4036a25787d9e1874c2fd4bf34f5bb906eeac74e7b23ad3a8d5e4289ed1e",
+      "git_blob": "1831561073f8799685eed04d6434140fd6faef80"
+    },
+    {
+      "path": "frame-12.webp",
+      "first_frame": 88,
+      "frame_count": 8,
+      "bytes": 164820,
+      "sha256": "8d3b9385c2d8033079c0b8992fc78b14e840ec2abc1db3f10c176daf1177b1a0",
+      "git_blob": "61cc7747df5b68e646ddde4fe4cc2d0cd31d4da8"
+    },
+    {
+      "path": "frame-13.webp",
+      "first_frame": 96,
+      "frame_count": 8,
+      "bytes": 165140,
+      "sha256": "b7ce94734db8ba2f01875ae7425651714362ea584556c117d8311880df5f8df1",
+      "git_blob": "a539b9c011c27841108b9f545bcdf2a660560f61"
+    },
+    {
+      "path": "frame-14.webp",
+      "first_frame": 104,
+      "frame_count": 8,
+      "bytes": 168414,
+      "sha256": "607416234096e4bcf7e6cdf7d7564d62227137f4bc2a88ad570dd2dfd9252126",
+      "git_blob": "70ea79a0d4e03a116b8e3c3cc4a04a12af0e4ad4"
+    },
+    {
+      "path": "frame-15.webp",
+      "first_frame": 112,
+      "frame_count": 8,
+      "bytes": 168108,
+      "sha256": "84d814a5f64f1d6dfb7fa1502c67af62210c740e9f136e318e6acb7a1f9b8b0d",
+      "git_blob": "f176ec07a1bdef6442aae2bad9bcc92af4beed75"
+    },
+    {
+      "path": "frame-16.webp",
+      "first_frame": 120,
+      "frame_count": 4,
+      "bytes": 83594,
+      "sha256": "d4cc8de7b0a5aa785ea846d2ed43c091bc16c103f5a6e6ebbcdb6a2dab301744",
+      "git_blob": "d9ea6e62c71cf8ce6a58f2363bc9dc46767f70e4"
+    }
+  ]
+}
