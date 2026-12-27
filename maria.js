@@ -2,16 +2,62 @@
 (()=>{
 const $=id=>document.getElementById(id);
 const formatNumber=(n,d=2)=>Number(n||0).toLocaleString("ru-RU",{minimumFractionDigits:d,maximumFractionDigits:d});
-const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floor",selected:{floor:null,wall:null},textures:{floor:null,wall:null},scene:null,sceneSrc:"assets/bathroom-preview.webp",room:null,voiceEnabled:false,voiceOptedOut:false,voiceAbort:null,deviceUtterance:null,deviceWatchdog:0,deviceVoicePreferred:false,localVoicePreferred:true,audio:null,audioSource:null,audioContext:null,voiceRequest:0,lipFrame:0,speaking:false,shortlist:[],roomName:"",lastReply:"",lastAudioResult:"",catalogFocus:null,areaOverrides:{floor:null,wall:null},dialog:{activeSurface:null,shortlistSurface:null,pendingChoice:null,lastProduct:null,awaiting:null,preferences:{floor:{},wall:{}},unassigned:{}}};
+const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floor",selected:{floor:null,wall:null},textures:{floor:null,wall:null},scene:null,sceneSrc:"assets/bathroom-preview.webp",room:null,voiceEnabled:false,voiceOptedOut:false,voiceAbort:null,deviceUtterance:null,deviceWatchdog:0,deviceVoicePreferred:false,localVoicePreferred:true,audio:null,audioSource:null,audioContext:null,voiceRequest:0,lipFrame:0,speaking:false,shortlist:[],roomName:"",lastReply:"",lastSpeech:"",lastAudioResult:"",catalogFocus:null,areaOverrides:{floor:null,wall:null},dialog:{activeSurface:null,shortlistSurface:null,pendingChoice:null,lastProduct:null,awaiting:null,preferences:{floor:{},wall:{}},unassigned:{}}};
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
 const speechPanel=$("mariaPortraitBox"),soundBars=[...document.querySelectorAll("#soundBars i")];
 const imgCache=new Map();
-const UI_BUILD="20261227-walk-r1";
+const UI_BUILD="20261227-dimensions-r1";
 const norm=s=>String(s||"").toLocaleLowerCase("ru").replaceAll("ё","е").replace(/(\d)\s*[×хx]\s*(?=\d)/gi,"$1x").replace(/[^а-яa-z0-9]+/g," ").trim();
 const translit={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"ch",щ:"sch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya"};
 const latin=s=>norm(s).replace(/[а-я]/g,c=>translit[c]||c);
 const productKey=p=>p.brand+"|"+p.name;
 const parseFormat=p=>{const m=String(p?.format||"").match(/(\d{2,4})\s*[×xх*]\s*(\d{2,4})/i);return m?{a:+m[1],b:+m[2]}:null};
+// Speech only: do not alter catalogue strings, SKU, calculation, or user answers.
+// TTS engines treat the Latin/Cyrillic dimension separator inconsistently; feed
+// explicit Russian words for tile sizes, and leave room areas and prices alone.
+function russianTileNumber(n){
+ const ones=["","один","два","три","четыре","пять","шесть","семь","восемь","девять"];
+ const teens=["десять","одиннадцать","двенадцать","тринадцать","четырнадцать","пятнадцать","шестнадцать","семнадцать","восемнадцать","девятнадцать"];
+ const tens=["","","двадцать","тридцать","сорок","пятьдесят","шестьдесят","семьдесят","восемьдесят","девяносто"];
+ const hundreds=["","сто","двести","триста","четыреста","пятьсот","шестьсот","семьсот","восемьсот","девятьсот"];
+ const thousands=["","тысяча","две тысячи","три тысячи","четыре тысячи"];
+ if(!Number.isInteger(n)||n<1||n>4999)return String(n);
+ const result=[thousands[Math.floor(n/1000)]||"",hundreds[Math.floor(n%1000/100)]];
+ const r=n%100;if(r>=10&&r<20)result.push(teens[r-10]);else result.push(tens[Math.floor(r/10)],ones[r%10]);
+ return result.filter(Boolean).join(" ");
+}
+function millimetreWord(n){const a=n%100,b=n%10;return a>=11&&a<=14?"миллиметров":b===1?"миллиметр":b>=2&&b<=4?"миллиметра":"миллиметров"}
+function normalizeTileSpeech(text){
+ const dim=/(^|[^0-9A-Za-zА-Яа-яЁё.,×])((?:[1-4][ \u00a0\u202f]\d{3}|[1-9]\d{2,3}))[ \t\u00a0\u202f]*[×xхXХ][ \t\u00a0\u202f]*((?:[1-4][ \u00a0\u202f]\d{3}|[1-9]\d{2,3}))(?:[ \t\u00a0\u202f]*[×xхXХ][ \t\u00a0\u202f]*(\d{1,3}))?(?:[ \t\u00a0\u202f]*(миллиметр(?:а|ов)?|мм|mm))?(?![0-9A-Za-zА-Яа-яЁё²³]|[.,]\d|[ \t\u00a0\u202f]*[×xхXХ][ \t\u00a0\u202f]*\d)/giu;
+ return String(text||"").replace(dim,(match,lead,a,b,c,unit,offset,whole)=>{
+  const x=Number(a.replace(/\s/g,"")),y=Number(b.replace(/\s/g,"")),z=c?Number(c):null;
+  if(x<100||x>4000||y<100||y>4000||z!==null&&(z<1||z>100))return match;
+  if(/\d\s*[×xхXХ]\s*$/u.test(whole.slice(0,offset+lead.length)))return match;
+  const tail=whole.slice(offset+match.length);
+  // The abbreviated or explicit units below cannot describe a tile dimension.
+  // Keep source text untouched rather than reinterpret a room, money or quantity.
+  if(!unit&&/^\s*(?:мм(?:²|³|2|3)|квадрат[а-я]*|см|cm|м(?:²|³|2|3)?|m(?:²|³|2|3)?|руб(?:лей|ля|ль)?|₽|шт|уп(?:ак|аковок)?|%)(?=$|[^0-9A-Za-zА-Яа-яЁё])/iu.test(tail))return match;
+  return lead+russianTileNumber(x)+" на "+russianTileNumber(y)+" "+millimetreWord(y)+(z===null?"":", толщиной "+russianTileNumber(z)+" "+millimetreWord(z));
+ });
+}
+function prepareTileSpeech(text){
+ const normalized=normalizeTileSpeech(text).replace(/\n/g,". ").trim();
+ if(normalized.length<=500)return normalized;
+ // Avoid cutting a number/dimension in the middle. When long, stop at a whole
+ // sentence (a shortlist is already spoken in compact form below).
+ const head=normalized.slice(0,500),sentence=Math.max(head.lastIndexOf(". "),head.lastIndexOf("! "),head.lastIndexOf("? "));
+ if(sentence>=120)return head.slice(0,sentence+1);
+ const cut=head.lastIndexOf(" ");return cut>0?head.slice(0,cut):head;
+}
+function spokenProductName(p){
+ const label=String(p?.name||"");
+ // In a brief spoken recommendation the alphanumeric article is not a size.
+ // The complete unmodified article remains visible on every card and in text.
+ const without=label.replace(/\s+[A-ZА-ЯЁ]{1,6}\d{1,8}[A-ZА-ЯЁ0-9-]*$/u,"").trim();
+ return without||label;
+}
+function spokenProductSize(p){return p?.format?spokenProductName(p)+", "+p.format:spokenProductName(p)}
+// End speech-only normalization.
 function sayStatus(text){$("voiceStatus").textContent=text}
 let avatarInView=true,avatarPipDismissed=false,avatarTalking=false;
 let mariaWalkActive=false,mariaWalkSeen=false,mariaWalkWelcome=false,mariaWalkPendingSpeech=null,mariaWalkTimer=0,mariaWalkGeneration=0,mariaWalkFrameRequest=0,mariaWalkFrameMode=false;
@@ -136,7 +182,7 @@ function selectTile(p,surface){
  switchSurface(surface);switchTo("roomSection");
  calculate();
  reply("Выбрала "+p.brand+" «"+p.name+"» для "+(surface==="floor"?"пола":"стен")+". "+(p.surface_photo?"Применяю отдельную фотографию поверхности из галереи товара.":"Фотография поверхности пока не подтверждена: интерьерное фото не накладываю.")+" Можем подобрать вторую поверхность или перейти к расчёту.",false);
- speak("Выбрала "+p.name+" для "+(surface==="floor"?"пола":"стен")+". Можем подобрать вторую поверхность или рассчитать количество.")
+ speak("Выбрала "+spokenProductSize(p)+" для "+(surface==="floor"?"пола":"стен")+". Можем подобрать вторую поверхность или рассчитать количество.")
 }
 // Preset-specific calibrated geometry; arbitrary photos require owner-marked corners.
 let roomLoadId=0,manualGeometry={floor:[],wall:[]},calibration=null;
@@ -456,14 +502,15 @@ function showRecommendations(items,intro,target=null,pref={},options={}){
  const names=state.shortlist.map((p,i)=>(i+1)+". "+p.brand+" · "+p.name+" ("+(p.format||"формат уточняется")+")");
  const warning=recommendationContext(target,pref,options.starter);
  const next=target?"Какой вариант примерим "+surfaceAction(target)+"? Можно назвать номер или попросить другой оттенок.":"Что подбираем сначала: пол или стены? Можно выбрать номер либо назвать комнату, оттенок и размер.";
- const shown=state.shortlist.slice(0,3).map(p=>p.name);
+ const shown=state.shortlist.slice(0,3).map(spokenProductSize);
  reply(intro+"\n"+names.join("\n")+(warning?"\n"+warning.trim():"")+"\n"+next,false);
- // Speak real product names as well as a useful next step; don't read the whole
- // list if five long imported names would exceed the local speech limit.
- speak((intro+" Например: "+shown.join("; ")+". "+warning+next).slice(0,485));
+ // Explicitly pronounce the format, not the digits embedded in an article.
+ const greeting=/^Здравствуйте/i.test(intro)?"Здравствуйте! Я Мария. ":"";
+ const question=target?"Какой вариант примерим "+surfaceAction(target)+"?":"Что подбираем сначала: пол или стены?";
+ speak(greeting+"Предлагаю "+shown.join("; ")+". "+warning+question);
  state.catalogFocus=state.shortlist.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();switchTo("catalogSection")
 }
-function reply(text,withVoice=true){state.lastReply=text;appendMessage("maria",text);if(withVoice)speak(text.replace(/\n/g,". ").slice(0,490))}
+function reply(text,withVoice=true){state.lastReply=text;state.lastSpeech="";appendMessage("maria",text);if(withVoice)speak(text)}
 function applySpokenDimensions(raw,explicitSurface){
  const s=String(raw).toLowerCase().replace(/,/g,".").replace(/(\d)\s*(?:метров|метра|метр|м)(?=\s|$)/g,"$1");
  const num="(\\d+(?:\\.\\d+)?)",sep="\\s*(?:на|х|×|x|\\*)\\s*";
@@ -802,7 +849,7 @@ function deviceRussianVoice(){try{return (window.speechSynthesis?.getVoices()||[
 function speakDevice(text,id){
  const voice=deviceRussianVoice(),synth=window.speechSynthesis,U=window.SpeechSynthesisUtterance;
  if(!voice||!synth||!U||id!==state.voiceRequest||!state.voiceEnabled)return false;
- const u=new U(String(text).slice(0,500));u.voice=voice;u.lang=voice.lang;u.rate=.94;state.deviceUtterance=u;
+ const u=new U(prepareTileSpeech(text));u.voice=voice;u.lang=voice.lang;u.rate=.94;state.deviceUtterance=u;
  const valid=()=>id===state.voiceRequest&&state.deviceUtterance===u;
  const failed=()=>{if(!valid())return;clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0;state.deviceUtterance=null;state.speaking=false;$("retryVoice").hidden=false;sayStatus("Не удалось включить голос устройства. Нажмите «Повторить звук».")};
  u.onstart=()=>{if(valid()){clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0;state.speaking=true;setAvatarStatus("Голос устройства · без мимики");sayStatus("Мария говорит голосом устройства")}};
@@ -811,16 +858,17 @@ function speakDevice(text,id){
  try{sayStatus("Подключаю русский голос устройства…");synth.speak(u);if(valid()&&!state.speaking){state.deviceWatchdog=setTimeout(()=>{if(valid()&&!state.speaking){try{synth.cancel()}catch{}failed()}},4000)};return true}catch{failed();return false}
 }
 try{window.speechSynthesis?.getVoices()}catch{}
-$("retryVoice").addEventListener("click",()=>{state.voiceEnabled=true;state.voiceOptedOut=false;syncVoiceButton();unlockAudio();const text=state.lastReply||"Здравствуйте! Я Мария.";stopSpeech();const id=state.voiceRequest;if(!speakDevice(text,id)){state.deviceVoicePreferred=false;speak(text)}});
+$("retryVoice").addEventListener("click",()=>{state.voiceEnabled=true;state.voiceOptedOut=false;syncVoiceButton();unlockAudio();const text=state.lastSpeech||state.lastReply||"Здравствуйте! Я Мария.";stopSpeech();const id=state.voiceRequest;if(!speakDevice(text,id)){state.deviceVoicePreferred=false;speak(text)}});
 $("localVoice").addEventListener("click",()=>{
  const chosen=!state.localVoicePreferred;
  state.localVoicePreferred=chosen;state.deviceVoicePreferred=false;
  $("localVoice").setAttribute("aria-pressed",String(chosen));
  $("localVoice").textContent=chosen?"Новый голос · включён":"Попробовать новый голос";
- if(chosen){state.voiceEnabled=true;state.voiceOptedOut=false;syncVoiceButton();unlockAudio();speak(state.lastReply||"Здравствуйте! Я Мария. Помогу подобрать плитку для вашего интерьера.")}
+ if(chosen){state.voiceEnabled=true;state.voiceOptedOut=false;syncVoiceButton();unlockAudio();speak(state.lastSpeech||state.lastReply||"Здравствуйте! Я Мария. Помогу подобрать плитку для вашего интерьера.")}
  else stopSpeech()
 });
 async function speak(text){
+ text=prepareTileSpeech(text);state.lastSpeech=text;
  // R11 shortlist rendering deliberately sends written reply and spoken copy separately.
  // Intercept the real spoken copy exactly once instead of interrupting it from reply().
  if(mariaWalkWelcome){
@@ -886,7 +934,7 @@ async function speak(text){
 $("toggleVoice").addEventListener("click",()=>{
  if(state.speaking){stopSpeech();return}
  state.voiceEnabled=!state.voiceEnabled;state.voiceOptedOut=!state.voiceEnabled;syncVoiceButton();
- if(state.voiceEnabled){unlockAudio();speak(state.lastReply||"Здравствуйте! Я Мария. Помогу подобрать плитку для вашего интерьера.")}else stopSpeech()
+ if(state.voiceEnabled){unlockAudio();speak(state.lastSpeech||state.lastReply||"Здравствуйте! Я Мария. Помогу подобрать плитку для вашего интерьера.")}else stopSpeech()
 });
 $("microphone").addEventListener("click",()=>{
  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
