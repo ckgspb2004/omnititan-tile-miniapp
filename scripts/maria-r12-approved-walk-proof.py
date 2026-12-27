@@ -4,7 +4,22 @@ from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from functools import partial
 from threading import Thread
 from playwright.sync_api import sync_playwright
-handler=partial(SimpleHTTPRequestHandler,directory=os.environ["GITHUB_WORKSPACE"])
+class RangeHandler(SimpleHTTPRequestHandler):
+ def do_GET(self):
+  if self.path.split("?")[0]=="/assets/maria-approved-walk-20261227.mp4":
+   raw=Path(self.translate_path(self.path)).read_bytes()
+   n=len(raw);rg=self.headers.get("Range")
+   start=0;end=n-1
+   if rg and rg.startswith("bytes="):
+    a,b=rg[6:].split("-",1);start=int(a) if a else max(0,n-int(b));end=min(n-1,int(b)) if a and b else n-1
+    self.send_response(206);self.send_header("Content-Range",f"bytes {start}-{end}/{n}")
+   else:self.send_response(200)
+   self.send_header("Accept-Ranges","bytes");self.send_header("Content-Type","video/mp4");self.send_header("Content-Length",str(end-start+1));self.end_headers()
+   try:self.wfile.write(raw[start:end+1])
+   except (BrokenPipeError,ConnectionResetError):pass
+   return
+  return super().do_GET()
+handler=partial(RangeHandler,directory=os.environ["GITHUB_WORKSPACE"])
 server=ThreadingHTTPServer(("127.0.0.1",0),handler)
 Thread(target=server.serve_forever,daemon=True).start()
 origin=f"http://127.0.0.1:{server.server_port}"
@@ -71,7 +86,7 @@ with sync_playwright() as pw:
    print("APPROVED_EXACT_WALK_ACTUAL_BROWSER_LOCAL_VOICE_CATALOG_PASS",engine,json.dumps({"approved_sha256":"e7d444834fb10429f20598d48f41f1d3865f9aca308e0cf7c6a7ee864e9e35f4","media":media,"actual_local_voice_signals":first,"shortlist":p.evaluate("window.mariaApp.state.shortlist.length"),"explicit_motion_command":True,"no_external":True}),flush=True)
   except Exception:
    p.screenshot(path=str(out/f"{engine}-failure.png"))
-   print("R12_APPROVED_DIAGNOSTIC",engine,p.evaluate("({walk:document.querySelector('#walkStatus').textContent,status:document.querySelector('#voiceStatus').textContent,avatar:document.querySelector('#avatarStatus').textContent,box:document.querySelector('#mariaPortraitBox').className,current:document.querySelector('#mariaIntroVideo').currentTime,src:document.querySelector('#mariaIntroVideo').getAttribute('src'),voice:window.mariaLocalVoiceDiagnostics||null,stats:window.mariaLiveDiagnostics?.stats||null,shortlist:window.mariaApp.state.shortlist.length})"),ext,tts,err,flush=True)
+   print("R12_APPROVED_DIAGNOSTIC",engine,p.evaluate("({walk:document.querySelector('#walkStatus').textContent,status:document.querySelector('#voiceStatus').textContent,avatar:document.querySelector('#avatarStatus').textContent,box:document.querySelector('#mariaPortraitBox').className,media:(()=>{let v=document.querySelector('#mariaIntroVideo');return {current:v.currentTime,ready:v.readyState,network:v.networkState,paused:v.paused,ended:v.ended,error:v.error?.message,buffered:Array.from({length:v.buffered.length},(_,i)=>[v.buffered.start(i),v.buffered.end(i)]),rect:v.getBoundingClientRect().toJSON()}})(),src:document.querySelector('#mariaIntroVideo').getAttribute('src'),voice:window.mariaLocalVoiceDiagnostics||null,stats:window.mariaLiveDiagnostics?.stats||null,shortlist:window.mariaApp.state.shortlist.length})"),ext,tts,err,flush=True)
    raise
   finally:c.close();b.close()
 server.shutdown()
