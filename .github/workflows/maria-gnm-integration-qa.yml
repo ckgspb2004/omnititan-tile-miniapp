@@ -1,0 +1,50 @@
+name: Maria existing showroom live-avatar integration QA
+on:
+  push:
+    branches: [maria-gnm-photo-fit-20261227]
+    paths: ['.github/workflows/maria-gnm-integration-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: maria-gnm-numeric-rig-development-only
+          run-id: 52126325673
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/rig
+      - uses: actions/download-artifact@v4
+        with:
+          name: maria-local-speech-motion-runtime-dev-only
+          run-id: 52128297261
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/motion
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile harness, verify exact motion artifact and stage isolated r3
+        run: |
+          python -m py_compile tests/maria-gnm-browser/{prepare,stage_integration,integration_qa}.py
+          (cd "$RUNNER_TEMP/motion" && sha256sum -c SHA256SUMS)
+          python -m pip install numpy pillow playwright
+          python -m playwright install --with-deps chromium webkit
+          python tests/maria-gnm-browser/prepare.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/rig" "$RUNNER_TEMP/motion" "$RUNNER_TEMP/asset"
+          python tests/maria-gnm-browser/stage_integration.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/showroom" "$RUNNER_TEMP/asset"
+          node --check "$RUNNER_TEMP/showroom/maria.js"
+          node --input-type=module --check < "$RUNNER_TEMP/showroom/assets/maria-live/live.js"
+      - name: Test actual existing showroom with local voice fixture, stop, fallback, catalog
+        run: python tests/maria-gnm-browser/integration_qa.py "$RUNNER_TEMP/showroom" "$RUNNER_TEMP/motion/speech-qa.wav" "$RUNNER_TEMP/qa"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-integrated-development-qa-only
+          path: ${{ runner.temp }}/qa/
+          retention-days: 1
+          if-no-files-found: warn
