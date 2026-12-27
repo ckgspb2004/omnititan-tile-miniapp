@@ -132,11 +132,11 @@ jobs:
           origin=f"http://127.0.0.1:{server.server_port}"
           rows=[]
           with sync_playwright() as pw:
-              for engine in ("chromium","webkit"):
+              for engine in ("webkit","chromium"):
                   browser=getattr(pw,engine).launch()
-                  options={"viewport":{"width":390,"height":844},"device_scale_factor":2,"has_touch":True,"is_mobile":True} if engine=="webkit" else {}
+                  options={"viewport":{"width":390,"height":844},"device_scale_factor":3,"has_touch":True,"is_mobile":True} if engine=="webkit" else {}
                   context=browser.new_context(**options)
-                  external=[];errors=[];voice_requests=[]
+                  external=[];errors=[];voice_requests=[];console=[]
                   def route(r):
                       url=r.request.url
                       if url.startswith(origin+"/"):r.continue_()
@@ -145,7 +145,7 @@ jobs:
                       else:
                           external.append(url);r.abort()
                   context.route("**/*",route)
-                  page=context.new_page();page.on("pageerror",lambda e:errors.append(str(e)))
+                  page=context.new_page();page.on("pageerror",lambda e:errors.append(str(e)));page.on("console",lambda m:console.append(m.text[:300]) if m.type in ("error","warning") else None)
                   page.goto(origin+"/maria.html?v=20261227-local-r1",wait_until="domcontentloaded")
                   page.wait_for_function("document.querySelector('#catalogCountTop').textContent.startsWith('193')",timeout=45000)
                   assert page.locator("#localVoice").get_attribute("aria-pressed")=="true"
@@ -154,7 +154,13 @@ jobs:
                   start=time.perf_counter()
                   page.locator("#chatQuestion").fill("Здравствуйте!")
                   page.locator("#sendQuestion").click()
-                  page.wait_for_function("window.mariaLocalVoiceDiagnostics?.samples > 24000 && window.mariaLiveDiagnostics?.stats.audioFrames > 5",timeout=65000)
+                  try:
+                      page.wait_for_function("window.mariaLocalVoiceDiagnostics?.samples > 24000 && window.mariaLiveDiagnostics?.stats.audioFrames > 5 && window.mariaLiveDiagnostics?.stats.jawMax > 0.015",timeout=48000)
+                  except Exception:
+                      details=page.evaluate("""({voice:window.mariaLocalVoiceDiagnostics||null,avatarDiag:window.mariaLiveDiagnostics?.stats||null,avatarLastError:window.mariaAvatarLastError||null,avatar:document.querySelector('#avatarStatus').textContent,status:document.querySelector('#voiceStatus').textContent,canvas:document.querySelector('#mariaLiveCanvas')?.dataset.live||null,audioContext:window.mariaApp.state.audioContext?.state||null,audioWorklet:!!window.mariaApp.state.audioContext?.audioWorklet})""")
+                      print("LOCAL_VOICE_INTEGRATION_DIAGNOSTIC",engine,json.dumps(details,ensure_ascii=False), "EXTERNAL",external,"FALLBACK",voice_requests,"PAGEERROR",errors,"CONSOLE",console[-20:],flush=True)
+                      page.screenshot(path=str(qa/f"diagnostic-{engine}.png"))
+                      raise
                   elapsed=time.perf_counter()-start
                   got=page.evaluate("({voice:window.mariaLocalVoiceDiagnostics,frames:window.mariaLiveDiagnostics.stats.audioFrames,jaw:window.mariaLiveDiagnostics.stats.jawMax,avatar:document.querySelector('#avatarStatus').textContent,status:document.querySelector('#voiceStatus').textContent})")
                   assert got["voice"]["engine"]=="tiny-voca-ru" and got["voice"]["sampleRate"]==24000
