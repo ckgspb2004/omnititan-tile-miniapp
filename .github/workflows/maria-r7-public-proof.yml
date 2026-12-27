@@ -1,0 +1,138 @@
+name: Public actual Maria r7 local-voice deployment proof
+on:
+  push:
+    branches: [maria-local-voice-r7-public-proof-20261227]
+    paths: ['.github/workflows/maria-r7-public-proof.yml']
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify deployed r7 assets and actual mobile WebKit waveform/face
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install playwright
+          python -m playwright install --with-deps webkit
+          mkdir -p public-r7-proof
+          cat > "$RUNNER_TEMP/public-r7.py" <<'PY'
+          import json,hashlib,time,urllib.request,urllib.parse
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          from concurrent.futures import ThreadPoolExecutor
+          base_dirs=[
+            ("github","https://ckgspb2004.github.io/omnititan-tile-miniapp/"),
+            ("ageart","https://ageart.com.ru/omnititan-showroom/")
+          ]
+          paths=[
+            ("maria.html","?v=20261227-local-r1"),
+            ("maria.js","?v=20261227-local-r1"),
+            ("index.html",""),
+            ("assets/maria-voice/voice-local.js","?v=20261227-local-r1"),
+            ("assets/maria-voice/worker.js","?v=20261227-local-r1"),
+            ("assets/maria-voice/assets/config.json","?v=maria-local-r1"),
+            ("assets/maria-voice/assets/model.onnx","?v=maria-local-r1"),
+            ("assets/maria-voice/assets/omograph.onnx","?v=maria-local-r1"),
+            ("assets/maria-voice/assets/phonemizer.zip","?v=maria-local-r1"),
+            ("assets/maria-voice/vendor/pyodide/pyodide.asm.wasm",""),
+            ("assets/maria-voice/vendor/ort/ort-wasm-simd-threaded.wasm",""),
+          ]
+          out=Path("public-r7-proof")
+          def static(pair):
+              label,base=pair
+              static_rows=[]
+              for path,query in paths:
+                  expected=Path(path).read_bytes()
+                  t=time.perf_counter()
+                  try:
+                      req=urllib.request.Request(base+path+query,headers={"Accept-Encoding":"identity","Cache-Control":"no-cache"})
+                      with urllib.request.urlopen(req,timeout=35) as res:
+                          data=res.read(len(expected)+1)
+                          final=res.geturl();status=res.status
+                      sha=hashlib.sha256(data).hexdigest();matches=data==expected
+                      row={"path":path,"status":status,"exact":matches,"bytes":len(data),"sha256":sha,"seconds":round(time.perf_counter()-t,3),"final":final}
+                  except Exception as e:
+                      row={"path":path,"exact":False,"error":type(e).__name__,"detail":str(e)[:180]}
+                  static_rows.append(row)
+                  print("PUBLIC_R7_STATIC",label,json.dumps(row,ensure_ascii=False),flush=True)
+              return label,static_rows
+          with ThreadPoolExecutor(max_workers=2) as pool:
+              static_results=dict(pool.map(static,base_dirs))
+          (out/"static-results.json").write_text(json.dumps(static_results,ensure_ascii=False,indent=2))
+          results={}
+          with sync_playwright() as pw:
+              for label,base in base_dirs:
+                  if not all(r.get("exact") and r.get("status")==200 for r in static_results[label]):
+                      results[label]={"status":"static_not_exact"};continue
+                  browser=pw.webkit.launch(headless=True)
+                  context=browser.new_context(viewport={"width":390,"height":844},device_scale_factor=3,has_touch=True,is_mobile=True)
+                  origin=urllib.parse.urlsplit(base);origin=f"{origin.scheme}://{origin.netloc}"
+                  external=[];server_tts=[];errors=[];console=[];failures=[]
+                  def route(r):
+                      url=r.request.url
+                      if "/api/maria/speech" in urllib.parse.urlsplit(url).path:
+                          # Never invoke actual server synthesis during this r7 local proof.
+                          server_tts.append(url);r.abort()
+                      elif url.startswith(origin+"/") or url.startswith("blob:"+origin+"/"):r.continue_()
+                      else:external.append(url);r.abort()
+                  context.route("**/*",route)
+                  page=context.new_page()
+                  page.on("pageerror",lambda e:errors.append(str(e)))
+                  page.on("console",lambda m:console.append(m.text[:280]) if m.type in ("error","warning") else None)
+                  page.on("requestfailed",lambda r:failures.append({"url":r.url[:200],"failure":str(r.failure)[:120]}))
+                  try:
+                      page.goto(base+"maria.html?v=20261227-local-r1",wait_until="domcontentloaded",timeout=45000)
+                      page.wait_for_function("document.querySelector('#catalogCountTop').textContent.startsWith('193')",timeout=45000)
+                      assert page.locator("#localVoice").get_attribute("aria-pressed")=="true"
+                      assert page.evaluate("typeof window.mariaLocalVoiceDiagnostics")=="undefined"
+                      start=time.perf_counter()
+                      page.locator("#chatQuestion").fill("Здравствуйте!")
+                      page.locator("#sendQuestion").click()
+                      page.wait_for_function("window.mariaLocalVoiceDiagnostics?.samples > 24000 && window.mariaLiveDiagnostics?.stats.audioFrames > 5 && window.mariaLiveDiagnostics?.stats.jawMax > .015",timeout=65000)
+                      elapsed=time.perf_counter()-start
+                      got=page.evaluate("({voice:window.mariaLocalVoiceDiagnostics,frames:window.mariaLiveDiagnostics.stats.audioFrames,jaw:window.mariaLiveDiagnostics.stats.jawMax,avatar:document.querySelector('#avatarStatus').textContent,status:document.querySelector('#voiceStatus').textContent,canvas:document.querySelector('#mariaLiveCanvas')?.dataset.live})")
+                      assert got["voice"]["engine"]=="tiny-voca-ru" and got["voice"]["modelRevision"]=="406538817cc365e55b6571c12b81ca74e4cb878c" and got["voice"]["sampleRate"]==24000
+                      assert got["frames"]>5 and got["jaw"]>.015 and "новым голосом" in got["status"] and got["canvas"]=="speaking",got
+                      assert not server_tts and not external and not errors,(server_tts,external,errors)
+                      page.screenshot(path=str(out/f"r7-{label}-mobile-face.png"))
+                      page.locator("#toggleVoice").click()
+                      page.wait_for_function("document.querySelector('#voiceStatus').textContent.includes('остановлена')",timeout=4000)
+                      before=page.evaluate("window.mariaLiveDiagnostics.stats.audioFrames")
+                      page.wait_for_timeout(300)
+                      assert page.evaluate("window.mariaLiveDiagnostics.stats.audioFrames")==before
+                      page.locator("#catalogSearch").fill("Медан")
+                      page.wait_for_function("window.mariaApp.state.filtered.length===2 && document.querySelectorAll('#products .tile-card').length===2",timeout=10000)
+                      got.update({"result":"pass","browser":"webkit-mobile","elapsed":elapsed,"external":external,"server_tts":server_tts,"pageerrors":errors,"failed":failures,"stopFrames":before})
+                      results[label]=got
+                      print("PUBLIC_R7_ACTUAL_LOCAL_VOICE_FACE_PASS",label,json.dumps(got,ensure_ascii=False),flush=True)
+                  except Exception as e:
+                      try:
+                          state=page.evaluate("""({voice:window.mariaLocalVoiceDiagnostics||null,avatarDiag:window.mariaLiveDiagnostics?.stats||null,lastError:window.mariaAvatarLastError||null,avatar:document.querySelector('#avatarStatus')?.textContent||null,status:document.querySelector('#voiceStatus')?.textContent||null,canvas:document.querySelector('#mariaLiveCanvas')?.dataset.live||null})""")
+                          page.screenshot(path=str(out/f"r7-{label}-diagnosis.png"))
+                      except Exception:state={}
+                      row={"result":"not_verified","error":type(e).__name__,"detail":str(e)[:500],"state":state,"external":external,"server_tts_blocked":server_tts,"pageerrors":errors,"console":console[-10:],"failed":failures[-10:]}
+                      results[label]=row
+                      print("PUBLIC_R7_NOT_VERIFIED",label,json.dumps(row,ensure_ascii=False),flush=True)
+                  finally:
+                      context.close();browser.close()
+                  (out/"browser-results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2))
+          (out/"browser-results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2))
+          assert results.get("github",{}).get("result")=="pass",results
+          assert results.get("ageart",{}).get("result")=="pass",results
+          PY
+          python "$RUNNER_TEMP/public-r7.py"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-r7-public-mobile-proof
+          path: public-r7-proof
+          retention-days: 1
+          if-no-files-found: error
