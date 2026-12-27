@@ -38,19 +38,21 @@ jobs:
                   x=(slot%4)*384;y=(slot//4)*560
                   frames.append(atlas.crop((x,y,x+384,y+560)))
           assert len(frames)==124
+          source_hashes=[hashlib.sha256(f.tobytes()).hexdigest() for f in frames]
+          frames=[f.resize((192,280),Image.Resampling.LANCZOS) for f in frames]
           duration=[round((i+1)*1000/24)-round(i*1000/24) for i in range(124)]
-          frames[0].save(target,format="WEBP",save_all=True,append_images=frames[1:],duration=duration,loop=0,lossless=True,method=5,exact=True)
-          decoded=Image.open(target);assert decoded.n_frames==124 and decoded.size==(384,560) and decoded.info.get("loop")==0
+          frames[0].save(target,format="WEBP",save_all=True,append_images=frames[1:],duration=duration,loop=0,lossless=True,method=4,exact=True)
+          decoded=Image.open(target);assert decoded.n_frames==124 and decoded.size==(192,280) and decoded.info.get("loop")==0
           data=[];elapsed=0
           for i,f in enumerate(frames):
               decoded.seek(i);d=decoded.convert("RGB")
               source_hash=hashlib.sha256(f.tobytes()).hexdigest()
               assert hashlib.sha256(d.tobytes()).hexdigest()==source_hash,(i,"PIXEL_MISMATCH")
               t=decoded.info.get("duration");assert t==duration[i],(i,t,duration[i])
-              data.append({"frame":i,"rgb_sha256":source_hash,"duration_ms":t});elapsed+=t
-          raw=target.read_bytes();assert len(raw)<12000000,len(raw)
+              data.append({"frame":i,"source_rgb_sha256":source_hashes[i],"derived_rgb_sha256":source_hash,"duration_ms":t});elapsed+=t
+          raw=target.read_bytes();assert len(raw)<8000000,len(raw)
           assert elapsed==5167,elapsed
-          m={"source":"owner-approved recorded clip, decoded source sheets (not generated)","source_mp4_git_blob":"b896da7ad17261b644f6555d3b62b97352583b6a","dimensions":[384,560],"frames":124,"duration_ms":elapsed,"loop":0,"lossless_rgb":True,"size_bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),"source_sheets":sheets,"frame_hashes":data}
+          m={"source":"owner-approved recorded clip, decoded source sheets (not generated)","source_mp4_git_blob":"b896da7ad17261b644f6555d3b62b97352583b6a","source_dimensions":[384,560],"dimensions":[192,280],"resize":"deterministic Pillow LANCZOS; lossless RGB of resized recorded frames","frames":124,"duration_ms":elapsed,"loop":0,"lossless_rgb":True,"size_bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),"source_sheets":sheets,"frame_hashes":data}
           manifest.write_text(json.dumps(m,ensure_ascii=False,indent=2))
           print("EXACT_NATIVE_WEBP_FRAME_HASH_PASS",json.dumps({k:v for k,v in m.items() if k not in ("source_sheets","frame_hashes")}))
           PY
