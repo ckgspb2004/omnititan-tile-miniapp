@@ -551,6 +551,23 @@ $("playIntro").addEventListener("click",async()=>{
 });
 $("mariaIntroVideo").addEventListener("ended",()=>{speechPanel.classList.remove("video-playing");$("playIntro").textContent="▶ Посмотреть приветствие"});
 $("mariaIntroVideo").addEventListener("error",()=>{speechPanel.classList.remove("video-playing");sayStatus("Видеоприветствие недоступно — текстовый консультант работает")});
+let pendingShowroomContext=null;
+function importShowroomSelection(input){
+ if(!input||typeof input!=="object")return;
+ if(!state.products.length){pendingShowroomContext=input;return}
+ const surfaces=["floor","wall"];
+ for(const type of surfaces){const key=input[type];if(typeof key!=="string"||key.length>250)continue;
+  const product=state.products.find(p=>productKey(p)===key);if(!product)continue;
+  state.selected[type]=product;state.textures[type]=null;
+ }
+ const allowed={length:[.1,100],width:[.1,100],height:[.1,20],openings:[0,300],reserve:[0,50]};
+ for(const [id,[min,max]] of Object.entries(allowed)){const raw=input.dimensions?.[id];if(typeof raw!=="string"||!raw.trim())continue;const n=Number(raw);if(Number.isFinite(n)&&n>=min&&n<=max)$(id).value=String(n)}
+ if(surfaces.includes(input.surface)){switchSurface(input.surface);state.dialog.activeSurface=input.surface;state.dialog.lastProduct=state.selected[input.surface]}
+ $("floorChosen").textContent=state.selected.floor?state.selected.floor.brand+" · "+state.selected.floor.name:"Не выбран";
+ $("wallChosen").textContent=state.selected.wall?state.selected.wall.brand+" · "+state.selected.wall.name:"Не выбраны";
+ if(state.selected.floor||state.selected.wall){switchTo("roomSection");appendMessage("maria","Вижу выбранные материалы из примерочной: "+surfaces.filter(t=>state.selected[t]).map(t=>(t==="floor"?"пол":"стены")+" — "+state.selected[t].name).join("; ")+". Можем сравнить варианты или рассчитать количество. Исходная примерка сохранена отдельно.")}
+ renderProducts();calculate();drawRoom()
+}
 async function init(){
  try{
   const files=["data/official-axima-catalog.json","data/official-china-catalog.json"];
@@ -563,6 +580,7 @@ async function init(){
   const approved=new Set(review?.approved||[]);
   for(const p of all){const key=productKey(p),entry=map[key];if(approved.has(key)&&entry?.status==="gallery_surface_candidate"&&/^assets\/tile-surfaces\/[a-f0-9]{16}\.jpg$/.test(entry.path)){p.surface_photo=entry.path;state.tileSurfaceStatus[key]=entry}}
   state.products=all;
+  if(pendingShowroomContext){const ctx=pendingShowroomContext;pendingShowroomContext=null;importShowroomSelection(ctx)}
   $("catalogCountTop").textContent=all.length+" коллекций и артикулов";
   renderProducts();calculate();drawRoom()
  }catch{
@@ -572,6 +590,6 @@ async function init(){
   appendMessage("maria","Каталог пока не загрузился. Можно задать вопрос или попробовать обновить страницу.")
  }
 }
-window.mariaApp={state,switchTo,switchSurface,calculate,handleQuestion,stopSpeech};
+window.mariaApp={state,switchTo,switchSurface,calculate,handleQuestion,stopSpeech,importShowroomSelection};
 init();
 })();

@@ -8,6 +8,7 @@
 <title>Мария — подбор керамогранита | OMNITITANALEX</title>
 <link rel="stylesheet" href="maria.css">
 <script src="maria.js" defer></script>
+<script src="maria-presence.js" defer></script>
 </head>
 <body>
 <header class="mast">
@@ -20,15 +21,16 @@
   <div class="intro-meta"><strong id="catalogCountTop">Каталог загружается</strong><span>AXIMA · AGE ART · AGE ART Slim · BOBO</span></div>
  </section>
  <div class="work-layout">
- <section class="assistant" aria-label="Консультант Мария">
+ <section class="assistant" id="mariaAssistant" aria-label="Консультант Мария">
   <div class="assistant-head">
    <div class="portrait-box" id="mariaPortraitBox">
-    <img src="assets/maria-portrait.webp" alt="Мария — виртуальный консультант" id="mariaPortrait" width="480" height="698">
-    <video id="mariaIntroVideo" playsinline preload="metadata" poster="assets/maria-portrait.webp"><source src="assets/maria-intro.mp4" type="video/mp4"></video>
+    <img src="assets/maria-alex-approved-20261227.webp" alt="Мария — виртуальный консультант" id="mariaPortrait" width="720" height="1047">
+    <video id="mariaIntroVideo" playsinline preload="none" poster="assets/maria-alex-approved-20261227.webp"><source src="assets/maria-intro.mp4" type="video/mp4"></video>
     <div class="sound-bars" id="soundBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
    </div>
-   <div class="assistant-info"><div class="online">● Виртуальный консультант</div><h2>Мария</h2><p>Подберу материал для вашего интерьера</p><button type="button" class="video-button" id="playIntro">▶ Посмотреть приветствие</button></div>
+   <div class="assistant-info"><div class="online">● Виртуальный консультант</div><h2>Мария</h2><p>Подберу материал для вашего интерьера</p><button type="button" class="video-button" id="playIntro" hidden>▶ Посмотреть приветствие</button><small class="maria-live-note">Диалог и голос доступны. Видеоразговор ещё готовится.</small></div>
   </div>
+  <div class="maria-return" id="mariaReturnRow" hidden><button type="button" id="mariaReturn">← Вернуться к выбранным материалам</button></div>
   <div class="chat-log" id="chatLog" role="log" aria-live="polite"><div class="message from-maria">Здравствуйте! Я Мария. Для какой комнаты выбираете плитку? Можем начать с ванной, кухни или гостиной — либо сразу открыть каталог.</div></div>
   <div class="suggestions" id="suggestions" role="group" aria-label="Быстрые действия">
    <button type="button" data-say="Хочу плитку в ванную">Ванная</button>
@@ -81,6 +83,7 @@
  </section>
  </div>
  <section class="quote-section" id="quoteSection" hidden><div class="section-heading"><div><span class="eyebrow">Готовый запрос</span><h2>Отправить менеджеру</h2></div></div><textarea id="quoteText" rows="9" aria-label="Текст заявки"></textarea><div class="preview-tools"><button type="button" id="copyQuote" class="primary-action">Скопировать запрос</button><button type="button" id="shareQuote">Поделиться</button><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer" class="link-button">Открыть Telegram-бота</a></div><p class="fineprint" id="quoteStatus">Заявка не отправляется автоматически. Скопируйте её или передайте через Telegram.</p></section>
- <footer class="footer">OMNITITANALEX · Цифровой помощник. Это виртуальная система подбора, а не живой человек. Видеоприветствие записано заранее; ответы синтезируются отдельно. Данные о цене и наличии не выдумываются.</footer>
+ <footer class="footer">OMNITITANALEX · Цифровой помощник. Это виртуальная система подбора, а не живой человек. Ответы доступны текстом и голосом. Видеоразговор в реальном времени ещё не подключён. Данные о цене и наличии не выдумываются.</footer>
 </main>
+<aside class="maria-mobile-dock" id="mariaMobileDock" aria-label="Мария рядом" hidden><img src="assets/maria-alex-approved-20261227.webp" alt="" width="48" height="56"><div><strong>Мария</strong><span id="mariaDockContext">Помогу с выбором и расчётом</span></div><button type="button" id="mariaDockAsk" aria-label="Задать вопрос Марии">Спросить</button></aside>
 </body></html>

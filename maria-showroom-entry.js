@@ -1,0 +1,23 @@
+"use strict";
+(()=>{
+ const launch=document.getElementById("guideLaunch"),panel=document.getElementById("guidePanel"),ask=document.getElementById("mariaStudioAsk");
+ if(!launch||!panel)return;
+ const img=document.createElement("img");img.src="assets/maria-alex-approved-20261227.webp";img.alt="";img.width=38;img.height=43;
+ const label=document.createElement("span");label.textContent="Мария · консультант";
+ launch.replaceChildren(img,label);launch.setAttribute("aria-label","Открыть консультанта Марии");
+ // The older overlay is not used: open the real dedicated consultant in a same-origin dialog.
+ const modal=document.createElement("dialog");modal.id="mariaConsultDialog";modal.setAttribute("aria-label","Консультация Марии");
+ modal.style.cssText="padding:0;border:1px solid #547a9b;background:#0b1726;color:white;border-radius:14px;width:min(1320px,96vw);height:min(94dvh,960px);max-width:96vw;max-height:94dvh;overflow:hidden";
+ const close=document.createElement("button");close.type="button";close.textContent="← Вернуться в примерочную";close.style.cssText="display:block;height:45px;width:100%;background:#193954;border:0;color:white;font-weight:700;text-align:left;padding:10px 16px";
+ const frame=document.createElement("iframe");frame.title="Мария — консультант";frame.style.cssText="display:block;border:none;width:100%;height:calc(100% - 45px)";frame.allow="microphone 'self'";modal.append(close,frame);document.body.append(modal);
+ let opener=null, requestedContext=null;
+ function getContext(){
+  return {floor:regionStates.floor.key||null,wall:regionStates.wall.key||null,surface:guideSurface,dimensions:{length:document.getElementById("length").value,width:document.getElementById("width").value,height:document.getElementById("roomHeight").value,openings:document.getElementById("roomOpenings").value,reserve:document.getElementById("reserve").value}};
+ }
+ function show(e){e.preventDefault();e.stopImmediatePropagation();if(modal.open)return;opener=e.target.closest('#guideLaunch,#mariaStudioAsk');panel.hidden=true;launch.hidden=false;requestedContext=getContext();frame.src="maria.html?embedded=1";modal.showModal()}
+ // Capture at window level before the older launcher handlers and preserve underlying showroom selections.
+ window.addEventListener("click",e=>{if(e.target.closest("#guideLaunch,#mariaStudioAsk"))show(e)},true);
+ close.addEventListener("click",()=>modal.close());
+ modal.addEventListener("close",()=>{try{frame.contentWindow.mariaApp?.stopSpeech()}catch{}frame.removeAttribute("src");requestedContext=null;opener?.focus({preventScroll:true})});
+ frame.addEventListener("load",()=>{if(!modal.open||!requestedContext)return;try{const win=frame.contentWindow;if(win.location.origin!==location.origin||!win.location.pathname.endsWith("/maria.html"))return;win.mariaApp?.importShowroomSelection(requestedContext)}catch{}});
+})();
