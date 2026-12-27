@@ -46,8 +46,19 @@ def image(p,name):
  q=out/name;p.locator("#mariaPortraitBox").screenshot(path=str(q));return np.asarray(Image.open(q).convert("RGB"))
 def changed_body(a,b):
  assert a.shape==b.shape,(a.shape,b.shape)
- h,w=a.shape[:2]; diff=np.any(a!=b,axis=2)
- return int(diff[int(h*.36):int(h*.91),int(w*.12):int(w*.88)].sum())
+ # Chromium element screenshots can round a fractional scroll offset to a
+ # different physical pixel. Register ONLY against the immutable showroom
+ # strip; never use the moving body to estimate alignment.
+ h,w=a.shape[:2]; y0,y1=int(h*.22),int(h*.84); x0,x1=int(w*.035),int(w*.11)
+ anchor=a[y0:y1,x0:x1].astype(np.int16)
+ offsets=[]
+ for dy in range(-3,4):
+  for dx in range(-3,4):
+   candidate=b[y0+dy:y1+dy,x0+dx:x1+dx].astype(np.int16)
+   offsets.append((int(np.abs(anchor-candidate).sum()),abs(dx)+abs(dy),dx,dy))
+ loss,_,dx,dy=min(offsets);assert loss==0,("BACKGROUND_REGISTRATION",loss,dx,dy)
+ y0,y1=int(h*.36),int(h*.91);x0,x1=int(w*.12),int(w*.88)
+ return int(np.any(a[y0:y1,x0:x1]!=b[y0+dy:y1+dy,x0+dx:x1+dx],axis=2).sum())
 def status(p,txt,timeout=12000):
  p.wait_for_function("(s)=>document.querySelector('#bodyStatus').textContent.includes(s)",arg=txt,timeout=timeout)
 with sync_playwright() as pw:
