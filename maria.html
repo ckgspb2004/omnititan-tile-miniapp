@@ -8,9 +8,9 @@
 <meta name="theme-color" content="#071526">
 <meta name="description" content="Мария — консультант по керамограниту OMNITITANALEX. Подбор коллекций, примерка на стены и пол, расчёт плитки и заявка.">
 <title>Мария — подбор керамогранита | OMNITITANALEX</title>
-<link rel="stylesheet" href="maria.css?v=20261227-walk-r1">
+<link rel="stylesheet" href="maria.css?v=20261227-proactive-r1">
 <script src="room-renderer.js?v=20261227-r2" defer></script>
-<script src="maria.js?v=20261227-dimensions-r1" defer></script>
+<script src="maria.js?v=20261227-proactive-r1" defer></script>
 <script src="maria-presence.js?v=20261227-r3" defer></script>
 </head>
 <body>
@@ -26,15 +26,15 @@
  <div class="work-layout">
  <section class="assistant" id="mariaAssistant" aria-label="Консультант Мария">
   <div class="assistant-head">
-   <div id="portraitStage" class="portrait-stage"><div class="portrait-box" id="mariaPortraitBox">
+   <div id="portraitStage" class="portrait-stage show-full"><div class="portrait-box show-full" id="mariaPortraitBox">
     <img src="assets/maria-alex-approved-20261227.webp" alt="Мария — виртуальный консультант" id="mariaPortrait" width="720" height="1047">
     <div class="sound-bars" id="soundBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <button id="avatarPipClose" class="avatar-pip-close" type="button" aria-label="Закрыть маленькое окно Марии" hidden>×</button>
    </div></div>
-   <div class="assistant-info"><div class="online">● Виртуальный консультант</div><h2>Мария</h2><p>Подберу материал для вашего интерьера</p><button type="button" class="video-button" id="playIntro">▶ Мария в движении</button><span id="walkStatus" role="status" hidden></span><small class="maria-live-note">Спросите меня голосом или текстом.</small><div class="avatar-controls"><button id="portraitMode" type="button" aria-pressed="false">В полный рост</button><span id="avatarStatus" role="status">Живая мимика загрузится при первом вопросе</span><span id="bodyStatus" role="status" hidden></span></div></div>
+   <div class="assistant-info"><div class="online">● Виртуальный консультант</div><h2>Мария</h2><p>Подберу материал для вашего интерьера</p><button type="button" class="video-button" id="playIntro">▶ Мария в движении</button><span id="walkStatus" role="status" hidden></span><small class="maria-live-note">Спросите меня голосом или текстом.</small><div class="avatar-controls"><button id="portraitMode" type="button" aria-pressed="true">Крупный план</button><span id="avatarStatus" role="status">Живая мимика загрузится при включении голоса</span><span id="bodyStatus" role="status">Фигура в полный рост</span></div></div>
   </div>
   <div class="maria-return" id="mariaReturnRow" hidden><button type="button" id="mariaReturn">← Вернуться к выбранным материалам</button></div>
-  <div class="chat-log" id="chatLog" role="log" aria-live="polite"><div class="message from-maria">Здравствуйте! Я Мария. Давайте посмотрим несколько коллекций с настоящими фото плитки, примерим понравившуюся и рассчитаем количество. Напишите «Что посоветуешь?» или назовите комнату.</div></div>
+  <div class="chat-log" id="chatLog" role="log" aria-live="polite"><div id="mariaInitialLoading" class="message from-maria">Загружаю каталог и подбираю коллекции с фотографиями.</div></div>
   <div class="suggestions" id="suggestions" role="group" aria-label="Быстрые действия">
    <button type="button" data-say="Хочу плитку в ванную">Ванная</button>
    <button type="button" data-say="Хочу светлую плитку">Светлая плитка</button>
@@ -47,7 +47,7 @@
    <button type="button" id="microphone" class="icon-button" aria-label="Задать вопрос голосом" title="Задать вопрос голосом">🎙</button>
    <button type="button" id="sendQuestion" class="send-button" aria-label="Отправить вопрос">➤</button>
   </div>
-  <div class="voice-footer"><button type="button" id="toggleVoice" aria-pressed="false">🔊 Озвучивать ответы</button><button type="button" id="localVoice" aria-pressed="true">Новый голос · включён</button><button type="button" id="retryVoice" hidden>Повторить звук</button><span id="voiceStatus" role="status">Голос включится после первого вопроса</span></div>
+  <div class="voice-footer"><button type="button" id="toggleVoice" aria-pressed="false">🔊 Включить голос Марии</button><button type="button" id="localVoice" aria-pressed="true">Новый голос · включён</button><button type="button" id="retryVoice" hidden>Повторить звук</button><span id="voiceStatus" role="status">Нажмите «Включить голос Марии» или задайте вопрос</span></div>
  </section>
  <section class="workspace" aria-label="Подбор и визуализация">
   <div class="workspace-tabs" role="tablist" aria-label="Шаги подбора">
@@ -92,5 +92,5 @@
  <footer class="footer">OMNITITANALEX · Цифровой помощник. Это виртуальная система подбора, а не живой человек. Ответы доступны текстом и голосом. Видеоразговор в реальном времени ещё не подключён. Данные о цене и наличии не выдумываются.</footer>
 </main>
 <aside class="maria-mobile-dock" id="mariaMobileDock" aria-label="Мария рядом" hidden><span class="maria-dock-face" aria-hidden="true"><img src="assets/maria-alex-approved-20261227.webp" alt="" width="160" height="233"></span><div><strong>Мария</strong><span id="mariaDockContext">Помогу с выбором и расчётом</span></div><button type="button" id="mariaDockAsk" aria-label="Задать вопрос Марии">Спросить</button></aside>
-<section id="mariaWalkOverlay" role="dialog" aria-modal="true" aria-label="Записанное видеоприветствие Марии" hidden><div class="maria-walk-card"><div class="maria-walk-top"><span>Мария · записанная сцена без звука</span><button id="mariaWalkSkip" type="button" class="video-button">Пропустить</button></div><video id="mariaIntroVideo" playsinline muted preload="none" poster="assets/maria-alex-approved-20261227.webp" data-walk-src="assets/maria-approved-walk-20261227.mp4" aria-label="Записанное видеоприветствие Марии без звука"></video><canvas id="mariaRecordedFrames" width="384" height="560" hidden aria-label="Записанные кадры видеоприветствия Марии"></canvas><small>После сцены продолжится живой подбор плитки.</small></div></section>
+<section id="mariaWalkOverlay" role="dialog" aria-modal="true" aria-label="Записанное видеоприветствие Марии" hidden><div class="maria-walk-card"><div class="maria-walk-top"><span>Мария · записанная сцена без звука</span><div class="maria-walk-actions"><button id="mariaWalkVoice" type="button" class="video-button" aria-pressed="false">🔊 Включить голос</button><button id="mariaWalkSkip" type="button" class="video-button">Пропустить</button></div></div><video id="mariaIntroVideo" playsinline muted preload="none" poster="assets/maria-alex-approved-20261227.webp" data-walk-src="assets/maria-approved-walk-20261227.mp4" aria-label="Записанное видеоприветствие Марии без звука"></video><canvas id="mariaRecordedFrames" width="384" height="560" hidden aria-label="Записанные кадры видеоприветствия Марии"></canvas><small>Подбор коллекций уже готовится. Голос включается по вашему касанию.</small></div></section>
 </body></html>
