@@ -1,36 +1,25 @@
-name: Maria grounded consultation candidate
+name: Maria exact public grounded readback
 on:
   push:
     branches: [maria-grounded-consultation-20261227]
     paths:
-      - maria.js
-      - tests/maria-grounded-consultation.cjs
       - .github/workflows/maria-grounded-consultation-qa.yml
+      - tests/maria-public-grounded-readback.cjs
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  public-readback:
     if: github.ref == 'refs/heads/maria-grounded-consultation-20261227'
-    timeout-minutes: 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check maria.js && node --check tests/maria-grounded-consultation.cjs
+      - run: node --check tests/maria-public-grounded-readback.cjs
       - run: npm install --no-save playwright
-      - run: npx playwright install --with-deps chromium webkit
-      - name: Serve isolated local showroom
-        run: python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
-      - name: Test actual entry point and references, without external services
-        run: node tests/maria-grounded-consultation.cjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: maria-grounded-consultation-screens
-          path: |
-            maria-consultation-desktop.png
-            maria-consultation-mobile.png
-          if-no-files-found: ignore
+      - run: npx playwright install --with-deps chromium
+      - name: Verify deployed exact JS on both public routes, no voice or leads
+        run: node tests/maria-public-grounded-readback.cjs
