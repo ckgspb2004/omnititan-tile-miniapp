@@ -28,14 +28,15 @@ function russianTileNumber(n){
 }
 function millimetreWord(n){const a=n%100,b=n%10;return a>=11&&a<=14?"миллиметров":b===1?"миллиметр":b>=2&&b<=4?"миллиметра":"миллиметров"}
 function normalizeTileSpeech(text){
- const dim=/(^|[^0-9A-Za-zА-Яа-яЁё.,])((?:[1-4][ \u00a0\u202f]\d{3}|[1-9]\d{2,3}))[ \t\u00a0\u202f]*[×xхXХ][ \t\u00a0\u202f]*((?:[1-4][ \u00a0\u202f]\d{3}|[1-9]\d{2,3}))(?:[ \t\u00a0\u202f]*[×xхXХ][ \t\u00a0\u202f]*(\d{1,3}))?(?:[ \t\u00a0\u202f]*(миллиметр(?:а|ов)?|мм|mm))?(?![0-9A-Za-zА-Яа-яЁё²³]|[.,]\d|[ \t\u00a0\u202f]*[×xхXХ][ \t\u00a0\u202f]*\d)/giu;
+ const dim=/(^|[^0-9A-Za-zА-Яа-яЁё.,×])((?:[1-4][ \u00a0\u202f]\d{3}|[1-9]\d{2,3}))[ \t\u00a0\u202f]*[×xхXХ][ \t\u00a0\u202f]*((?:[1-4][ \u00a0\u202f]\d{3}|[1-9]\d{2,3}))(?:[ \t\u00a0\u202f]*[×xхXХ][ \t\u00a0\u202f]*(\d{1,3}))?(?:[ \t\u00a0\u202f]*(миллиметр(?:а|ов)?|мм|mm))?(?![0-9A-Za-zА-Яа-яЁё²³]|[.,]\d|[ \t\u00a0\u202f]*[×xхXХ][ \t\u00a0\u202f]*\d)/giu;
  return String(text||"").replace(dim,(match,lead,a,b,c,unit,offset,whole)=>{
   const x=Number(a.replace(/\s/g,"")),y=Number(b.replace(/\s/g,"")),z=c?Number(c):null;
   if(x<100||x>4000||y<100||y>4000||z!==null&&(z<1||z>100))return match;
+  if(/\d\s*[×xхXХ]\s*$/u.test(whole.slice(0,offset+lead.length)))return match;
   const tail=whole.slice(offset+match.length);
   // The abbreviated or explicit units below cannot describe a tile dimension.
   // Keep source text untouched rather than reinterpret a room, money or quantity.
-  if(!unit&&/^\s*(?:см|cm|м(?:²|³|2|3)?|m(?:²|³|2|3)?|руб(?:лей|ля|ль)?|₽|шт|уп(?:ак|аковок)?|%)(?=$|[^0-9A-Za-zА-Яа-яЁё])/iu.test(tail))return match;
+  if(!unit&&/^\s*(?:мм(?:²|³|2|3)|квадрат[а-я]*|см|cm|м(?:²|³|2|3)?|m(?:²|³|2|3)?|руб(?:лей|ля|ль)?|₽|шт|уп(?:ак|аковок)?|%)(?=$|[^0-9A-Za-zА-Яа-яЁё])/iu.test(tail))return match;
   return lead+russianTileNumber(x)+" на "+russianTileNumber(y)+" "+millimetreWord(y)+(z===null?"":", толщиной "+russianTileNumber(z)+" "+millimetreWord(z));
  });
 }
