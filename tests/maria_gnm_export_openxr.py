@@ -8,15 +8,25 @@ d=np.load(folder/"fit-numeric.npz",allow_pickle=False)
 g=gnm_numpy.GNM.from_remote(version=gnm_numpy.GNMMajorVersion.V4,variant=gnm_numpy.GNMVariant.OPENXR_HEAD)
 tri=d["triangles"];v=d["vertices"]
 assert g.num_vertices==len(v) and np.array_equal(np.asarray(g.triangles),tri), "OpenXR topology differs"
-assert g.identity_dim==len(d["identity"]) and g.num_joints==len(d["rotations"])
-identity=d["identity"];rot=d["rotations"];t=d["translation"]
+# Preserve the fitted HEAD identity/joints. OPENXR_HEAD uses different identity/joint
+# parameterization; only its named bind-pose expression offsets are reused.
+h=gnm_numpy.GNM.from_remote(version=gnm_numpy.GNMMajorVersion.V4,variant=gnm_numpy.GNMVariant.HEAD)
+identity=d["identity"];rot=d["rotations"];t=d["translation"];expr=d["expression"]
+assert h.identity_dim==len(identity) and h.num_joints==len(rot) and h.expression_dim==len(expr)
+assert h.num_vertices==len(v) and np.array_equal(np.asarray(h.triangles),tri)
 names=np.asarray(g.expression_names,dtype=str)
 assert len(names)==g.expression_dim and len(names)>=50 and len(set(names))==len(names)
-neutral=np.asarray(g(identity,np.zeros(g.expression_dim,dtype=np.float32),rot,t),dtype=np.float32)
+bind=np.asarray(h.vertex_positions_bind_pose(identity,expr))+np.asarray(h.compute_pose_correctives(rot))
+joints=h.joint_positions_bind_pose(identity)
+posed=np.asarray(h.vertex_positions_world(bind,joints,rot,t),dtype=np.float32)
+agreement=float(np.max(np.abs(posed-v)))
+assert agreement<0.001,("original HEAD fit reconstruction mismatch",agreement)
+basis=np.asarray(g.expression_basis,dtype=np.float32)
+assert basis.shape==(len(names),len(v),3) and np.isfinite(basis).all()
+print("GNM_FORMAT_COMPATIBILITY",h.identity_dim,h.num_joints,g.identity_dim,g.num_joints,"fit_reconstruct_max",agreement)
 deltas=[]
-for i in range(g.expression_dim):
- e=np.zeros(g.expression_dim,dtype=np.float32);e[i]=1
- a=np.asarray(g(identity,e,rot,t),dtype=np.float32)-neutral
+for morph in basis:
+ a=np.asarray(h.vertex_positions_world(bind+morph,joints,rot,t),dtype=np.float32)-posed
  assert a.shape==v.shape and np.isfinite(a).all()
  deltas.append(a)
 delta=np.stack(deltas)
