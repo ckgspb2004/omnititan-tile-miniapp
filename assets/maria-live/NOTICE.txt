@@ -1,0 +1,1 @@
+Maria live-face module. GNM geometry and Callable Lipsync Apache-2.0; ONNX Runtime MIT. Existing approved synthetic portrait; material reference textures for oral cavity and eyelids. Client-side face rendering; body remains the original still. Voice uses the existing site service and falls back to existing playback if animation cannot load. No external audio model request.

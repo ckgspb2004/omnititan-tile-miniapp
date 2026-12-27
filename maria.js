@@ -615,13 +615,34 @@ function handleQuestion(raw){
 $("sendQuestion").addEventListener("click",()=>{unlockAudio();const raw=$("chatQuestion").value.trim();if(!raw)return;$("chatQuestion").value="";handleQuestion(raw)});
 $("chatQuestion").addEventListener("keydown",e=>{if(e.key==="Enter")$("sendQuestion").click()});
 for(const b of document.querySelectorAll("[data-say]"))b.addEventListener("click",()=>{unlockAudio();handleQuestion(b.dataset.say)});
+let mariaLiveInit=null;
+function loadMariaLive(ctx){
+ if(!ctx)return Promise.reject(Error("AudioContext unavailable"));
+ if(!mariaLiveInit){
+  mariaLiveInit=(async()=>{
+   const p=$("mariaPortraitBox"),canvas=document.createElement("canvas");canvas.id="mariaLiveCanvas";canvas.width=720;canvas.height=1047;
+   canvas.style.cssText="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:1";p.appendChild(canvas);
+   try{
+    const m=await import("./assets/maria-live/live.js");
+    const avatar=await m.mountMariaAvatar(canvas);await avatar.prepare(ctx);
+    window.mariaLiveDiagnostics=avatar;
+    return avatar
+   }catch(e){canvas.remove();throw e}
+  })().catch(e=>{mariaLiveInit=null;throw e});
+ }
+ return mariaLiveInit
+}
+function stopSpeechRoute(){
+ if(state.liveAvatarFinish){clearTimeout(state.liveAvatarFinish);state.liveAvatarFinish=0}
+ if(state.liveAvatarRoute){try{state.liveAvatarRoute.stop()}catch{}state.liveAvatarRoute=null}
+}
 function unlockAudio(){
  try{if(!state.audioContext){const C=window.AudioContext||window.webkitAudioContext;if(C)state.audioContext=new C()}
-  if(state.audioContext?.state==="suspended")state.audioContext.resume().catch(()=>{})
+  if(state.audioContext?.state==="suspended")state.audioContext.resume().catch(()=>{});if(state.voiceEnabled&&state.audioContext)loadMariaLive(state.audioContext).catch(()=>{})
  }catch{}
 }
 function stopSpeech(){
- state.voiceRequest++;
+ state.voiceRequest++;stopSpeechRoute();
  if(state.audioSource){try{state.audioSource.stop()}catch{}state.audioSource.disconnect();state.audioSource=null}
  if(state.audio){state.audio.pause();state.audio=null}
  if(state.lipFrame)cancelAnimationFrame(state.lipFrame);
@@ -643,10 +664,19 @@ async function speak(text){
    if(state.audioContext.state!=="running")await state.audioContext.resume();
    const buffer=await state.audioContext.decodeAudioData(bytes.buffer.slice(0));
    if(id!==state.voiceRequest||!state.voiceEnabled)return;
-   const source=state.audioContext.createBufferSource();source.buffer=buffer;source.connect(state.audioContext.destination);
+   const source=state.audioContext.createBufferSource();source.buffer=buffer;
+   let route=null;try{
+    const avatar=await Promise.race([loadMariaLive(state.audioContext),new Promise(resolve=>setTimeout(()=>resolve(null),6500))]);
+    if(id!==state.voiceRequest||!state.voiceEnabled)return;
+    if(avatar)route=avatar.connect(source);
+   }catch{}
+   if(id!==state.voiceRequest||!state.voiceEnabled){route?.stop();return}
+   if(!route)source.connect(state.audioContext.destination);
+   state.liveAvatarRoute=route;
    state.audioSource=source;state.speaking=true;const start=state.audioContext.currentTime;source.start();
-   source.onended=()=>{if(id===state.voiceRequest){state.audioSource=null;state.speaking=false;sayStatus("Ответ завершён");for(const b of soundBars)b.style.height="4px"}};
-   const animate=()=>{if(id!==state.voiceRequest||state.audioSource!==source)return;const t=state.audioContext.currentTime-start;const cue=data.cues[Math.min(data.cues.length-1,Math.max(0,Math.floor(t/.04)))];const openness=Number(cue?.open||0);soundBars.forEach((b,i)=>b.style.height=(4+Math.round(openness*(11+(i%3)*2)))+"px");state.lipFrame=requestAnimationFrame(animate)};
+   source.onended=()=>{const finish=()=>{if(id===state.voiceRequest){stopSpeechRoute();state.audioSource=null;state.speaking=false;sayStatus("Ответ завершён");for(const b of soundBars)b.style.height="4px"}};
+   if(route)state.liveAvatarFinish=setTimeout(finish,Math.ceil(route.delay*1000)+80);else finish()};
+   const animate=()=>{if(id!==state.voiceRequest||state.audioSource!==source)return;const t=Math.max(0,state.audioContext.currentTime-start-(route?.delay||0));const cue=data.cues[Math.min(data.cues.length-1,Math.max(0,Math.floor(t/.04)))];const openness=Number(cue?.open||0);soundBars.forEach((b,i)=>b.style.height=(4+Math.round(openness*(11+(i%3)*2)))+"px");state.lipFrame=requestAnimationFrame(animate)};
    animate();sayStatus("Мария говорит · нажмите для остановки")
   }else{
    const audio=new Audio("data:audio/wav;base64,"+data.audio);state.audio=audio;await audio.play();state.speaking=true;sayStatus("Мария говорит");audio.onended=()=>{state.audio=null;state.speaking=false;sayStatus("Ответ завершён")}
