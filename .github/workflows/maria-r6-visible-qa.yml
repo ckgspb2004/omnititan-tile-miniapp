@@ -1,0 +1,63 @@
+name: Maria r6 visible avatar on mobile and desktop
+on:
+  push:
+    branches: [maria-visible-avatar-r6-20261227]
+    paths: ['.github/workflows/maria-r6-visible-qa.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - run: |
+          node --check maria.js
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-r6.log 2>&1 &
+          node <<'JS'
+          const { chromium,webkit }=require('playwright');
+          const assert=require('node:assert/strict');
+          const rate=22050,n=rate*5,buf=Buffer.alloc(44+n*2);
+          buf.write('RIFF',0);buf.writeUInt32LE(buf.length-8,4);buf.write('WAVEfmt ',8);buf.writeUInt32LE(16,16);buf.writeInt16LE(1,20);buf.writeInt16LE(1,22);buf.writeUInt32LE(rate,24);buf.writeUInt32LE(rate*2,28);buf.writeInt16LE(2,32);buf.writeInt16LE(16,34);buf.write('data',36);buf.writeUInt32LE(n*2,40);
+          for(let i=0;i<n;i++)buf.writeInt16LE(Math.round(2200*(.6+.3*Math.sin(i/rate*8))*Math.sin(i/rate*2*Math.PI*170)),44+i*2);
+          async function test(eng,name,mobile){
+            const b=await eng.launch({headless:true});
+            try{
+              const p=await b.newPage(mobile?{viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:3}:{viewport:{width:1280,height:960}});
+              const errs=[];p.on('pageerror',e=>errs.push(String(e)));let posts=0;
+              await p.route('**/api/maria/speech',r=>{posts++;return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({audio:buf.toString('base64'),mime:'audio/wav',duration:5,cues:Array.from({length:125},(_,i)=>({time:i*.04,open:.4}))})})});
+              await p.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'domcontentloaded'});
+              await p.waitForFunction(()=>window.mariaApp?.state?.products?.length===193);
+              const bounds=()=>p.evaluate(()=>{const b=document.querySelector('#mariaPortraitBox').getBoundingClientRect(),i=document.querySelector('#mariaPortrait').getBoundingClientRect();return {w:b.width,h:b.height,iw:i.width,overflow:document.documentElement.scrollWidth-innerWidth}});
+              let a=await bounds();assert(a.w>=240&&a.h>=200&&a.iw>a.w*1.9&&a.overflow<=2,JSON.stringify(a));
+              await p.locator('#portraitMode').click();a=await bounds();assert(Math.abs(a.iw-a.w)<2);
+              await p.locator('#portraitMode').click();assert((await bounds()).iw>(await bounds()).w*1.9);
+              await p.locator('#chatQuestion').fill('Привет');await p.locator('#sendQuestion').click();
+              await p.waitForFunction(()=>window.mariaLiveDiagnostics?.stats?.audioFrames>8,{},{timeout:45000});
+              assert.match(await p.locator('#avatarStatus').innerText(),/Живая мимика/);
+              if(mobile){
+                await p.evaluate(()=>window.scrollTo({top:document.querySelector('#workspace').offsetTop+150,behavior:'instant'})).catch(async()=>p.evaluate(()=>window.scrollTo(0,document.querySelector('.workspace').offsetTop+150)));
+                await p.waitForFunction(()=>document.querySelector('#mariaPortraitBox').classList.contains('is-pip'),{},{timeout:3500});
+                const f=await p.locator('#mariaPortraitBox').boundingBox();assert(f.width>=140&&f.x>=0&&f.x+f.width<=390&&f.y>=0);
+                await p.screenshot({path:'maria-r6-mobile-pip.png'});
+                await p.locator('#avatarPipClose').click();assert(!(await p.locator('#mariaPortraitBox').getAttribute('class')).includes('is-pip'));
+              }else await p.screenshot({path:'maria-r6-desktop.png'});
+              await p.waitForFunction(()=>document.querySelector('#voiceStatus').textContent.includes('Ответ завершён'),{},{timeout:15000});
+              const stats=await p.evaluate(()=>({frames:window.mariaLiveDiagnostics.stats.audioFrames,gl:window.mariaLiveDiagnostics.gl().error}));
+              assert(posts===1&&stats.frames>10&&stats.gl===0&&errs.length===0,JSON.stringify({posts,stats,errs}));
+              console.log('R6_VISIBLE_FIRST_VOICE_FRAME_PASS',name,JSON.stringify(stats));
+            }finally{await b.close()}
+          }
+          (async()=>{await test(chromium,'Chromium desktop',false);await test(webkit,'WebKit mobile',true)})().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-r6-visual
+          path: maria-r6-*.png
+          retention-days: 1
