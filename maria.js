@@ -163,11 +163,28 @@ if($("roomZoom"))$("roomZoom").addEventListener("click",()=>{
  if(!zoom){frame.scrollLeft=0;frame.scrollTop=0;}
 });
 setRoomControls();
-function loadUploadedImage(file,cb){
+async function loadUploadedImage(file,cb){
  if(!file)return;
- if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>8*1024*1024){appendMessage("maria","Загрузите JPG, PNG или WebP размером до 8 МБ.");return}
- const url=URL.createObjectURL(file);
- const im=new Image();im.onload=()=>{cb(im);URL.revokeObjectURL(url)};im.onerror=()=>{URL.revokeObjectURL(url);appendMessage("maria","Не удалось открыть изображение. Попробуйте другое фото.")};im.src=url
+ const invalid=()=>appendMessage("maria","Загрузите JPG, PNG или WebP размером до 8 МБ.");
+ if(file.size<12||file.size>8*1024*1024){invalid();return;}
+ try{
+  // Browser MIME may be empty on iOS. Accept only real still-image signatures.
+  const a=new Uint8Array(await file.slice(0,12).arrayBuffer());
+  const jpeg=a[0]===255&&a[1]===216&&a[2]===255;
+  const png=[137,80,78,71,13,10,26,10].every((v,i)=>a[i]===v);
+  const webp=[82,73,70,70].every((v,i)=>a[i]===v)&&[87,69,66,80].every((v,i)=>a[i+8]===v);
+  const mime=jpeg?"image/jpeg":png?"image/png":webp?"image/webp":null;
+  if(!mime){invalid();return;}
+  const reader=new FileReader(),fail=()=>appendMessage("maria","Не удалось открыть изображение. Попробуйте другое фото.");
+  reader.onerror=fail;
+  reader.onload=()=>{
+   const im=new Image();
+   im.onload=()=>{if(im.naturalWidth&&im.naturalHeight)cb(im);else fail();};
+   im.onerror=fail;
+   im.src=String(reader.result);
+  };
+  reader.readAsDataURL(new Blob([file],{type:mime}));
+ }catch{appendMessage("maria","Не удалось прочитать файл фотографии. Попробуйте другое фото.")}
 }
 $("roomUpload").addEventListener("change",e=>{const id=++roomLoadId;loadUploadedImage(e.target.files?.[0],im=>{if(id!==roomLoadId)return;state.sceneSrc="custom";state.scene=im;manualGeometry={floor:[],wall:[]};calibration=null;setRoomControls();drawRoom();appendMessage("maria","Фотография комнаты добавлена. Отметьте углы пола или стены; без ручной разметки ничего не накладываю.")})});
 $("tileUpload").addEventListener("change",e=>loadUploadedImage(e.target.files?.[0],im=>{state.textures[state.surface]=im;drawRoom();appendMessage("maria","Добавила вашу фотографию поверхности плитки на "+(state.surface==="floor"?"пол":"стену")+". Это предварительная визуализация.")}));
