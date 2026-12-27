@@ -1035,7 +1035,7 @@ function renderMariaWalkCompactStatus(){
   else if(frame)short="Кадр "+frame[1]+"/124";
   else if(/не загруз|ошибка/i.test(full))short="Запись не загрузилась";
   else if(/загруж|запуск|задерж/i.test(full))short="Загрузка записи";
-  else short="Запись · голос отдельно";
+  else short=box.classList.contains("is-keyboard")?"Запись движения":"Запись · голос отдельно";
  }
  label.textContent=short;label.title=full;
 }
