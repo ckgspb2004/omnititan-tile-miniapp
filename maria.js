@@ -74,6 +74,7 @@ const roomRenderer=window.OmniRoomRenderer;
 function setCalibrationStatus(text){const el=$("roomCalibrationStatus");if(el)el.textContent=text;}
 function setRoomControls(){
  const custom=state.sceneSrc==="custom";
+ if(!calibration)canvas.parentElement.style.borderRadius="";
  if($("roomManualControls"))$("roomManualControls").hidden=!custom;
  if(!custom){const bath=state.sceneSrc.endsWith("bathroom-preview.webp");
   setCalibrationStatus(bath?"В исходном фото ванной пол виден только снизу. Наносим плитку именно на видимый пол, не на тумбу или стену. Масштаб ориентировочный, шов 2 мм.":"Гостиная: нанесение по видимым границам, мебель и стекло сохранены. Масштаб ориентировочный, шов 2 мм.");
@@ -119,6 +120,8 @@ function startCalibration(kind,type){
  if(state.sceneSrc!=="custom")return;
  if(kind==="hole"&&!manualGeometry[type].length){setCalibrationStatus("Сначала отметьте границы поверхности.");return;}
  calibration={kind,type,points:[]};
+ canvas.parentElement.style.borderRadius="0";
+ canvas.scrollIntoView({block:"center",behavior:"instant"});
  setCalibrationStatus(kind==="surface"?"Коснитесь 4 углов по порядку: дальний левый, дальний правый, ближний правый, ближний левый.":"Отметьте не менее 3 точек контура предмета, затем нажмите «Готово».");drawRoom();
 }
 function roomMetres(type){
