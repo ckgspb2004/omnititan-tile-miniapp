@@ -1,0 +1,30 @@
+name: Maria R14.3 real persistent recorded movement and browse suggestions
+on:
+  push:
+    branches: [maria-persistent-presence-r14-3-20261227]
+    paths: ['.github/workflows/maria-persistent-r14-3-qa.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          node --check maria.js
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium webkit
+          python scripts/maria-persistent-r14-3.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-persistent-r14-3-proof
+          path: presence-proof
+          retention-days: 1
+          if-no-files-found: error
