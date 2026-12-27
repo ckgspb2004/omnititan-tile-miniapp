@@ -1,4 +1,4 @@
-name: Maria R14.3 real persistent recorded movement and browse suggestions
+name: Maria R14.3 real persistent recorded movement with fixed viewport and browse suggestions
 on:
   push:
     branches: [maria-persistent-presence-r14-3-20261227]
