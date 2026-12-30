@@ -39,6 +39,8 @@ jobs:
               else: outgoing.append(r.request.url.split("?")[0]); r.abort()
             page.route("**/*",route)
             page.goto(URL+"/maria.html",wait_until="domcontentloaded")
+            assert page.locator("#salesDiagnostics").is_hidden()
+            page.goto(URL+"/maria.html?sales_debug=1",wait_until="domcontentloaded")
             page.wait_for_function("window.mariaApp?.state.products.length===193",timeout=60000)
             assert page.evaluate("TileSales.snapshot().events.length===0")
             assert page.evaluate("TileSales.snapshot().receipt_state==='not_connected'")
