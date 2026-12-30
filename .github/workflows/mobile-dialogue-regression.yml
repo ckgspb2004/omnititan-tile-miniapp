@@ -1,0 +1,106 @@
+name: Maria real mobile dialogue regression
+on:
+  push:
+    branches: [maria-conversation-context-20261230]
+permissions: {contents: read}
+jobs:
+  real:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Real multi-turn mobile on exact baseline and candidate
+        run: |
+          mkdir -p proof
+          node --check maria.js
+          git fetch --depth=1 origin e903555c237a38fb77ba1297a7576c1c486e910b
+          git show FETCH_HEAD:maria.js >/tmp/maria-baseline.js
+          cp maria.js /tmp/maria-candidate.js
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-dialog-http.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os,json,shutil
+          BASE="http://127.0.0.1:8765"
+          def run(p,mode):
+            shutil.copyfile("/tmp/maria-"+mode+".js","maria.js")
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+            page=c.new_page();errors=[];external=[]
+            page.on("pageerror",lambda e:errors.append(str(e)))
+            def route(r):
+              if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+              else:external.append(r.request.url);r.abort()
+            page.route("**/*",route)
+            page.goto(BASE+"/maria.html",wait_until="domcontentloaded")
+            page.wait_for_function("window.mariaApp?.state.products.length===193")
+            page.wait_for_function("document.querySelector('#chatQuestion') && window.mariaApp.state.lastReply")
+            trace=[];results={}
+            def turn(text):
+              old=page.evaluate("window.mariaApp.state.lastReply")
+              page.locator("#chatQuestion").fill(text);page.locator("#sendQuestion").click()
+              page.wait_for_function("old=>window.mariaApp.state.lastReply!==old",arg=old)
+              state=page.evaluate("""()=>{const s=window.mariaApp.state,d=s.dialog; return {reply:s.lastReply,shortlist:s.shortlist.map(x=>x.brand+'|'+x.name),surface:d.shortlistSurface,pref:d.consultation?.pref||{},floor:s.selected.floor?.name||null,wall:s.selected.wall?.name||null,next:d.nextAction||null,budget:d.budgets||{},focus:d.activeSurface}}""")
+              trace.append({"text":text,**state});return state
+            # A request to switch surfaces must never inherit colour or finish.
+            f=turn("Подбери бежевую матовую плитку на пол")
+            assert f["surface"]=="floor" and f["pref"].get("tone")=="beige" and f["shortlist"],f
+            w=turn("Другие варианты на стены")
+            results["separate_surface_pref"]=w["surface"]=="wall" and not w["pref"] and len(w["shortlist"])>0 and not set(f["shortlist"])&set(w["shortlist"])
+            # Repeat and objections must not offer previously seen products.
+            w2=turn("Не эту, покажи другую")
+            results["natural_rejection_new_offers"]=w2["surface"]=="wall" and len(w2["shortlist"])>0 and not set(w2["shortlist"])&set(w["shortlist"])
+            # Select explicit number and verify clarification does not consume the next action.
+            chosen=turn("Первый на стены")
+            assert chosen["wall"] and chosen["next"]=="remaining-surface",chosen
+            char=turn("Какая у неё толщина?")
+            thanks=turn("Спасибо")
+            go=turn("Давайте")
+            results["continuation_after_facts"]=char["next"]=="remaining-surface" and thanks["next"]=="remaining-surface" and go["surface"]=="floor" and len(go["shortlist"])>0 and go["wall"]==chosen["wall"]
+            if go["surface"]!="floor" or not go["shortlist"]:
+              go=turn("Подбери плитку на пол")
+            picked=turn("Первый на пол")
+            assert picked["floor"] and picked["wall"] and picked["next"]=="estimate",picked
+            price=turn("Сколько стоит эта плитка?")
+            results["price_not_quantity"]=("цен" in price["reply"].lower() and ("менеджер" in price["reply"].lower()) and price["next"]=="estimate")
+            budget=turn("Бюджет до 1 500 рублей за м²")
+            results["budget_remembered"]=budget["budget"].get("general")=={"amount":1500,"unit":"area"} and budget["next"]=="estimate" and "нет подтверждённых цен" in budget["reply"]
+            if mode=="candidate":
+              turn("Подешевле")
+              ask=turn("На стены бюджет до 1200 рублей")
+              assert ask["budget"].get("wall")=={"amount":1200,"unit":None}
+              clarified=turn("За квадратный метр")
+              assert clarified["budget"]["wall"]["unit"]=="area"
+            turn("Подготовь заявку")
+            quote=page.locator("#quoteText").input_value()
+            results["budget_in_unsent_request"]=("Бюджет покупателя: до 1" in quote and "500 ₽/м²" in quote and "Бюджет для стен: до 1" in quote and "200 ₽/м²" in quote)
+            assert "не отправляется автоматически" in page.locator("#quoteStatus").text_content().lower()
+            assert page.evaluate("window.mariaApp.state.selected.floor.name") == picked["floor"]
+            assert page.evaluate("window.mariaApp.state.selected.wall.name") == picked["wall"]
+            assert not errors,errors
+            assert not external,external
+            print("DIALOGUE_"+mode.upper(),json.dumps({"results":results,"trace":trace},ensure_ascii=False))
+            page.screenshot(path="proof/"+mode+"-final.png",full_page=True)
+            b.close();return results
+          with sync_playwright() as p:
+            baseline=run(p,"baseline")
+            candidate=run(p,"candidate")
+            assert not baseline["separate_surface_pref"] and not baseline["continuation_after_facts"] and not baseline["budget_remembered"],baseline
+            assert all(candidate.values()),candidate
+            print("REAL_MOBILE_MULTI_TURN_REGRESSION_PASS",json.dumps(candidate))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-dialogue-${{ matrix.engine }}
+          path: proof/
