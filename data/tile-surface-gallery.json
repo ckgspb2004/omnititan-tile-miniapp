@@ -537,12 +537,42 @@
       "score": 1.098
     },
     "AGE ART|AA157001DS": {
-      "status": "no_surface_candidate",
-      "gallery_count": 7
+      "status": "gallery_surface_candidate",
+      "gallery_count": 7,
+      "path": "assets/tile-surfaces/a99c14f73eae913c.jpg",
+      "source_image": "https://ageart.ru/catalog/101737_8.jpg",
+      "product_source": "https://ageart.ru/katalog/aa157002ds",
+      "review": "visual-slab-photo",
+      "score": 0,
+      "source_kind": "factory_primary_photo",
+      "sha256": "a99c14f73eae913cf0a6ed2b98ce075b4e2606bcfd3e58b9580d7a0889d113b6",
+      "source_sha256": "a99c14f73eae913cf0a6ed2b98ce075b4e2606bcfd3e58b9580d7a0889d113b6",
+      "source_dimensions": [
+        399,
+        799
+      ],
+      "face_count_verified": 2,
+      "rights": "approved-project-scope",
+      "review_note": "Exact own first-party gallery title/code and source visual QA; legacy page slug differs from displayed article."
     },
     "AGE ART|AA157002DS": {
-      "status": "no_surface_candidate",
-      "gallery_count": 10
+      "status": "gallery_surface_candidate",
+      "gallery_count": 10,
+      "path": "assets/tile-surfaces/f2e284b14be9b13d.jpg",
+      "source_image": "https://ageart.ru/catalog/101736_8.jpg",
+      "product_source": "https://ageart.ru/katalog/aa157001ds",
+      "review": "visual-slab-photo",
+      "score": 0,
+      "source_kind": "factory_primary_photo",
+      "sha256": "f2e284b14be9b13df54b8f52bc37c537a0d434dde2123e6773b313ef8040aaa2",
+      "source_sha256": "f2e284b14be9b13df54b8f52bc37c537a0d434dde2123e6773b313ef8040aaa2",
+      "source_dimensions": [
+        400,
+        800
+      ],
+      "face_count_verified": 1,
+      "rights": "approved-project-scope",
+      "review_note": "Exact own first-party gallery title/code and source visual QA; legacy page slug differs from displayed article."
     },
     "AGE ART|AA157003DS": {
       "status": "gallery_surface_candidate",

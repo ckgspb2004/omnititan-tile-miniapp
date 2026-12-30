@@ -1,0 +1,106 @@
+name: R21 two exact missing primary photos actual mobile proof
+on:
+  push:
+    branches: [maria-r21-two-exact-primary-admissions-20261230]
+permissions: {contents: read}
+jobs:
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1 pillow==13.0.0
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Exact local source hashes and actual mobile two SKU checks
+        run: |
+          mkdir -p proof
+          node --check maria.js
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/r21-http.log 2>&1 &
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          from playwright.sync_api import sync_playwright
+          import os,json,hashlib,io
+          BASE="http://127.0.0.1:8765"
+          gallery=json.loads(Path("data/tile-surface-gallery.json").read_text())["products"]
+          review=json.loads(Path("data/tile-gallery-reviewed.json").read_text())
+          manifest=json.loads(Path("data/tile-faces-reviewed.json").read_text())
+          expected={"AGE ART|AA157002DS":{"path":"assets/tile-surfaces/f2e284b14be9b13d.jpg","sha256":"f2e284b14be9b13df54b8f52bc37c537a0d434dde2123e6773b313ef8040aaa2","source":"https://ageart.ru/catalog/101736_8.jpg","page":"https://ageart.ru/katalog/aa157001ds","count":1},"AGE ART|AA157001DS":{"path":"assets/tile-surfaces/a99c14f73eae913c.jpg","sha256":"a99c14f73eae913cf0a6ed2b98ce075b4e2606bcfd3e58b9580d7a0889d113b6","source":"https://ageart.ru/catalog/101737_8.jpg","page":"https://ageart.ru/katalog/aa157002ds","count":2}}
+          assert len(review["approved"])==154 and len(manifest["products"])==30 and sum(len(v["faces"]) for v in manifest["products"].values())==115
+          for key,rec in expected.items():
+            e=gallery[key];assert key in review["approved"] and e["face_count_verified"]==rec["count"] and e["sha256"]==rec["sha256"] and e["source_image"]==rec["source"] and e["product_source"]==rec["page"]
+            assert e["path"]==rec["path"]
+            pack=manifest["products"].get(key,{}).get("faces",[])
+            assert len(pack)==(rec["count"] if rec["count"]>1 else 0)
+            for row in (pack or [e]):
+              raw=Path(row["path"]).read_bytes();assert hashlib.sha256(raw).hexdigest()==row["sha256"]
+              im=Image.open(io.BytesIO(raw));assert im.getexif().get(274) is None and im.height>im.width and im.height/im.width>1.8
+              print("R21_EXACT_SOURCE_PASS",key,row["path"],im.size,"EXIF_ORIENTATION",im.getexif().get(274))
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+            page=c.new_page();errs=[];blocked=[]
+            page.on("pageerror",lambda e:errs.append(str(e)))
+            def route(r):
+              if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+              else:blocked.append(r.request.url);r.abort()
+            page.route("**/*",route)
+            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?v=20261230-faces-r21-pcm-seller-r1")
+            page.wait_for_function("window.mariaApp?.state.products.length===193")
+            assert page.evaluate("""()=>{const p=window.mariaApp.state.products.find(x=>x.brand==='AGE ART'&&x.name==='AA157002DS');const q=window.mariaApp.state.products.find(x=>x.brand==='AGE ART'&&x.name==='AA157001DS');return p?.source.endsWith('/aa157001ds')&&q?.source.endsWith('/aa157002ds')&&p.format==='1500 × 750 мм'&&q.format==='1500 × 750 мм'}""")
+            counts=page.evaluate("""()=>({photos:window.mariaApp.state.products.filter(x=>x.surface_photo).length,approx:window.mariaApp.state.products.filter(x=>x.surface_photo_approximate).length})""")
+            assert counts=={"photos":154,"approx":1},counts
+            page.locator("#buyerLiving").click()
+            def choose(name):
+              if page.locator("#catalogSearch").is_hidden():page.locator("#buyerFilterToggle").click()
+              page.locator("#catalogSearch").fill(name)
+              page.locator("#brandSelect").select_option("AGE ART")
+              surface="пол" if page.evaluate("window.mariaApp.state.surface")=="floor" else "стены"
+              page.get_by_role("button",name="Примерить AGE ART "+name+" на "+surface,exact=True).click()
+            def check(type,name,v):
+              rec=expected["AGE ART|"+name]
+              page.wait_for_function("a=>window.mariaApp.state.renderVersion>a[0]&&window.mariaApp.state.selected[a[1]]?.name===a[2]&&window.mariaApp.state.faceUsage?.[a[1]]?.available===a[3]",arg=[v,type,name,rec["count"]])
+              state=page.evaluate("""async t=>{const p=window.mariaApp.state.selected[t],m=p.format.match(/(\d{2,4})\s*[×xх*]\s*(\d{2,4})/i),fmt={a:Number(m[1]),b:Number(m[2])};const pack=await OmniRoomRenderer.loadVerifiedFaces(p.brand+"|"+p.name,p.surface_photo),image=new Image();image.src=p.surface_photo;await image.decode();const used=pack.length>1?pack.map(f=>f.image):[image];return {usage:window.mariaApp.state.faceUsage[t],fmt,pack:pack.length,path:p.surface_photo,fits:used.map(img=>{const fit=OmniRoomRenderer.sourceFit(img,fmt);return {w:fit.sourceWidth,h:fit.sourceHeight,rotate:fit.rotate90,aspect:(fit.rotate90?fit.sourceHeight/fit.sourceWidth:fit.sourceWidth/fit.sourceHeight)*fit.cropX/fit.cropY}}),sku:p.name} }""",type)
+              assert state["usage"]["used"]==rec["count"] and state["pack"]==(rec["count"] if rec["count"]>1 else 0) and not state["usage"]["schematic"] and not state["usage"]["approximate"],state
+              assert state["fmt"]=={"a":1500,"b":750} and state["path"]==rec["path"] and all(abs(f["aspect"]-2)<1e-9 for f in state["fits"]),state
+              print("REAL_R21_EXACT_SKU_EXACT_SOURCE_COUNT_PASS",json.dumps(state))
+              return state
+            v=page.evaluate("window.mariaApp.state.renderVersion||0");choose("AA157002DS");check("floor","AA157002DS",v)
+            page.locator("#buyerNext").click()
+            v=page.evaluate("window.mariaApp.state.renderVersion||0");choose("AA157001DS");check("wall","AA157001DS",v)
+            page.screenshot(path="proof/r21-first-pair.png")
+            page.locator("#chatQuestion").fill("Предложи раскладку на пол");page.locator("#sendQuestion").click()
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'")
+            a=page.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            page.locator("#designerMode").select_option("offset-third")
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='offset-third'")
+            assert a!=page.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            assert page.evaluate("window.mariaApp.state.faceUsage.wall.layout===null && window.mariaApp.state.selected.wall.name==='AA157001DS'")
+            print("R21_SEPARATE_LAYOUT_PRESERVED_PASS")
+            page.screenshot(path="proof/r21-last-pair.png")
+            page.locator("#buyerNext").click();page.wait_for_function("document.querySelector('#calcSection').classList.contains('active')")
+            assert "шт" in page.locator("#floorPieces").inner_text() and "шт" in page.locator("#wallPieces").inner_text()
+            assert not errs,errs
+            t=c.new_page();t.route("**/*",route);t.set_viewport_size({"width":390,"height":700})
+            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
+            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded");t.locator("#guideLaunch").click()
+            frame=t.frame_locator("#mariaConsultDialog iframe");frame.locator("#buyerBathroom").wait_for(state="visible")
+            assert "faces-r21-pcm-seller-r1&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            print("R21_HOME_EMBEDDED_ESTIMATE_PASS",len(blocked))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r21-two-primary-skus-${{ matrix.engine }}
+          path: proof/
