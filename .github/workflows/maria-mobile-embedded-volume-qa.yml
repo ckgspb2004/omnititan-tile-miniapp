@@ -1,0 +1,32 @@
+name: Targeted actual embedded volume proof
+on:
+  push:
+    branches: [maria-mobile-embedded-volume-20261230-1615]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [embedded]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps webkit
+      - name: Serve exact candidate locally (no external customer data)
+        run: python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+      - name: Real WebKit audio receiver and viewport
+        env:
+          MARIA_MODE: ${{ matrix.mode }}
+        run: node tests/maria-mobile-stable-audio.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proof-${{ matrix.mode }}
+          path: mobile-proof
