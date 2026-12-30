@@ -1,0 +1,76 @@
+name: Scoped retail dialogue and discount consistency
+on:
+  push:
+    branches: [maria-retail-consistency-20261231]
+permissions: {contents: read}
+jobs:
+  quote:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Actual ordinal price, special terms and real discounted estimate
+        run: |
+          mkdir -p proof
+          python - <<'PY'
+          import os,json,threading,http.server
+          from playwright.sync_api import sync_playwright
+          server=http.server.ThreadingHTTPServer(("127.0.0.1",0),http.server.SimpleHTTPRequestHandler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          BASE="http://127.0.0.1:"+str(server.server_port)
+          blocked=[];posts=[];errors=[]
+          def route(r):
+            if r.request.method!="GET":posts.append(r.request.url);r.abort()
+            elif r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+            else:blocked.append(r.request.url);r.abort()
+          def ask(f,t):
+            f.locator("#chatQuestion").fill(t);f.locator("#sendQuestion").click()
+            return f.locator("body").evaluate("e=>window.mariaApp.state.lastReply")
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,reduced_motion="reduce",service_workers="block")
+            page=c.new_page();page.route("**/*",route);page.on("pageerror",lambda e:errors.append(str(e)))
+            page.goto(BASE+"/maria.html?v=20261231-retail-review-r1",wait_until="domcontentloaded")
+            page.wait_for_function("window.mariaApp?.state.products.length===187 && window.MariaRetailUI")
+            page.locator("#buyerBathroom").click()
+            offers=page.locator(".buyer-seller-card").evaluate_all("a=>a.map(e=>e.dataset.productKey)")
+            first=ask(page,"Сколько стоит первый вариант?")
+            second=ask(page,"Какая цена у второго?")
+            assert offers[0].split("|")[1] in first and "1 920,00" in first,first
+            assert offers[1].split("|")[1] in second and "2 600,00" in second,second
+            assert page.evaluate("!mariaApp.state.selected.floor&&!mariaApp.state.selected.wall")
+            terms=ask(page,"Можно скидку 5 процентов и отсрочку?")
+            assert "три процента" in terms and "двухсот пятидесяти" in terms and "согласует менеджер" in terms and "На резку и доставку" in terms,terms
+            assert page.locator("#quoteSection").is_hidden()
+            assert page.locator(".buyer-seller-card").evaluate_all("a=>a.map(e=>e.dataset.productKey)")==offers
+            page.locator(".buyer-seller-card[data-surface=floor] button").click();page.locator(".buyer-seller-card[data-surface=wall] button").first.click()
+            page.locator("#buyerNext").click()
+            for k,v in {"length":15,"width":15,"height":2.5,"openings":1,"reserve":10}.items():page.locator("#"+k).fill(str(v))
+            page.locator("#buyerConfirmActual").click()
+            txt=page.locator("#retailPreviewLines").inner_text()
+            assert "Скидка 3%:" in txt and "1 862,40" in txt and "2 522,00" in txt,txt
+            assert page.locator("#quoteSection").is_hidden()
+            e=page.evaluate("""()=>{const e=MariaRetail.estimate(mariaApp.state.selected,mariaApp.calculate());return {area:MariaRetail.area(e.mm2),base:MariaRetail.rub(e.base),discount:MariaRetail.rub(e.discount),total:MariaRetail.rub(e.total),missing:MariaRetail.priceInfo({brand:"BOBO",name:"Paris"})===null}}""")
+            assert e["missing"] and e["base"] in txt and e["discount"] in txt and e["total"] in txt,e
+            page.locator("#retailPreview").scroll_into_view_if_needed();page.screenshot(path="proof/discount-preview.png")
+            assert not posts and not errors,(posts,errors)
+            assert all("telegram.org/js/telegram-web-app.js" in u for u in blocked),blocked
+            print("RETAIL_ORDINAL_SPECIAL_TERMS_NET_UNIT_PASS",json.dumps({"offers":offers,"first":first,"second":second,"terms":terms,"estimate":e,"written":txt},ensure_ascii=False))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retail-consistency-${{ matrix.engine }}
+          path: proof/

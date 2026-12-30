@@ -41,7 +41,7 @@ function cutting(items){
 }
 function linesText(e){
  const a=e.lines.map(x=>{let label=x.surface==="floor"?"Пол":"Стены";return label+": "+(x.info?x.info.label:"Цена уточняется")+(x.line?"; "+area(x.line.mm2)+": "+rub(x.line.base):"; точный объём/фасовка уточняются")});
- if(e.all){a.push("Материалы по розничным ценам: "+rub(e.base));a.push("Объём к заказу: "+area(e.mm2));a.push(e.discount>0n?"Скидка 3%: "+rub(e.discount):"Скидка 3% действует от 250 м² к заказу.");a.push("Предварительно за материалы: "+rub(e.total))}
+ if(e.all){if(e.discount>0n)for(const x of e.lines)a.push((x.surface==="floor"?"Пол":"Стены")+" — цена за м² со скидкой: "+rub(round(x.line.unit*97n,100n))+"/м²");a.push("Материалы по розничным ценам: "+rub(e.base));a.push("Объём к заказу: "+area(e.mm2));a.push(e.discount>0n?"Скидка 3%: "+rub(e.discount):"Скидка 3% действует от 250 м² к заказу.");a.push("Предварительно за материалы: "+rub(e.total))}
  else if(e.lines.length)a.push("Общий итог и скидка пока не рассчитаны: требуется уточнение выбранных позиций.");
  return a;
 }
