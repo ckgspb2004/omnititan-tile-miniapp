@@ -1070,6 +1070,75 @@
           "orientation": "fixed"
         }
       ]
+    },
+    "AGE ART|Botticino Classico АА120914Р": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/35dd83d5db9a32f7.jpg",
+          "sha256": "0f25804919e343c30b9d6052a4bc2a0ed50f27e311e35c20fa096d8a7c0c50a2",
+          "native_source_sha256": "12c7e79e3b8a2fcc98f99762e2fadaf822f4aa350b9c247d5914607a2a3ad638",
+          "source_image": "https://ageart.ru/catalog/101352_8.jpg",
+          "product_source": "https://ageart.ru/katalog/botticino-classico",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/39baa0b5598bc395.jpg",
+          "sha256": "39baa0b5598bc395b8efa1e29b5219483cb567af445e91cb059f05eb6ef79d3b",
+          "source_image": "https://ageart.ru/catalog/101352_6.jpg",
+          "product_source": "https://ageart.ru/katalog/botticino-classico",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
+    },
+    "AGE ART|Breccia Oniciata Marble AA120915P": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/4661e56fb44ca6c6.jpg",
+          "sha256": "e6fcb1211de4c3e4b7b10914e7280209c6b27939a0bc12739d3c784522144187",
+          "native_source_sha256": "aaab9fcfcfaee77cb1b95d76adbae343682ee6beb20f568aab95abe8f2137d01",
+          "source_image": "https://ageart.ru/catalog/101368_9.jpg",
+          "product_source": "https://ageart.ru/katalog/breccia-oniciata-marble",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/8a6b29e657ee4497.jpg",
+          "sha256": "8a6b29e657ee44971ff205fd0fc32176fc86210d0b24d089e016ffb1270065ad",
+          "source_image": "https://ageart.ru/catalog/101368_6.jpg",
+          "product_source": "https://ageart.ru/katalog/breccia-oniciata-marble",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
+    },
+    "AGE ART|Fior Di Bosco Luna AA120907P": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/78e663a995744550.jpg",
+          "sha256": "398f9a55ec75931957b6c3cf5c4583475bafe2cbab0360b2b820f0003591031f",
+          "native_source_sha256": "04208d7762b9b17d2e8dd8d226195f229770c8c6222aa30eb848cbd3ac7e2e60",
+          "source_image": "https://ageart.ru/catalog/101295_9.jpg",
+          "product_source": "https://ageart.ru/katalog/fior-di-bosco-luna-aa120907p",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/89e316c1ee4bdc87.jpg",
+          "sha256": "89e316c1ee4bdc876762e07d85e4d3d2051aeef969e87089a939d83ba47a5829",
+          "source_image": "https://ageart.ru/catalog/101295_6.jpg",
+          "product_source": "https://ageart.ru/katalog/fior-di-bosco-luna-aa120907p",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
     }
   }
 }
