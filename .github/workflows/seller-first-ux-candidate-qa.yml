@@ -1,0 +1,121 @@
+name: Seller first viewport buyer path
+on:
+  push:
+    branches: [maria-seller-pcm-combined-qa-20261230]
+permissions: {contents: read}
+jobs:
+  visual:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Real buyer journey on mobile, desktop and embedded
+        run: |
+          mkdir -p proof
+          node --check maria.js
+          node --check maria-buyer-mobile.js
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/seller-http.log 2>&1 &
+          python - <<'PY'
+          import os,json
+          from playwright.sync_api import sync_playwright
+          BASE="http://127.0.0.1:8765"
+          def route(r):
+            if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+            else:r.abort()
+          def inspect(page,frame,room,path,firstscreen=True):
+            frame.locator("#buyerBathroom").wait_for(state="visible")
+            frame.locator("#buyerBathroom").wait_for()
+            frame.locator("#buyerBathroom" if room=="bath" else "#buyerLiving").click()
+            cards=frame.locator(".buyer-seller-card")
+            assert cards.count()==2, cards.count()
+            rows=cards.evaluate_all("""els=>els.map(e=>({key:e.dataset.productKey,surface:e.dataset.surface,photo:e.querySelector('img').getAttribute('src'),reason:e.querySelector('p').textContent,rect:e.querySelector('button').getBoundingClientRect().toJSON()}))""")
+            assert rows[0]["surface"]=="floor" and rows[1]["surface"]=="wall" and rows[0]["key"]!=rows[1]["key"],rows
+            assert all(x["photo"].startswith("assets/tile-surfaces/") and len(x["reason"])>15 and x["rect"]["height"]>=44 for x in rows),rows
+            assert frame.locator("#floorChosen").inner_text()=="Не выбран" and frame.locator("#wallChosen").inner_text()=="Не выбраны"
+            if firstscreen:
+              inner=frame.locator("#buyerSellerPlan").evaluate("e=>({height:innerHeight,scroll:scrollY,width:innerWidth,body:document.documentElement.scrollWidth,rect:e.getBoundingClientRect().toJSON()})")
+              assert inner["body"]<=inner["width"]+1,inner
+              assert all(r["rect"]["bottom"]<=inner["height"] and r["rect"]["top"]>=0 for r in rows),(inner,rows)
+              assert inner["scroll"]<=10,inner
+            page.screenshot(path=path)
+            print("VISIBLE_EXACT_DISTINCT_PAIR",room,json.dumps(rows,ensure_ascii=False))
+            return rows
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+            page=c.new_page();page.route("**/*",route);errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+            page.goto(BASE+"/maria.html?v=20261230-seller-ux-r1",wait_until="domcontentloaded")
+            page.wait_for_function("window.mariaApp?.state.products.length===187")
+            assert page.locator("#buyerSellerPlan").is_hidden()
+            assert page.locator("#playIntro").is_hidden()
+            assert page.locator("#buyerBathroom").is_visible() and page.locator("#buyerLiving").is_visible()
+            assert page.locator("#buyerStepLabel").inner_text()=="Для какой комнаты подбираем плитку?"
+            assert not page.evaluate("window.mariaApp.state.voiceEnabled")
+            assert "уже подобрала" not in page.evaluate("window.mariaApp.state.lastReply").lower()
+            page.screenshot(path="proof/first-screen.png")
+            rows=inspect(page,page,"bath","proof/room-offers.png")
+            # Explicit single click selects only floor, then actual preview.
+            page.locator(".buyer-seller-card[data-surface=floor] button").click()
+            page.wait_for_function("window.mariaApp.state.selected.floor && !window.mariaApp.state.selected.wall")
+            assert page.evaluate("window.mariaApp.state.selected.floor.brand+'|'+window.mariaApp.state.selected.floor.name")==rows[0]["key"]
+            assert page.locator("#roomSection").evaluate("e=>e.classList.contains('active')")
+            page.locator("#buyerNext").click()
+            page.locator(".buyer-seller-card[data-surface=wall] button").click()
+            page.wait_for_function("window.mariaApp.state.selected.floor && window.mariaApp.state.selected.wall")
+            assert page.evaluate("window.mariaApp.state.selected.wall.brand+'|'+window.mariaApp.state.selected.wall.name")==rows[1]["key"]
+            assert page.evaluate("window.mariaApp.state.selected.floor.brand+'|'+window.mariaApp.state.selected.floor.name")==rows[0]["key"]
+            page.screenshot(path="proof/preview.png")
+            page.locator("#buyerNext").click()
+            assert page.locator("#calcSection").evaluate("e=>e.classList.contains('active')")
+            assert "шт" in page.locator("#floorPieces").inner_text() and "шт" in page.locator("#wallPieces").inner_text()
+            page.screenshot(path="proof/estimate.png")
+            # Further explicit alternatives are not the previous two and never change selections automatically.
+            page.locator("#buyerOtherFloor").click()
+            replacement=page.locator(".buyer-seller-card[data-surface=floor]").evaluate_all("els=>els.map(e=>e.dataset.productKey)")
+            assert len(replacement)>=1 and all(x not in [r["key"] for r in rows] for x in replacement),replacement
+            assert page.evaluate("window.mariaApp.state.selected.floor.brand+'|'+window.mariaApp.state.selected.floor.name")==rows[0]["key"]
+            assert page.locator("#buyerReadReply").is_visible()
+            page.locator("#buyerReadReply").click()
+            assert page.locator("#buyerReadReply").get_attribute("aria-expanded")=="true"
+            assert not errors,errors
+            print("EXPLICIT_PREVIEW_ESTIMATE_OTHER_OPTIONS_PASS",replacement)
+            # Desktop ordinary visit.
+            d=b.new_context(viewport={"width":1366,"height":900},device_scale_factor=1).new_page()
+            d.route("**/*",route);d.goto(BASE+"/maria.html?v=20261230-seller-ux-r1",wait_until="domcontentloaded")
+            d.wait_for_function("window.mariaApp?.state.products.length===187")
+            living=inspect(d,d,"living","proof/desktop.png",False)
+            assert all(l["key"]!=r["key"] for l,r in zip(living,rows)),(living,rows)
+            print("DISTINCT_FRESH_ROOM_PAIRS_PASS")
+            # Same unselected buyer changes room without selecting a product.
+            d.locator("#buyerBathroom").click()
+            switched=d.locator(".buyer-seller-card").evaluate_all("els=>els.map(e=>e.dataset.productKey)")
+            assert len(switched)==2 and all(x not in [v["key"] for v in living] for x in switched),switched
+            assert d.evaluate("window.mariaApp.state.selected.floor===null && window.mariaApp.state.selected.wall===null")
+            print("SAME_FLOW_ROOM_SWITCH_NEW_PAIR_PASS",switched)
+            # Actual HOME embedded launch; Telegram-like environment only, not owner device.
+            t=c.new_page();t.route("**/*",route);t.set_viewport_size({"width":390,"height":700})
+            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
+            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded");t.locator("#guideLaunch").click()
+            fr=t.frame_locator("#mariaConsultDialog iframe")
+            fr.locator("#buyerBathroom").wait_for(state="visible")
+            assert "seller-ux-r1&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            inspect(t,fr,"bath","proof/embedded.png",True)
+            print("SELLER_REAL_HOME_EMBEDDED_PASS")
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seller-first-${{ matrix.engine }}
+          path: proof/
