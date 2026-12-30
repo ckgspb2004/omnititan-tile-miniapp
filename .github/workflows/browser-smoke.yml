@@ -80,7 +80,10 @@ jobs:
               await live.waitForFunction(()=>document.getElementById('mariaConsultDialog')?.open);
               const frame=live.frameLocator('#mariaConsultDialog iframe');
               await frame.locator('#chatQuestion').waitFor({state:'visible',timeout:25000});
-              await frame.locator('#catalogCountTop').filter({hasText:/193/}).waitFor({timeout:25000});
+              // Mobile first-screen layout hides count text by design; keep its exact
+              // catalogue assertion, and use actual visible input as the UI gate.
+              await frame.locator('#catalogCountTop').filter({hasText:/193/}).waitFor({state:'attached',timeout:25000});
+              if(!await frame.locator('#chatQuestion').isVisible())throw Error('Live Maria question input hidden');
               await live.locator('#mariaConsultDialog > button').click();
               if(await live.locator('#mariaConsultDialog').evaluate(el=>el.open))throw Error('Live real Maria return failed');
               console.log('LIVE_REAL_MARIA_ENTRY_RETURN_PASS',base);

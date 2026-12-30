@@ -106,11 +106,23 @@ jobs:
             if(bounds.scroll>bounds.width+2)throw Error('Mobile horizontal scrolling');
             if(bounds.video.width>bounds.portrait.width+2||bounds.video.height>bounds.portrait.height+2)throw Error('Portrait video overflow');
             if(bounds.question.width<80)throw Error('Mobile chat question unavailable');
-            await mobile.locator('[data-say="Рассчитать плитку"]').click();
-            if(!await mobile.locator('#calcSection').evaluate(x=>x.classList.contains('active')))throw Error('Mobile Maria calc command failed');
-            await mobile.locator('[data-target="catalogSection"]').click();
+            // The old quick action is hidden on mobile. Exercise the visible
+            // customer route and assert selections persist into calculation.
+            await mobile.locator('#buyerBathroom').click();
+            await mobile.waitForFunction(()=>window.mariaApp.state.surface==='floor' && window.mariaApp.state.roomName==='ванной');
             await mobile.locator('#products .tile-card button').first().click();
             if(!await mobile.locator('#roomSection').evaluate(x=>x.classList.contains('active')))throw Error('Mobile selection failed');
+            const floor=await mobile.evaluate(()=>window.mariaApp.state.selected.floor?.name);
+            await mobile.locator('#buyerNext').click();
+            await mobile.waitForFunction(()=>window.mariaApp.state.surface==='wall' && document.querySelector('#catalogSection').classList.contains('active'));
+            await mobile.locator('#products .tile-card button').first().click();
+            await mobile.waitForFunction(()=>window.mariaApp.state.selected.wall && document.querySelector('#roomSection').classList.contains('active'));
+            const wall=await mobile.evaluate(()=>window.mariaApp.state.selected.wall.name);
+            if(!floor||!wall)throw Error('Mobile floor/wall choices missing');
+            await mobile.locator('#buyerNext').click();
+            if(!await mobile.locator('#calcSection').evaluate(x=>x.classList.contains('active')))throw Error('Mobile Maria calc command failed');
+            if(!await mobile.evaluate(({floor,wall})=>window.mariaApp.state.selected.floor.name===floor&&window.mariaApp.state.selected.wall.name===wall,{floor,wall}))throw Error('Mobile estimate lost selections');
+            if(!(await mobile.locator('#floorPieces').innerText()).includes('шт')||!(await mobile.locator('#wallPieces').innerText()).includes('шт'))throw Error('Mobile quantity output missing');
             if(errs.length)throw Error('Mobile JavaScript failures: '+errs.join(' | '));
             await mobile.screenshot({path:'maria-iphone.png',fullPage:false});
             console.log('MARIA_IPHONE_WEBKIT_SALES_PASS');
