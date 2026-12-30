@@ -1,0 +1,112 @@
+name: Public R13 exact two manufacturer gallery packs actual mobile proof
+on:
+  push:
+    branches: [maria-public-r13-two-skus-20261230]
+permissions: {contents: read}
+jobs:
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Exact local source hashes and actual mobile two SKU checks
+        run: |
+          mkdir -p proof
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os,json,hashlib,urllib.request,time
+          BASE="https://ckgspb2004.github.io/omnititan-tile-miniapp"
+          EXPECTED={"maria.js":"adcbfda3cbdc9156c53083616b71095d7729d5a6","maria.html":"c289ef52ecad3bda46dd1086eaf814d0371f50ff","index.html":"5e5a86e7a70c03222c8b5609597d284f957ccc78","maria-showroom-entry.js":"ffa5ee9118824143096cd3a5d84b43e470a6a26a","data/tile-faces-reviewed.json":"633b02528ea8183f64812923203cab0329f81a19","assets/tile-surfaces/5e387462b00f2193.jpg":"29b653ada6a958e62a168d8bbddbfaa88a30d94d","assets/tile-surfaces/a0d061d3e49694c1.jpg":"1c565acc632141b1ca1c2e7ba87381e985d2844e","assets/tile-surfaces/566ba259e6fb11c9.jpg":"979e51aae3a8149b0f762e725077513373724be8"}
+          def check():
+            for name,expected in EXPECTED.items():
+              req=urllib.request.Request(BASE+"/"+name+"?qa=20261230-faces-r13",headers={"Cache-Control":"no-cache"})
+              with urllib.request.urlopen(req,timeout=25) as response:
+                data=response.read();assert response.status==200
+                actual=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+                if actual!=expected:return False
+            return True
+          for attempt in range(8):
+            if check():break
+            time.sleep(10)
+          else:raise AssertionError("PUBLIC_BLOB_MISMATCH")
+          print("PUBLIC_EXACT_8_CHANGED_BLOBS_PASS",EXPECTED)
+          with urllib.request.urlopen(BASE+"/data/tile-faces-reviewed.json") as r:manifest=json.load(r)
+          with urllib.request.urlopen(BASE+"/data/tile-surface-gallery.json") as r:gallery=json.load(r)["products"]
+          keys=["AGE ART|AA120015DS","AGE ART|Bardiglio Nuvolato Light AA120704P"]
+          assert len(manifest["products"])==23 and sum(len(v["faces"]) for v in manifest["products"].values())==95
+          for key in keys:
+            rows=manifest["products"][key]["faces"];expected=3 if key.endswith('AA120015DS') else 2;assert len(rows)==expected and rows[0]["path"]==gallery[key]["path"]
+            assert rows[0]["native_source_sha256"]!=rows[0]["sha256"]
+            for f in rows:
+              with urllib.request.urlopen(BASE+"/"+f["path"]) as r:raw=r.read()
+              assert hashlib.sha256(raw).hexdigest()==f["sha256"]
+          print("PUBLIC_5_DISTINCT_APPROVED_LOCAL_SOURCE_SHA_PASS")
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+            page=c.new_page();errs=[];blocked=[]
+            page.on("pageerror",lambda e:errs.append(str(e)))
+            def route(r):
+              if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+              else:blocked.append(r.request.url);r.abort()
+            page.route("**/*",route)
+            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?v=20261230-faces-r13")
+            page.wait_for_function("window.mariaApp?.state.products.length===193")
+            counts=page.evaluate("""()=>({photos:window.mariaApp.state.products.filter(x=>x.surface_photo).length,approx:window.mariaApp.state.products.filter(x=>x.surface_photo_approximate).length})""")
+            assert counts=={"photos":150,"approx":1},counts
+            page.locator("#buyerLiving").click()
+            def choose(name):
+              if page.locator("#catalogSearch").is_hidden():page.locator("#buyerFilterToggle").click()
+              page.locator("#catalogSearch").fill(name)
+              page.locator("#brandSelect").select_option("AGE ART")
+              page.locator("#products article button").first.click()
+            def check(type,name,v,expected):
+              page.wait_for_function("a=>window.mariaApp.state.renderVersion>a[0]&&window.mariaApp.state.selected[a[1]]?.name===a[2]&&window.mariaApp.state.faceUsage?.[a[1]]?.available===a[3]",arg=[v,type,name,expected])
+              state=page.evaluate("""async t=>{const p=window.mariaApp.state.selected[t],m=p.format.match(/(\d{2,4})\s*[×xх*]\s*(\d{2,4})/i),fmt={a:Number(m[1]),b:Number(m[2])};const faces=await OmniRoomRenderer.loadVerifiedFaces(p.brand+"|"+p.name,p.surface_photo);return {usage:window.mariaApp.state.faceUsage[t],fmt,faceFits:faces.map(f=>{const fit=OmniRoomRenderer.sourceFit(f.image,fmt);return {w:fit.sourceWidth,h:fit.sourceHeight,rotate:fit.rotate90,aspect:(fit.rotate90?fit.sourceHeight/fit.sourceWidth:fit.sourceWidth/fit.sourceHeight)*fit.cropX/fit.cropY}}),sku:p.name} }""",type)
+              assert state["usage"]["used"]==expected and len(state["faceFits"])==expected
+              target=state["fmt"]["a"]/state["fmt"]["b"]
+              assert all(abs(f["aspect"]-target)<1e-9 for f in state["faceFits"]),state
+              if name=="AA120015DS":assert all(f["rotate"] and f["h"]>f["w"] for f in state["faceFits"]),state
+              else:assert all(not f["rotate"] and f["w"]>f["h"] for f in state["faceFits"]),state
+              print("REAL_R13_EXACT_SKU_EXPECTED_FACES_PASS",json.dumps(state))
+              return state
+            v=page.evaluate("window.mariaApp.state.renderVersion||0");choose("AA120015DS");check("floor","AA120015DS",v,3)
+            page.locator("#buyerNext").click()
+            v=page.evaluate("window.mariaApp.state.renderVersion||0");choose("Bardiglio Nuvolato Light AA120704P");check("wall","Bardiglio Nuvolato Light AA120704P",v,2)
+            page.screenshot(path="proof/r13-first-pair.png")
+            page.locator("#chatQuestion").fill("Предложи раскладку на пол");page.locator("#sendQuestion").click()
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'")
+            a=page.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            page.locator("#designerMode").select_option("offset-third")
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='offset-third'")
+            assert a!=page.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            assert page.evaluate("window.mariaApp.state.faceUsage.wall.layout===null && window.mariaApp.state.selected.wall.name==='Bardiglio Nuvolato Light AA120704P'")
+            print("R13_SEPARATE_LAYOUT_PRESERVED_PASS")
+            page.screenshot(path="proof/r13-last-pair.png")
+            page.locator("#buyerNext").click();page.wait_for_function("document.querySelector('#calcSection').classList.contains('active')")
+            assert "шт" in page.locator("#floorPieces").inner_text() and "шт" in page.locator("#wallPieces").inner_text()
+            assert not errs,errs
+            t=c.new_page();t.route("**/*",route);t.set_viewport_size({"width":390,"height":700})
+            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
+            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded");t.locator("#guideLaunch").click()
+            frame=t.frame_locator("#mariaConsultDialog iframe");frame.locator("#buyerBathroom").wait_for(state="visible")
+            assert "faces-r13&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            print("R13_HOME_EMBEDDED_ESTIMATE_PASS",len(blocked))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r13-two-live-skus-${{ matrix.engine }}
+          path: proof/
