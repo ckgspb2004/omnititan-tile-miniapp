@@ -16,7 +16,7 @@ const local='https://ckgspb2004.github.io/omnititan-tile-miniapp';
       if(u.pathname==='/api/maria/speech')return route.fulfill({status:503,contentType:'application/json',body:'{"error":"offline QA fixture"}'});
       blocked.push(u.origin+u.pathname);return route.abort();
     });
-    const res=await page.goto(local+'/maria.html',{waitUntil:'networkidle'});
+    const res=await page.goto(local+'/maria.html?v=20261230-faces-r17-pcm-seller-r1',{waitUntil:'networkidle'});
     assert(res.status()===200,name+' HTTP '+res.status());
     await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===193,{timeout:20000});
     const skip=page.locator('#mariaWalkSkip');
