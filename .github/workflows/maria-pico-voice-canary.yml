@@ -85,7 +85,7 @@ jobs:
              function ck(x,m){if(!x)throw Error(m)}
              const f=await fetch('input.json').then(x=>x.json()),style=new Float32Array(await fetch('style.bin').then(x=>x.arrayBuffer()));
              const o=window.ort;ck(o?.InferenceSession,'EXISTING_ORT_ABSENT');
-             o.env.wasm.wasmPaths='../assets/maria-voice/vendor/ort/';o.env.wasm.numThreads=1;o.env.wasm.proxy=false;
+             o.env.wasm.wasmPaths=new URL('/assets/maria-voice/vendor/ort/',location.origin).href;o.env.wasm.numThreads=1;o.env.wasm.proxy=false;
              const t0=performance.now();const s=await o.InferenceSession.create('kitten_tts_2_pico_ru_int4.onnx',{executionProviders:['wasm'],graphOptimizationLevel:'all'});
              const load=Math.round(performance.now()-t0);ck(s.inputNames.join(',')==='input_ids,style,speed','MODEL_SCHEMA_INPUT');ck(s.outputNames.includes('waveform')&&s.outputNames.includes('durations'),'MODEL_SCHEMA_OUTPUT');
              const start=performance.now();const out=await s.run({input_ids:new o.Tensor('int64',BigInt64Array.from(f.tokens,BigInt),[1,f.tokens.length]),style:new o.Tensor('float32',style,[1,256]),speed:new o.Tensor('float32',Float32Array.of(1),[1])});
