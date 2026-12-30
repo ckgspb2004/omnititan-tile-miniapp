@@ -1226,6 +1226,102 @@
           "orientation": "fixed"
         }
       ]
+    },
+    "AGE ART|Fior Di Bosco Mare AA120908P": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/e00079e5547c2497.jpg",
+          "sha256": "63fdd3e574732e8504bec8424f0a1b3990db859954ccdb5374b1d3b7108e7733",
+          "native_source_sha256": "f0b692ea6d1e3b1d7646f57b03e3383044d2494f9da73e2166cbafe0b4762cdc",
+          "source_image": "https://ageart.ru/catalog/101296_8.jpg",
+          "product_source": "https://ageart.ru/katalog/fior-di-bosco-moon-aa120908p",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/cf03d9b6f771574b.jpg",
+          "sha256": "cf03d9b6f771574bc3079124114801faaba76a57a74f261b4051bceac963e463",
+          "source_image": "https://ageart.ru/catalog/101296_6.jpg",
+          "product_source": "https://ageart.ru/katalog/fior-di-bosco-moon-aa120908p",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/fec926799dd03dd2.jpg",
+          "sha256": "fec926799dd03dd236e4fb0b3351de4da3cfccbcfb4b0bca4116a735527de9cc",
+          "source_image": "https://ageart.ru/catalog/101296_5.jpg",
+          "product_source": "https://ageart.ru/katalog/fior-di-bosco-moon-aa120908p",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
+    },
+    "AGE ART|Imperial Brown AA120703P": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/7fa0e32e5c895660.jpg",
+          "sha256": "ce64a025f07bd43cd44d366b42438eb7b759a163979bb101891e1f7af8f166ec",
+          "native_source_sha256": "646c42ed85bd43e1831b7fdb4610ac8b5e34f2dbcb714c24431695645964881b",
+          "source_image": "https://ageart.ru/catalog/101144_8.JPG",
+          "product_source": "https://ageart.ru/katalog/imperial-brown-aa120703p-1200-600",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/b3c65be06594c991.jpg",
+          "sha256": "b3c65be06594c991bd96c512260eb918dec8ef598f03ee6a710fe42335fde4ab",
+          "source_image": "https://ageart.ru/catalog/101144_6.JPG",
+          "product_source": "https://ageart.ru/katalog/imperial-brown-aa120703p-1200-600",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/e4a69441a56e8801.jpg",
+          "sha256": "e4a69441a56e88016f3619801bf34504da115621193640e561c66458b04e06ce",
+          "source_image": "https://ageart.ru/catalog/101144_5.JPG",
+          "product_source": "https://ageart.ru/katalog/imperial-brown-aa120703p-1200-600",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
+    },
+    "AGE ART|АА157012DS": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/9b8e2ff7079e10ef.jpg",
+          "sha256": "2446a968736953aa1c8204c26f240502d8d8b1bac78dee7de08666cafa262265",
+          "native_source_sha256": "3a47955723fed0db8eff8ab49e8dc9d424eed07e920460c8ab8b8650e726acdd",
+          "source_image": "https://ageart.ru/catalog/101768_8.jpg",
+          "product_source": "https://ageart.ru/katalog/aa157012ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/f4a1c35dc19189fc.jpg",
+          "sha256": "f4a1c35dc19189fcb660219b1dcea2c8dbd106489de0b2174a4803e2c3dee1e4",
+          "source_image": "https://ageart.ru/catalog/101768_7.jpg",
+          "product_source": "https://ageart.ru/katalog/aa157012ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/710bbd35b8c68c93.jpg",
+          "sha256": "710bbd35b8c68c934733a81d4e0507636a796a049b74b23298d30b0b580d0145",
+          "source_image": "https://ageart.ru/catalog/101768_6.jpg",
+          "product_source": "https://ageart.ru/katalog/aa157012ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
     }
   }
 }
