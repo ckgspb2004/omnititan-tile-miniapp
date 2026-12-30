@@ -1322,6 +1322,61 @@
           "orientation": "fixed"
         }
       ]
+    },
+    "AGE ART|AA120015DS": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/432727f430960c18.jpg",
+          "sha256": "91f07c2ddcfaa325583714006428f61c5d8e43b1a828bae54f1ea2cb083c17e5",
+          "native_source_sha256": "0e75ad20405ca05a9d1355b4d13376fdc83b01e58859aa8603ce247444d6c68d",
+          "source_image": "https://ageart.ru/catalog/101773_7.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120015ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/5e387462b00f2193.jpg",
+          "sha256": "5e387462b00f2193a92b2e3e44a26327525f3dd1cd68e8d1627cd8c0329c7356",
+          "source_image": "https://ageart.ru/catalog/101773_6.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120015ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/a0d061d3e49694c1.jpg",
+          "sha256": "a0d061d3e49694c1f65c2c967dcf3309b6bcf16d720ffbd1467da0c57a419f90",
+          "source_image": "https://ageart.ru/catalog/101773_5.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120015ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
+    },
+    "AGE ART|Bardiglio Nuvolato Light AA120704P": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/f24ed0535bfaa8c6.jpg",
+          "sha256": "ae1e10bbbdfdb2e1a8e51d4f407d249fadca635b4658014655129e74812e79cd",
+          "native_source_sha256": "2057954620e5235af456b53ee3fbaf668c262f8edd56ebb56cf4bcd55c16b229",
+          "source_image": "https://ageart.ru/catalog/101148_7.jpg",
+          "product_source": "https://ageart.ru/katalog/bardiglio-nuvolato-light-aa120704p-1200-600",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/566ba259e6fb11c9.jpg",
+          "sha256": "566ba259e6fb11c99d3597c54bcccb24c1cd47768d5011eb3512492d08d03038",
+          "source_image": "https://ageart.ru/catalog/101148_6.jpg",
+          "product_source": "https://ageart.ru/katalog/bardiglio-nuvolato-light-aa120704p-1200-600",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
     }
   }
 }
