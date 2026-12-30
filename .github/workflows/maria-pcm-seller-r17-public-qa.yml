@@ -1,0 +1,74 @@
+name: Maria R17 public exact integrated runtime verification
+on:
+  push:
+    branches: [maria-pcm-seller-r17-public-qa-20261230]
+    paths: ['.github/workflows/maria-pcm-seller-r17-public-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  public:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      ENGINE: ${{ matrix.engine }}
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact already approved synthetic WAV
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52757263924
+          name: proof-direct
+          path: qa-pcm/prior
+      - name: Exact deployed runtime and R17 data/assets
+        run: |
+          cp qa-pcm/prior/direct-synthetic-question.wav qa-pcm/real.wav
+          echo '3f019334ace979b735b3b3d12080eab9258b628f24f897bb9a9bd7a6b9f1c75f  qa-pcm/real.wav' | sha256sum -c -
+          python - <<'PY'
+          from pathlib import Path
+          import urllib.request, hashlib, time
+          base='https://ckgspb2004.github.io/omnititan-tile-miniapp/'
+          paths=['maria.js','maria.html','index.html','maria-showroom-entry.js','assets/maria-body-proof/body.js','room-renderer.js','data/tile-gallery-reviewed.json','data/tile-surface-gallery.json','data/tile-faces-reviewed.json','assets/tile-surfaces/3c1ace42cbd51bd6.jpg','assets/tile-surfaces/0e2e15c7f1a7e49f.jpg']
+          for p in paths:
+              expected=Path(p).read_bytes()
+              for attempt in range(2):
+                  try:
+                      with urllib.request.urlopen(base+p+'?v=20261230-faces-r17-pcm-seller-r1',timeout=25) as response:
+                          actual=response.read()
+                      break
+                  except Exception:
+                      if attempt: raise
+                      time.sleep(3)
+              assert actual==expected,p
+              print('PUBLIC_EXACT_BYTES_PASS',p,hashlib.sha256(actual).hexdigest())
+          PY
+      - name: Browser test dependencies
+        run: |
+          npm install --no-audit --no-fund --no-save playwright@1.66.1
+          python -m pip install playwright==1.66.1 pillow==13.0.0
+          npx playwright install --with-deps "$ENGINE"
+      - name: Actual public seller advice, visible opt-in audio and R17 broad regression
+        run: |
+          mkdir -p qa-pcm/proof
+          node qa-pcm/seller-full-site.cjs
+          node qa-pcm/full-site-voice.cjs
+          python qa-pcm/r17-broad.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-public-r17-integrated-${{ matrix.engine }}
+          path: qa-pcm/proof/
+          if-no-files-found: warn
+          retention-days: 7
