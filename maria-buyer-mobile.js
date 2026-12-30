@@ -40,7 +40,8 @@
   else chooseSurface(f?"wall":"floor",null);
  });
  $("buyerFilterToggle").addEventListener("click",()=>{const open=$("buyerFilters").classList.toggle("buyer-filter-open");$("buyerFilterToggle").setAttribute("aria-expanded",String(open));$("buyerFilterToggle").textContent=open?"Поиск и бренд ▴":"Поиск и бренд ▾"});
- $("buyerReadReply").addEventListener("click",()=>{$("chatLog").scrollIntoView({block:"start",behavior:"instant"})});
+ $("buyerReadReply").addEventListener("click",()=>{const expanded=$("buyerLatest").classList.toggle("buyer-reply-expanded");$("buyerReadReply").setAttribute("aria-expanded",String(expanded));$("buyerReadReply").textContent=expanded?"Свернуть":"Читать ответ"});
+ $("buyerPortrait").addEventListener("click",()=>{if(!mobile.matches)return;const expanded=document.querySelector(".assistant-head").classList.toggle("buyer-portrait-expanded");$("buyerPortrait").setAttribute("aria-pressed",String(expanded));$("buyerPortrait").textContent=expanded?"Вернуть компактный вид":"Увеличить фигуру"});
  $("products").addEventListener("click",e=>{if(e.target.closest("article button")&&activeSection()==="roomSection")scrollToWorkspace();sync()});
  for(const b of document.querySelectorAll(".workspace-tabs button"))b.addEventListener("click",()=>{if(mobile.matches)scrollToWorkspace();sync()});
  for(const id of ["roomChooseFloor","roomChooseWall","backToCatalog"])$(id)?.addEventListener("click",()=>{scrollToWorkspace();sync()});
