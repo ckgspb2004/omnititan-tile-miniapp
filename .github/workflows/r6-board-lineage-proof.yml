@@ -1,0 +1,148 @@
+name: R6 factory board crop lineage and exact catalogue schematic proof
+on:
+  push:
+    branches: [maria-factory-board-faces-r6-20261230]
+permissions: {contents: read}
+jobs:
+  actual:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1 pillow==13.0.0
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Reproduce exact board crop provenance and actual customer path
+        run: |
+          mkdir -p proof
+          node --check room-renderer.js
+          node --check maria.js
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/board-http.log 2>&1 &
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image,ImageChops,ImageStat
+          from playwright.sync_api import sync_playwright
+          import os,json,hashlib,io,itertools
+          BASE="http://127.0.0.1:8765"
+          manifest=json.loads(Path("data/tile-faces-reviewed.json").read_text())
+          gallery=json.loads(Path("data/tile-surface-gallery.json").read_text())["products"]
+          keys=["AGE ART|AA120220R","AGE ART|AA120223R","AGE ART Slim|Brown Levanto SR27"]
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          board_report=[]
+          for key in keys:
+            rows=manifest["products"][key]["faces"];expected=10 if "Brown Levanto" in key else 8;assert len(rows)==expected
+            board_path=rows[0]["source_asset"];board_raw=Path(board_path).read_bytes()
+            assert sha(board_raw)==rows[0]["source_sha256"]
+            board=Image.open(io.BytesIO(board_raw)).convert("RGB");assert board.size==((800,558) if expected==10 else (850,849))
+            assert gallery[key]["path"]==rows[0]["path"] and gallery[key]["source_asset"]==board_path
+            assert len({f["sha256"] for f in rows})==expected and len({f["path"] for f in rows})==expected
+            for a,b in itertools.combinations([r["source_crop"] for r in rows],2):
+              assert not(max(a[0],b[0])<min(a[2],b[2]) and max(a[1],b[1])<min(a[3],b[3]))
+            exact=0;max_error=0;hashes=[]
+            for r in rows:
+              assert r["source_kind"]=="factory_board_crop" and r["source_asset"]==board_path and r["source_sha256"]==sha(board_raw) and r["source_image"]==rows[0]["source_image"]
+              l,t,rr,b=r["source_crop"];assert 0<=l<rr<=board.width and 0<=t<b<=board.height
+              true_crop=board.crop((l,t,rr,b));buf=io.BytesIO();true_crop.save(buf,"JPEG",quality=95,subsampling=0,optimize=True)
+              raw=Path(r["path"]).read_bytes();assert sha(raw)==r["sha256"]
+              if sha(buf.getvalue())==r["sha256"]:exact+=1
+              actual=Image.open(io.BytesIO(raw)).convert("RGB");assert actual.size==(rr-l,b-t)
+              err=max(ImageStat.Stat(ImageChops.difference(actual,true_crop)).mean);max_error=max(max_error,err);assert err<3.5,err
+              # No full black border separating the photographed slab panels.
+              for edge in [actual.crop((0,0,1,actual.height)),actual.crop((actual.width-1,0,actual.width,actual.height)),actual.crop((0,0,actual.width,1)),actual.crop((0,actual.height-1,actual.width,actual.height))]:
+                pix=list(edge.getdata());assert sum(max(p)<16 for p in pix)/len(pix)<.9, (r["path"],"board seam")
+              gray=actual.convert("L").resize((17,16));h=sum((gray.getpixel((x,y))>gray.getpixel((x+1,y)))<<(y*16+x) for y in range(16) for x in range(16));hashes.append(h)
+            mindiff=min((a^b).bit_count() for a,b in itertools.combinations(hashes,2))
+            assert mindiff>48,mindiff
+            board_report.append({"key":key,"originalBoardSHA":sha(board_raw),"crops":expected,"rawReproduced":exact,"maxDecodedCropMeanError":max_error,"minDHashDifference":mindiff})
+          print("OFFLINE_REAL_BOARD_LINEAGE_26_DISTINCT_PASS",json.dumps(board_report))
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+            page=c.new_page();errs=[];blocked=[]
+            page.on("pageerror",lambda e:errs.append(str(e)))
+            def route(r):
+              if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+              else:blocked.append(r.request.url);r.abort()
+            page.route("**/*",route)
+            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?v=20261230-faces-r6")
+            page.wait_for_function("window.mariaApp?.state.products.length===193")
+            assert page.evaluate("window.mariaApp.state.products.filter(p=>p.surface_photo).length") == 150
+            gates=page.evaluate("""m=>{const e=OmniRoomRenderer,key='AGE ART|AA120220R',primary=m.products[key].faces[0].path;const make=()=>JSON.parse(JSON.stringify(m));
+              if(e.approvedFaceRecords(m,key,primary).length!==8)throw Error("Real board pack rejected");
+              let bad=make();bad.products[key].faces[1].source_crop=[200,0,410,422];if(e.approvedFaceRecords(bad,key,primary).length)throw Error("Overlapping crops admitted");
+              bad=make();bad.products[key].faces[1].source_crop=bad.products[key].faces[0].source_crop;if(e.approvedFaceRecords(bad,key,primary).length)throw Error("Duplicate crop admitted");
+              bad=make();bad.products[key].faces[1].source_sha256="a".repeat(64);if(e.approvedFaceRecords(bad,key,primary).length)throw Error("Different board hash admitted");
+              bad=make();delete bad.products[key].faces[1].source_kind;if(e.approvedFaceRecords(bad,key,primary).length)throw Error("Repeated ordinary source URL admitted");
+              bad=make();bad.products[key].faces[1].source_asset=bad.products[key].faces[1].path;if(e.approvedFaceRecords(bad,key,primary).length)throw Error("Self source admitted");
+              return true}""",manifest)
+            assert gates
+            page.locator("#buyerLiving").click()
+            def choose(name):
+              if page.locator("#catalogSearch").is_hidden():page.locator("#buyerFilterToggle").click()
+              page.locator("#catalogSearch").fill(name)
+              page.locator("#products article button").first.click()
+            choose("AA120220R")
+            page.wait_for_function("window.mariaApp.state.selected.floor?.name==='AA120220R'&&window.mariaApp.state.faceUsage?.floor?.available===8")
+            floor=page.evaluate("window.mariaApp.state.faceUsage.floor")
+            assert floor["used"]>=2 and floor["sourceAlignment"]["rotated"]==8,floor
+            page.locator("#buyerNext").click()
+            choose("AA120223R")
+            page.wait_for_function("window.mariaApp.state.selected.wall?.name==='AA120223R'&&window.mariaApp.state.faceUsage?.wall?.available===8")
+            actual=page.evaluate("window.mariaApp.state.faceUsage");assert actual["wall"]["used"]>=2 and actual["wall"]["sourceAlignment"]["rotated"]==8,actual
+            print("REAL_BOARD_FACES_MOBILE_BOTH_SURFACES_PASS",json.dumps(actual))
+            page.screenshot(path="proof/real-two-board-SKUs.png")
+            # Third independently reviewed board: 10 separate original panels.
+            page.locator('[data-target="catalogSection"]').click();page.locator("#chooseFloor").click()
+            choose("Brown Levanto SR27")
+            page.wait_for_function("window.mariaApp.state.selected.floor?.name==='Brown Levanto SR27'&&window.mariaApp.state.faceUsage?.floor?.available===10")
+            brown=page.evaluate("window.mariaApp.state.faceUsage.floor")
+            assert brown["used"]>=2 and brown["sourceAlignment"]["rotated"]==10,brown
+            page.screenshot(path="proof/real-Brown-Levanto-ten-faces.png")
+            print("THIRD_REAL_BOARD_TEN_FACES_PASS",json.dumps(brown))
+            # No exact texture available for this real, known-size plank SKU.
+            page.locator('[data-target="catalogSection"]').click()
+            page.locator("#chooseFloor").click()
+            choose("AA21202W")
+            page.wait_for_function("window.mariaApp.state.selected.floor?.name.includes('AA21202W')")
+            page.locator("#chatQuestion").fill("Предложи раскладку на пол")
+            page.locator("#sendQuestion").click()
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.schematic===true")
+            schema=page.evaluate("window.mariaApp.state.faceUsage")
+            assert schema["floor"]["available"]==0 and schema["floor"]["used"]==0 and schema["floor"]["layout"]["mode"]=="offset-third",schema
+            assert page.locator("#schematicNotice").is_visible() and "точная фактура отсутствует" in page.locator("#schematicNotice").text_content()
+            assert page.evaluate("window.mariaApp.state.selected.wall.name")=="AA120223R"
+            assert schema["wall"]["available"]==8
+            page.screenshot(path="proof/known-format-no-photo-honest-scheme.png")
+            page.locator("#buyerNext").click()
+            page.wait_for_function("document.querySelector('#calcSection').classList.contains('active')")
+            assert "шт" in page.locator("#floorPieces").inner_text()
+            print("KNOWN_FORMAT_MISSING_SOURCE_SCHEMATIC_ZERO_FACES_ESTIMATE_PASS",json.dumps(schema))
+            # Unknown-size BOBO collection placeholder must not invent geometry.
+            page.locator('[data-target="catalogSection"]').click();page.locator("#chooseFloor").click()
+            if page.locator("#catalogSearch").is_hidden():page.locator("#buyerFilterToggle").click()
+            page.locator("#brandSelect").select_option("BOBO")
+            page.locator("#catalogSearch").fill("Paris");page.locator("#products article button").first.click()
+            page.wait_for_function("window.mariaApp.state.selected.floor?.brand==='BOBO'")
+            page.locator("#chatQuestion").fill("Предложи раскладку на пол");page.locator("#sendQuestion").click()
+            page.wait_for_function("window.mariaApp.state.lastReply.includes('точный формат пока не подтверждён')")
+            assert page.locator("#schematicNotice").is_hidden()
+            assert "формат" in page.evaluate("window.mariaApp.state.selected.floor.format").lower()
+            print("UNKNOWN_BOBO_FORMAT_NO_FAKE_GRID_PASS")
+            assert not errs,errs
+            print("BLOCKED_NONPROJECT_REQUESTS",len(blocked))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-board-r6-proof-${{ matrix.engine }}
+          path: proof/

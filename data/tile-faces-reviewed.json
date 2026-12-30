@@ -62,6 +62,486 @@
           "orientation": "fixed"
         }
       ]
+    },
+    "AGE ART|AA120220R": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/feef25bb7c5c8f9a.jpg",
+          "sha256": "feef25bb7c5c8f9ab72e1fa1ba2cbde795b0904ef8eba29bccaf7641113acb37",
+          "source_image": "https://ageart.ru/catalog/101754_8.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120220r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/e4c99c35e1628176.jpg",
+          "source_sha256": "f027cd8fdd3ef62a7f90f788f29ae0ac424ecf8bca9b5c8ef1ed55bd3f28b781",
+          "source_crop": [
+            0,
+            0,
+            210,
+            422
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/2c771efaad8be3ba.jpg",
+          "sha256": "2c771efaad8be3ba76657f04fac8c035250c2d3ee8f7fe5d2c4d110ead001ce7",
+          "source_image": "https://ageart.ru/catalog/101754_8.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120220r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/e4c99c35e1628176.jpg",
+          "source_sha256": "f027cd8fdd3ef62a7f90f788f29ae0ac424ecf8bca9b5c8ef1ed55bd3f28b781",
+          "source_crop": [
+            214,
+            0,
+            422,
+            422
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/a131db8a8b8c53a9.jpg",
+          "sha256": "a131db8a8b8c53a95ad3c332ecd1d06b7794f002bf80013d58a2f2d871565e91",
+          "source_image": "https://ageart.ru/catalog/101754_8.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120220r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/e4c99c35e1628176.jpg",
+          "source_sha256": "f027cd8fdd3ef62a7f90f788f29ae0ac424ecf8bca9b5c8ef1ed55bd3f28b781",
+          "source_crop": [
+            427,
+            0,
+            635,
+            422
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/b05ddc31fde4ed38.jpg",
+          "sha256": "b05ddc31fde4ed382a1911c92993202d262769cc9b899479adbeb1915941630c",
+          "source_image": "https://ageart.ru/catalog/101754_8.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120220r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/e4c99c35e1628176.jpg",
+          "source_sha256": "f027cd8fdd3ef62a7f90f788f29ae0ac424ecf8bca9b5c8ef1ed55bd3f28b781",
+          "source_crop": [
+            639,
+            0,
+            850,
+            422
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/6b07fd208eae6e26.jpg",
+          "sha256": "6b07fd208eae6e2670f26ea2f454408737e013e9d0b08af93d0daee48a14a3b7",
+          "source_image": "https://ageart.ru/catalog/101754_8.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120220r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/e4c99c35e1628176.jpg",
+          "source_sha256": "f027cd8fdd3ef62a7f90f788f29ae0ac424ecf8bca9b5c8ef1ed55bd3f28b781",
+          "source_crop": [
+            0,
+            426,
+            210,
+            849
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/d5c5df2c1fc49f41.jpg",
+          "sha256": "d5c5df2c1fc49f416005bde24aa2969c5028a423c3a07ffae03c21a071558110",
+          "source_image": "https://ageart.ru/catalog/101754_8.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120220r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/e4c99c35e1628176.jpg",
+          "source_sha256": "f027cd8fdd3ef62a7f90f788f29ae0ac424ecf8bca9b5c8ef1ed55bd3f28b781",
+          "source_crop": [
+            214,
+            426,
+            422,
+            849
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/b5436ffb62c2e2a4.jpg",
+          "sha256": "b5436ffb62c2e2a4d4987bc6ce52ed61ce2438d3700459279fc98c0ba8592e54",
+          "source_image": "https://ageart.ru/catalog/101754_8.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120220r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/e4c99c35e1628176.jpg",
+          "source_sha256": "f027cd8fdd3ef62a7f90f788f29ae0ac424ecf8bca9b5c8ef1ed55bd3f28b781",
+          "source_crop": [
+            427,
+            426,
+            635,
+            849
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/4269a994b45d0187.jpg",
+          "sha256": "4269a994b45d0187abdaabf19bc8ec30ed6d8fa95fce580c5036dacce68e0ed8",
+          "source_image": "https://ageart.ru/catalog/101754_8.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120220r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/e4c99c35e1628176.jpg",
+          "source_sha256": "f027cd8fdd3ef62a7f90f788f29ae0ac424ecf8bca9b5c8ef1ed55bd3f28b781",
+          "source_crop": [
+            639,
+            426,
+            850,
+            849
+          ]
+        }
+      ]
+    },
+    "AGE ART|AA120223R": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/d1c5fa23480c7cab.jpg",
+          "sha256": "d1c5fa23480c7cab20573c75879f5553558acc70b7edd7a76f60e512e510a8ac",
+          "source_image": "https://ageart.ru/catalog/101755_10.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120223r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/47e67abe75ec0376.jpg",
+          "source_sha256": "eb9136152ff5897404fa7a7d40b4814cb680e7a5365a52d3c8fddb1628941653",
+          "source_crop": [
+            0,
+            0,
+            210,
+            422
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/e39ba609c2e9ae13.jpg",
+          "sha256": "e39ba609c2e9ae1387a7ff4e83e3018b36d6cdbf188d5468f0847a8c4ae8ee59",
+          "source_image": "https://ageart.ru/catalog/101755_10.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120223r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/47e67abe75ec0376.jpg",
+          "source_sha256": "eb9136152ff5897404fa7a7d40b4814cb680e7a5365a52d3c8fddb1628941653",
+          "source_crop": [
+            214,
+            0,
+            422,
+            422
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/9254a9efb5e7310d.jpg",
+          "sha256": "9254a9efb5e7310da37847dd26903da5e7ea3d39964d800469ea5ccb5e8a11b9",
+          "source_image": "https://ageart.ru/catalog/101755_10.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120223r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/47e67abe75ec0376.jpg",
+          "source_sha256": "eb9136152ff5897404fa7a7d40b4814cb680e7a5365a52d3c8fddb1628941653",
+          "source_crop": [
+            427,
+            0,
+            635,
+            422
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/9aa7d61a6a14f4e7.jpg",
+          "sha256": "9aa7d61a6a14f4e79165593f18f3be18bfe9ede5a88fc2f2dd40e05d17212c34",
+          "source_image": "https://ageart.ru/catalog/101755_10.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120223r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/47e67abe75ec0376.jpg",
+          "source_sha256": "eb9136152ff5897404fa7a7d40b4814cb680e7a5365a52d3c8fddb1628941653",
+          "source_crop": [
+            639,
+            0,
+            850,
+            422
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/d5d7142408baff47.jpg",
+          "sha256": "d5d7142408baff47fecaacd5d7cbb202a3049d17be8e2caa41446e895689c769",
+          "source_image": "https://ageart.ru/catalog/101755_10.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120223r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/47e67abe75ec0376.jpg",
+          "source_sha256": "eb9136152ff5897404fa7a7d40b4814cb680e7a5365a52d3c8fddb1628941653",
+          "source_crop": [
+            0,
+            426,
+            210,
+            849
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/81f83a2bd03e6594.jpg",
+          "sha256": "81f83a2bd03e65943d0ed28b19f7f22cb5c0a45c2e7d9cba2bd94f0ea3a87242",
+          "source_image": "https://ageart.ru/catalog/101755_10.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120223r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/47e67abe75ec0376.jpg",
+          "source_sha256": "eb9136152ff5897404fa7a7d40b4814cb680e7a5365a52d3c8fddb1628941653",
+          "source_crop": [
+            214,
+            426,
+            422,
+            849
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/1bc78c5bcb22d7f7.jpg",
+          "sha256": "1bc78c5bcb22d7f791a2cfdcf8b70f0aa889e96f6ab7cd31999175cce6f650e1",
+          "source_image": "https://ageart.ru/catalog/101755_10.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120223r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/47e67abe75ec0376.jpg",
+          "source_sha256": "eb9136152ff5897404fa7a7d40b4814cb680e7a5365a52d3c8fddb1628941653",
+          "source_crop": [
+            427,
+            426,
+            635,
+            849
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/198dcd8fa6f40315.jpg",
+          "sha256": "198dcd8fa6f403158e954ddb048826e908bfff1e2945a680d436e2f8955ff03b",
+          "source_image": "https://ageart.ru/catalog/101755_10.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120223r",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/47e67abe75ec0376.jpg",
+          "source_sha256": "eb9136152ff5897404fa7a7d40b4814cb680e7a5365a52d3c8fddb1628941653",
+          "source_crop": [
+            639,
+            426,
+            850,
+            849
+          ]
+        }
+      ]
+    },
+    "AGE ART Slim|Brown Levanto SR27": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/f087c03b87a01a73.jpg",
+          "sha256": "f087c03b87a01a7363c0b2b61d5819ca3f4c700c63a64d7cf7ac8dd26f0d5aa9",
+          "source_image": "https://ageart.ru/catalog/101237_4.jpg",
+          "product_source": "https://ageart.ru/katalog/brown-levanto",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/bd251958da786f09.jpg",
+          "source_sha256": "ba343b8ebe559b6026ef26b360fcc83e55aea86bc0a5de2af4b1dc67a12efa19",
+          "source_crop": [
+            0,
+            0,
+            157,
+            277
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/dc0105c7cf3e19fd.jpg",
+          "sha256": "dc0105c7cf3e19fd698e34ed0984f87a0de817aa79ac9f72586ca8b7afa65d51",
+          "source_image": "https://ageart.ru/catalog/101237_4.jpg",
+          "product_source": "https://ageart.ru/katalog/brown-levanto",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/bd251958da786f09.jpg",
+          "source_sha256": "ba343b8ebe559b6026ef26b360fcc83e55aea86bc0a5de2af4b1dc67a12efa19",
+          "source_crop": [
+            162,
+            0,
+            317,
+            277
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/8d9e9e9f0bbce90d.jpg",
+          "sha256": "8d9e9e9f0bbce90d4bdf87fb43ed66955cd60a8a3c30581ee5cb7e466f711841",
+          "source_image": "https://ageart.ru/catalog/101237_4.jpg",
+          "product_source": "https://ageart.ru/katalog/brown-levanto",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/bd251958da786f09.jpg",
+          "source_sha256": "ba343b8ebe559b6026ef26b360fcc83e55aea86bc0a5de2af4b1dc67a12efa19",
+          "source_crop": [
+            322,
+            0,
+            477,
+            277
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/83dec706397880ed.jpg",
+          "sha256": "83dec706397880edf6c12f9cc5dc8c4b59792a29f826e1a089e53c4e607ba961",
+          "source_image": "https://ageart.ru/catalog/101237_4.jpg",
+          "product_source": "https://ageart.ru/katalog/brown-levanto",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/bd251958da786f09.jpg",
+          "source_sha256": "ba343b8ebe559b6026ef26b360fcc83e55aea86bc0a5de2af4b1dc67a12efa19",
+          "source_crop": [
+            482,
+            0,
+            637,
+            277
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/3a422600bcce1502.jpg",
+          "sha256": "3a422600bcce150285e970723b7172855e699270d9dd7cf75beb207e8c5e901a",
+          "source_image": "https://ageart.ru/catalog/101237_4.jpg",
+          "product_source": "https://ageart.ru/katalog/brown-levanto",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/bd251958da786f09.jpg",
+          "source_sha256": "ba343b8ebe559b6026ef26b360fcc83e55aea86bc0a5de2af4b1dc67a12efa19",
+          "source_crop": [
+            642,
+            0,
+            800,
+            277
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/bffa759508eb45cd.jpg",
+          "sha256": "bffa759508eb45cd013a55caadc2c76bc0b33709255d7922918f7b3ffbb6c068",
+          "source_image": "https://ageart.ru/catalog/101237_4.jpg",
+          "product_source": "https://ageart.ru/katalog/brown-levanto",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/bd251958da786f09.jpg",
+          "source_sha256": "ba343b8ebe559b6026ef26b360fcc83e55aea86bc0a5de2af4b1dc67a12efa19",
+          "source_crop": [
+            0,
+            281,
+            157,
+            558
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/e2beb89e954c577e.jpg",
+          "sha256": "e2beb89e954c577e3bcd61df59232d6fe7eda584ca1593503c6921b63cb9c950",
+          "source_image": "https://ageart.ru/catalog/101237_4.jpg",
+          "product_source": "https://ageart.ru/katalog/brown-levanto",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/bd251958da786f09.jpg",
+          "source_sha256": "ba343b8ebe559b6026ef26b360fcc83e55aea86bc0a5de2af4b1dc67a12efa19",
+          "source_crop": [
+            162,
+            281,
+            317,
+            558
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/1d82ac6c267b35d8.jpg",
+          "sha256": "1d82ac6c267b35d89cbe25220590d11b9418677b21319dba08326d4bff3cf8da",
+          "source_image": "https://ageart.ru/catalog/101237_4.jpg",
+          "product_source": "https://ageart.ru/katalog/brown-levanto",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/bd251958da786f09.jpg",
+          "source_sha256": "ba343b8ebe559b6026ef26b360fcc83e55aea86bc0a5de2af4b1dc67a12efa19",
+          "source_crop": [
+            322,
+            281,
+            477,
+            558
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/7521b169601ffe31.jpg",
+          "sha256": "7521b169601ffe31b667994276774b882d0634474f929641c09d14245cc11bbd",
+          "source_image": "https://ageart.ru/catalog/101237_4.jpg",
+          "product_source": "https://ageart.ru/katalog/brown-levanto",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/bd251958da786f09.jpg",
+          "source_sha256": "ba343b8ebe559b6026ef26b360fcc83e55aea86bc0a5de2af4b1dc67a12efa19",
+          "source_crop": [
+            482,
+            281,
+            637,
+            558
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/6ab81e0f129d67fa.jpg",
+          "sha256": "6ab81e0f129d67fa54316b73d655af01d61c1482543f5c5d989ac2c01e633fab",
+          "source_image": "https://ageart.ru/catalog/101237_4.jpg",
+          "product_source": "https://ageart.ru/katalog/brown-levanto",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/bd251958da786f09.jpg",
+          "source_sha256": "ba343b8ebe559b6026ef26b360fcc83e55aea86bc0a5de2af4b1dc67a12efa19",
+          "source_crop": [
+            642,
+            281,
+            800,
+            558
+          ]
+        }
+      ]
     }
   }
 }
