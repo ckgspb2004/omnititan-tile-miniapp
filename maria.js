@@ -404,8 +404,8 @@ async function loadUploadedImage(file,cb){
 }
 $("roomUpload").addEventListener("change",e=>{const id=++roomLoadId;loadUploadedImage(e.target.files?.[0],im=>{if(id!==roomLoadId)return;state.sceneSrc="custom";state.scene=im;manualGeometry={floor:[],wall:[]};calibration=null;setRoomControls();drawRoom();appendMessage("maria","Фотография комнаты добавлена. Отметьте углы пола или стены; без ручной разметки ничего не накладываю.")})});
 $("tileUpload").addEventListener("change",e=>loadUploadedImage(e.target.files?.[0],im=>{state.textures[state.surface]=im;drawRoom();appendMessage("maria","Добавила вашу фотографию поверхности плитки на "+(state.surface==="floor"?"пол":"стену")+". Это предварительная визуализация.")}));
-$("demoBathroom").addEventListener("click",()=>updateScene("assets/demo-bathroom.svg"));
-$("demoLiving").addEventListener("click",()=>updateScene("assets/demo-living.svg"));
+$("demoBathroom").addEventListener("click",()=>{state.roomName="ванной";updateScene("assets/demo-bathroom.svg")});
+$("demoLiving").addEventListener("click",()=>{state.roomName="гостиной";updateScene("assets/demo-living.svg")});
 $("backToCatalog").addEventListener("click",()=>switchTo("catalogSection"));
 $("roomChooseWall").addEventListener("click",()=>{switchSurface("wall");switchTo("catalogSection");renderProducts()});
 $("roomChooseFloor").addEventListener("click",()=>{switchSurface("floor");switchTo("catalogSection");renderProducts()});
@@ -845,7 +845,7 @@ function handleQuestion(raw){
  if(/^(?:покажи(?:те)? (?:себя|как ты (?:ходишь|идешь|двигаешься)|видеоприветствие|видео марии|мария в движении)|пройдись|покажись в движении)(?: пожалуйста)?$/.test(q)){
   mariaWalkWelcome=false;reply("Покажу записанную сцену в шоуруме. После неё снова можем подбирать и примерять плитку.",false);playMariaWalk();return
  }
- const room=roomOf(q),newRoom=Boolean(room&&state.roomName&&room!==state.roomName);if(room)state.roomName=room;
+ const room=roomOf(q),newRoom=Boolean(room&&state.roomName&&room!==state.roomName);if(room){state.roomName=room;const scene=room==="ванной"?"assets/demo-bathroom.svg":room==="гостиной"?"assets/demo-living.svg":null;if(scene&&state.sceneSrc!=="custom"&&state.sceneSrc!==scene)updateScene(scene)}
  const surface=surfaceOf(q);if(newRoom&&!surface)dlg.activeSurface=null;
  const target=surface==="both"?null:surface||dlg.activeSurface;
  const quantity=/рас+ч|посчит|сколько.*плитк|сколько.*(?:штук|упаков|заказ)|колич|площад|квадрат|метр|упаков|короб|поддон/.test(q);
