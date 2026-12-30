@@ -47,8 +47,9 @@ const waitAudio=(f)=>f.waitForFunction(()=>window.mariaAudioPlaybackDiagnostics?
  await f.locator('#sendQuestion').click();
  await f.waitForFunction(()=>window.mariaApp.state.activeSpeechText&&window.mariaApp.state.voiceRequest>1,null,{timeout:10000});
  await waitAudio(f);
+ await f.waitForFunction(()=>window.mariaAudioPlaybackDiagnostics?.status==='playing'&&window.__receiverAudio?.peak>=.05&&window.__receiverAudio.samples>2048,null,{timeout:13000});
  const b=await f.evaluate(()=>({audio:window.mariaAudioPlaybackDiagnostics,receiver:window.__receiverAudio,model:window.mariaLocalVoiceDiagnostics,skuCount:window.mariaApp.state.shortlist.length,activeSurface:window.mariaApp.state.dialog.activeSurface,prepared:window.mariaApp.state.readySpeech?.data?.audio?.length||0,voiceRequest:window.mariaApp.state.voiceRequest}));
- assert(b.receiver.peak>.002);assert(b.skuCount>=1);assert(b.prepared>4096);
+ assert(b.receiver.peak>=.05);assert(b.skuCount>=1);assert(b.prepared>4096);
  console.log('MOBILE_GENUINE_QUESTION_PCM',MODE,JSON.stringify(b));
  const wav=await f.evaluate(()=>window.mariaApp.state.readySpeech?.data?.audio||null);if(typeof wav==='string'&&wav.length<20000000){const bytes=Buffer.from(wav.replace(/^data:audio\/[^;]+;base64,/,''),'base64');if(bytes.length>44&&bytes.subarray(0,4).toString()==='RIFF'){fs.mkdirSync('mobile-proof',{recursive:true});fs.writeFileSync('mobile-proof/'+MODE+'-synthetic-question.wav',bytes);console.log('MOBILE_SYNTHETIC_QUESTION_WAV_SAVED',MODE,bytes.length)}}
 
