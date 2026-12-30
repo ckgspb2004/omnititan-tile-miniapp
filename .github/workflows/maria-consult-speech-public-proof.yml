@@ -1,0 +1,110 @@
+name: Public exact consultation and speech runtime proof
+on:
+  push:
+    branches: [maria-consult-speech-public-proof-20261231]
+permissions: {contents: read}
+jobs:
+  combined:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Actual new integrated follow-up, quantity and existing local speech
+        run: |
+          mkdir -p proof
+          python - <<'PY'
+          import os,json,hashlib,urllib.request,time
+          from playwright.sync_api import sync_playwright
+          BASE="https://ckgspb2004.github.io/omnititan-tile-miniapp"
+          expected={"index.html":"1bb90b22417b2d2dd2796a84c9c6649d7811ef0c","maria-buyer-mobile.css":"53f1cee63105d0e61d70db547ee260d2370b790b","maria-buyer-mobile.js":"993acc60f5ba1355b07930c6df367ff0a9ce02d0","maria-showroom-entry.js":"2f264f2ced6d491e94e0b60c76d169ad20a99b10","maria-speech-text.js":"dfbc956777cb79b774965c2d8706b90ca19c5175","maria.html":"83cd2e91cf30fb5f960487a6969fbe3e18b4c8c5","maria.js":"ee798de5b7ab69b9efc680f48cfd4183d29b7e01"}
+          for attempt in range(5):
+            observed={}
+            for name in expected:
+              try:
+                req=urllib.request.Request(BASE+"/"+name+"?v=20261231-consult-speech-r1",headers={"Cache-Control":"no-cache"})
+                with urllib.request.urlopen(req,timeout=12) as r: raw=r.read();assert r.status==200
+                observed[name]=hashlib.sha1(b"blob "+str(len(raw)).encode()+bytes([0])+raw).hexdigest()
+              except Exception as e:observed[name]=str(e)
+            if observed==expected:break
+            if attempt<4:time.sleep(15)
+          assert observed==expected,(observed,expected)
+          print("PUBLIC_EXACT_SEVEN_RUNTIME_BLOBS_PASS",json.dumps(observed))
+          blocked=[];posts=[];errs=[]
+          def route(r):
+            if r.request.method!="GET":posts.append(r.request.url);r.abort()
+            elif r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+            else:blocked.append(r.request.url);r.abort()
+          def query(frame,text):
+            frame.locator("#chatQuestion").fill(text);frame.locator("#sendQuestion").click()
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,reduced_motion="reduce",service_workers="block")
+            page=c.new_page();page.route("**/*",route);page.on("pageerror",lambda e:errs.append(str(e)))
+            page.goto(BASE+"/maria.html?v=20261231-consult-speech-r1",wait_until="domcontentloaded")
+            page.wait_for_function("window.mariaApp?.state.products.length===187 && window.MariaSpeechText")
+            page.locator("#buyerBathroom").click()
+            floor=page.locator(".buyer-seller-card[data-surface=floor]").get_attribute("data-product-key")
+            oldwall=page.locator(".buyer-seller-card[data-surface=wall]").get_attribute("data-product-key")
+            page.locator(".buyer-seller-card[data-surface=floor] button").click()
+            query(page,"Мне не нравится, покажи светлее")
+            rows=page.locator(".buyer-seller-card").evaluate_all("a=>a.map(e=>({surface:e.dataset.surface,key:e.dataset.productKey}))")
+            assert rows and all(x["surface"]=="wall" and x["key"]!=oldwall for x in rows),rows
+            assert page.evaluate("mariaApp.state.selected.floor.brand+'|'+mariaApp.state.selected.floor.name")==floor
+            page.locator(".buyer-seller-card[data-surface=wall] button").first.click()
+            wall=page.evaluate("mariaApp.state.selected.wall.brand+'|'+mariaApp.state.selected.wall.name")
+            assert wall==rows[0]["key"]
+            page.locator("#buyerNext").click()
+            for k,v in {"length":2,"width":3,"height":2.5,"openings":1,"reserve":10}.items():page.locator("#"+k).fill(str(v))
+            assert page.locator("#prepareQuote").is_disabled() and page.locator("#quoteSection").is_hidden()
+            # Explicit real buyer opt-in, then ordinary confirmation button is a gesture.
+            page.locator("#mariaHeadVoice").click()
+            page.wait_for_function("mariaApp.state.voiceEnabled")
+            page.locator("#buyerConfirmActual").click()
+            page.wait_for_function("mariaApp.state.lastSpeech?.includes('квадратных метров')",timeout=20000)
+            d=page.evaluate("()=>({written:mariaApp.state.lastReply,spoken:mariaApp.state.lastSpeech,calc:mariaApp.calculate(),floor:mariaApp.state.selected.floor.brand+'|'+mariaApp.state.selected.floor.name,wall:mariaApp.state.selected.wall.brand+'|'+mariaApp.state.selected.wall.name})")
+            assert "6,00 м²" in d["written"] and "24,00 м²" in d["written"] and d["floor"]==floor and d["wall"]==wall,d
+            assert "шесть квадратных метров" in d["spoken"] and "двадцать четыре квадратных метра" in d["spoken"] and "десять процентов" in d["spoken"] and "м²" not in d["spoken"] and "шт." not in d["spoken"],d
+            page.wait_for_function("window.mariaAudioPlaybackDiagnostics?.status==='playing' && window.mariaAudioPlaybackDiagnostics.engine==='tiny-voca-ru' && mariaApp.state.activeSpeechText===mariaApp.state.lastSpeech",timeout=100000)
+            pcm=page.evaluate("()=>({audio:window.mariaAudioPlaybackDiagnostics,local:window.mariaLocalVoiceDiagnostics})")
+            assert pcm["local"]["samples"]>1000 and pcm["local"]["peak"]>.001 and pcm["audio"]["samples"]>1000,pcm
+            assert not page.locator("#prepareQuote").is_disabled() and page.locator("#quoteSection").is_hidden()
+            page.screenshot(path="proof/direct-integrated-quantity.png")
+            print("COMBINED_EXACT_FOLLOWUP_QUANTITY_PCM_PASS",json.dumps({"details":d,"pcm":pcm},ensure_ascii=False))
+            page.evaluate("mariaApp.stopSpeech()")
+            # Actual embedded entry from HOME, same cache token/module and natural context.
+            t=c.new_page();t.route("**/*",route);t.on("pageerror",lambda e:errs.append(str(e)));t.set_viewport_size({"width":390,"height":700})
+            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
+            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded");t.locator("#guideLaunch").click()
+            fr=t.frame_locator("#mariaConsultDialog iframe");fr.locator("#buyerBathroom").wait_for(state="visible")
+            assert "20261231-consult-speech-r1&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            assert fr.locator("body").evaluate("e=>!!window.MariaSpeechText")
+            fr.locator("#buyerLiving").click()
+            before=fr.locator(".buyer-seller-card").evaluate_all("a=>a.map(e=>e.dataset.productKey)")
+            query(fr,"Мне не нравится, покажи светлее")
+            assert "полу или на стенах" in fr.locator("body").evaluate("e=>window.mariaApp.state.lastReply")
+            assert fr.locator(".buyer-seller-card").evaluate_all("a=>a.map(e=>e.dataset.productKey)")==before
+            query(fr,"На стены")
+            assert fr.locator(".buyer-seller-card").evaluate_all("a=>a.every(e=>e.dataset.surface==='wall')") and fr.locator(".buyer-seller-card").count()>0
+            assert fr.locator("body").evaluate("e=>!window.mariaApp.state.selected.floor&&!window.mariaApp.state.selected.wall")
+            t.screenshot(path="proof/embedded-natural-offers.png")
+            assert not posts and not errs,(posts,errs)
+            assert all("telegram.org/js/telegram-web-app.js" in u for u in blocked),blocked
+            print("COMBINED_EMBEDDED_EXACT_MODULE_AND_NATURAL_SURFACE_PASS",json.dumps(blocked))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-consult-speech-public-${{ matrix.engine }}
+          path: proof/
