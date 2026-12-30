@@ -17,8 +17,8 @@ const waitAudio=(f)=>f.waitForFunction(()=>window.mariaAudioPlaybackDiagnostics?
  let f;
  if(MODE==='embedded'){
   await page.goto(base+'index.html#home',{waitUntil:'domcontentloaded'});
-  await page.locator('#guideLaunch').click();f=page.frame({url:/maria\.html/});
-  if(!f){await page.waitForFunction(()=>document.querySelector('#mariaConsultDialog iframe')?.src.includes('maria.html'));f=await page.locator('#mariaConsultDialog iframe').contentFrame();}
+  await page.locator('#guideLaunch').click();
+  const element=await page.locator('#mariaConsultDialog iframe').elementHandle();f=await element.contentFrame();await f.waitForLoadState('domcontentloaded');
  }else{await page.goto(base+'maria.html',{waitUntil:'domcontentloaded'});f=page.mainFrame();}
  // FrameLocator may not have evaluate; resolve to actual frame after loading.
  if(!f.evaluate){await page.waitForFunction(()=>Array.from(document.querySelectorAll('iframe')).some(x=>x.src.includes('maria.html')));f=page.frame({url:/maria\.html/});}
