@@ -1482,6 +1482,93 @@
           "orientation": "fixed"
         }
       ]
+    },
+    "AGE ART|Palissandro Bronze AA120702P": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/e8f01655859e3dc9.jpg",
+          "sha256": "d76a2a65ba2ffabbd198efb5c908d9964ddf7bbe38b0e492da85eb85b62327b7",
+          "native_source_sha256": "0d2c2ed5ed3d0e364b4c566a3cd1a02d7d7403e8de60472158d4a094449dd946",
+          "source_image": "https://ageart.ru/catalog/101146_4.jpg",
+          "product_source": "https://ageart.ru/katalog/palissandro-bronze-aa120702p-1200-600",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/316da3f7d0c97927.jpg",
+          "sha256": "316da3f7d0c97927aa7cd68f91176f8b0e15983026b29b47f1b5f035dbb87abc",
+          "source_image": "https://ageart.ru/catalog/101146_3.jpg",
+          "product_source": "https://ageart.ru/katalog/palissandro-bronze-aa120702p-1200-600",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/6b3c5a0b27169813.jpg",
+          "sha256": "6b3c5a0b27169813473d6a24961000867ccca38cdf50d79436243af3c82c2b12",
+          "source_image": "https://ageart.ru/catalog/101146_2.jpg",
+          "product_source": "https://ageart.ru/katalog/palissandro-bronze-aa120702p-1200-600",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
+    },
+    "AGE ART|Palissandro Gold AA120701P": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/8536124f596ec031.jpg",
+          "sha256": "c8cf2469049e631e2f1c9f3bc664269968d50f675fc093a629e5da79ed4cbb34",
+          "native_source_sha256": "fd5083998f94b016114b43ff6b3ca4d3f7bf285fec2bb80cb67415a5ec3b0b3c",
+          "source_image": "https://ageart.ru/catalog/101145_4.jpg",
+          "product_source": "https://ageart.ru/katalog/palissandro-gold-aa120701p-1200-600",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/18c6113a0370ffe2.jpg",
+          "sha256": "18c6113a0370ffe2305b83fdcb51a5060d3e0e1cc8b254b11a0c5389d74698e7",
+          "source_image": "https://ageart.ru/catalog/101145_3.jpg",
+          "product_source": "https://ageart.ru/katalog/palissandro-gold-aa120701p-1200-600",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/8198c35c549e2fcd.jpg",
+          "sha256": "8198c35c549e2fcda463ce884339906de2643345fec023b97c1ebfca21306ca7",
+          "source_image": "https://ageart.ru/catalog/101145_2.jpg",
+          "product_source": "https://ageart.ru/katalog/palissandro-gold-aa120701p-1200-600",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
+    },
+    "AGE ART|АА157009DS": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/55b93d1dad573723.jpg",
+          "sha256": "ac5f970a951e4c969b809f309308825c3965cc2053929775d8c009a372bd4413",
+          "native_source_sha256": "acd75d2ce67fa4a47c55b08112545e3fdaa355687c7155644dec297a9dbf7e57",
+          "source_image": "https://ageart.ru/catalog/101766_5.jpg",
+          "product_source": "https://ageart.ru/katalog/aa157009",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/3cd71e847535682c.jpg",
+          "sha256": "3cd71e847535682c08eca3a377e8fbacb834358b33e81f829e27a359aaa8775d",
+          "source_image": "https://ageart.ru/catalog/101766_4.jpg",
+          "product_source": "https://ageart.ru/katalog/aa157009",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
     }
   }
 }
