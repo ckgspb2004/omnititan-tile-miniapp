@@ -34,4 +34,6 @@ unconnected receipt/orders; revenue/conversion/CPA are not measured. This pilot
 does not implement transport or server-side persistence and does not claim owner-only
 authorization for the client-visible diagnostic view. It is hidden by default and revealed only with the explicit QA link query sales_debug=1; this is not authentication.
 
+Any future aggregate analytics requires separately approved consent and privacy policy; no consent tracker, customer identifiers, aggregation or analytics networking is deployed here.
+
 No actual test contact or external outbound communication.
