@@ -1,0 +1,114 @@
+name: Public R12 exact three manufacturer gallery packs actual mobile proof
+on:
+  push:
+    branches: [maria-public-r12-three-skus-20261230]
+permissions: {contents: read}
+jobs:
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Exact local source hashes and actual mobile three SKU checks
+        run: |
+          mkdir -p proof
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os,json,hashlib,urllib.request,time
+          BASE="https://ckgspb2004.github.io/omnititan-tile-miniapp"
+          EXPECTED={"maria.js":"da71df8495aaa172750f12b65252dddd2c11356d","maria.html":"a81851be3403b860ca93b768b3e30ba9e9b60862","index.html":"0660b1bb58aeb284d1ac5f3121ae4ec7825a2103","maria-showroom-entry.js":"25543acddbd3cf4f205a011737b932f39c83e01f","data/tile-faces-reviewed.json":"607786b77097e474d127f4fb963522eb41e187cd","assets/tile-surfaces/cf03d9b6f771574b.jpg":"8f21e075b75682100ac05571a7f7279e11d72204","assets/tile-surfaces/fec926799dd03dd2.jpg":"2f63df550f2b6092ffae1e3a3896cce7eaf4e506","assets/tile-surfaces/b3c65be06594c991.jpg":"86f48b902e2830949f8204b6466664a641030793","assets/tile-surfaces/e4a69441a56e8801.jpg":"a0d5e6365847ca80f61dfb61963681116c6e9a24","assets/tile-surfaces/f4a1c35dc19189fc.jpg":"0f59817300e816c74a8eb9601c552df995622d1c","assets/tile-surfaces/710bbd35b8c68c93.jpg":"b6cbb821bb7ff5e1a8d5d0fe6ca6336388d4e41a"}
+          def check():
+            for name,expected in EXPECTED.items():
+              req=urllib.request.Request(BASE+"/"+name+"?qa=20261230-faces-r12",headers={"Cache-Control":"no-cache"})
+              with urllib.request.urlopen(req,timeout=25) as response:
+                data=response.read();assert response.status==200
+                actual=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+                if actual!=expected:return False
+            return True
+          for attempt in range(8):
+            if check():break
+            time.sleep(10)
+          else:raise AssertionError("PUBLIC_BLOB_MISMATCH")
+          print("PUBLIC_EXACT_11_CHANGED_BLOBS_PASS",EXPECTED)
+          with urllib.request.urlopen(BASE+"/data/tile-faces-reviewed.json") as r:manifest=json.load(r)
+          with urllib.request.urlopen(BASE+"/data/tile-surface-gallery.json") as r:gallery=json.load(r)["products"]
+          keys=["AGE ART|Fior Di Bosco Mare AA120908P","AGE ART|Imperial Brown AA120703P","AGE ART|АА157012DS"]
+          assert len(manifest["products"])==21 and sum(len(v["faces"]) for v in manifest["products"].values())==90
+          for key in keys:
+            rows=manifest["products"][key]["faces"];assert len(rows)==3 and rows[0]["path"]==gallery[key]["path"]
+            assert rows[0]["native_source_sha256"]!=rows[0]["sha256"]
+            for f in rows:
+              with urllib.request.urlopen(BASE+"/"+f["path"]) as r:raw=r.read()
+              assert hashlib.sha256(raw).hexdigest()==f["sha256"]
+          print("PUBLIC_9_DISTINCT_APPROVED_LOCAL_SOURCE_SHA_PASS")
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+            page=c.new_page();errs=[];blocked=[]
+            page.on("pageerror",lambda e:errs.append(str(e)))
+            def route(r):
+              if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+              else:blocked.append(r.request.url);r.abort()
+            page.route("**/*",route)
+            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?v=20261230-faces-r12")
+            page.wait_for_function("window.mariaApp?.state.products.length===193")
+            counts=page.evaluate("""()=>({photos:window.mariaApp.state.products.filter(x=>x.surface_photo).length,approx:window.mariaApp.state.products.filter(x=>x.surface_photo_approximate).length})""")
+            assert counts=={"photos":150,"approx":1},counts
+            page.locator("#buyerLiving").click()
+            def choose(name):
+              if page.locator("#catalogSearch").is_hidden():page.locator("#buyerFilterToggle").click()
+              page.locator("#catalogSearch").fill(name)
+              page.locator("#products article button").first.click()
+            def check(type,name,v):
+              page.wait_for_function("a=>window.mariaApp.state.renderVersion>a[0]&&window.mariaApp.state.selected[a[1]]?.name===a[2]&&window.mariaApp.state.faceUsage?.[a[1]]?.available===3",arg=[v,type,name])
+              state=page.evaluate("""async t=>{const p=window.mariaApp.state.selected[t],m=p.format.match(/(\d{2,4})\s*[×xх*]\s*(\d{2,4})/i),fmt={a:Number(m[1]),b:Number(m[2])};const faces=await OmniRoomRenderer.loadVerifiedFaces(p.brand+"|"+p.name,p.surface_photo);return {usage:window.mariaApp.state.faceUsage[t],fmt,faceFits:faces.map(f=>{const fit=OmniRoomRenderer.sourceFit(f.image,fmt);return {w:fit.sourceWidth,h:fit.sourceHeight,rotate:fit.rotate90,aspect:(fit.rotate90?fit.sourceHeight/fit.sourceWidth:fit.sourceWidth/fit.sourceHeight)*fit.cropX/fit.cropY}}),sku:p.name} }""",type)
+              assert state["usage"]["used"]==3 and len(state["faceFits"])==3
+              target=state["fmt"]["a"]/state["fmt"]["b"]
+              assert all(abs(f["aspect"]-target)<1e-9 for f in state["faceFits"]),state
+              if name=="АА157012DS":assert all(f["rotate"] and f["h"]>f["w"] for f in state["faceFits"]),state
+              else:assert all(not f["rotate"] and f["w"]>f["h"] for f in state["faceFits"]),state
+              print("REAL_R12_EXACT_SKU_THREE_FACES_PASS",json.dumps(state))
+              return state
+            v=page.evaluate("window.mariaApp.state.renderVersion||0");choose("Fior Di Bosco Mare AA120908P");check("floor","Fior Di Bosco Mare AA120908P",v)
+            page.locator("#buyerNext").click()
+            v=page.evaluate("window.mariaApp.state.renderVersion||0");choose("Imperial Brown AA120703P");check("wall","Imperial Brown AA120703P",v)
+            page.screenshot(path="proof/r12-first-pair.png")
+            page.locator("#chatQuestion").fill("Предложи раскладку на пол");page.locator("#sendQuestion").click()
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'")
+            a=page.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            page.locator("#designerMode").select_option("offset-third")
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='offset-third'")
+            assert a!=page.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            assert page.evaluate("window.mariaApp.state.faceUsage.wall.layout===null && window.mariaApp.state.selected.wall.name==='Imperial Brown AA120703P'")
+            print("R12_SEPARATE_LAYOUT_PRESERVED_PASS")
+            for name,type in [("АА157012DS","floor")]:
+              v=page.evaluate("window.mariaApp.state.renderVersion||0")
+              page.locator('[data-target="catalogSection"]').click();page.locator("#chooseFloor" if type=="floor" else "#chooseWall").click();choose(name);check(type,name,v)
+            page.screenshot(path="proof/r12-last-pair.png")
+            page.locator("#buyerNext").click();page.wait_for_function("document.querySelector('#calcSection').classList.contains('active')")
+            assert "шт" in page.locator("#floorPieces").inner_text() and "шт" in page.locator("#wallPieces").inner_text()
+            assert not errs,errs
+            t=c.new_page();t.route("**/*",route);t.set_viewport_size({"width":390,"height":700})
+            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
+            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded");t.locator("#guideLaunch").click()
+            frame=t.frame_locator("#mariaConsultDialog iframe");frame.locator("#buyerBathroom").wait_for(state="visible")
+            assert "faces-r12&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            print("R12_HOME_EMBEDDED_ESTIMATE_PASS",len(blocked))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r12-three-live-skus-${{ matrix.engine }}
+          path: proof/
