@@ -910,6 +910,166 @@
           ]
         }
       ]
+    },
+    "AGE ART|AA120213AS": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/b041496f16302b42.jpg",
+          "sha256": "52e289ca8f5c912a187eb3f57452c5558966c9e36fff778e3fb0df9ea7c1c3f4",
+          "native_source_sha256": "337b5ab2e3e7e9ee02af7984b6486f23eecc3ebe201fb00646b93856e3e7663b",
+          "source_image": "https://ageart.ru/catalog/101753_9.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120213as",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/5c38e8aaeff3c597.jpg",
+          "sha256": "5c38e8aaeff3c5970c28a8133b3659ec38f450b862e7c15708c27c9ee576c0f9",
+          "source_image": "https://ageart.ru/catalog/101753_8.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120213as",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/921e89660f6588be.jpg",
+          "sha256": "921e89660f6588bea0c8ad85dc611d9e634e4421130483e368daba94e2175903",
+          "source_image": "https://ageart.ru/catalog/101753_7.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120213as",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
+    },
+    "AGE ART|AA120615DS": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/776949f0d9d576f7.jpg",
+          "sha256": "af213997c685f0104d4c09b96a0e33a9554041cedd777bb5390ed5b43015107f",
+          "native_source_sha256": "17d338c027eb769819112d170bb84685440ae5010340d8f7a1f7e48317c685c7",
+          "source_image": "https://ageart.ru/catalog/101769_9.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120615ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/e3134a770aef9fa4.jpg",
+          "sha256": "e3134a770aef9fa45240fa829a5a67b6f06fc6b91c627dd157547c6b2b6cc302",
+          "source_image": "https://ageart.ru/catalog/101769_8.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120615ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/9e14c160a0f3e9a4.jpg",
+          "sha256": "9e14c160a0f3e9a4d0fd54ae9b91de5e2336cfd5132606ada1530983289c40cd",
+          "source_image": "https://ageart.ru/catalog/101769_10.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120615ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
+    },
+    "AGE ART|AA120617DS": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/1362d198d0ec7d22.jpg",
+          "sha256": "100d651586dc10e8484cabc61c7f854a94ccbf3efc9895fb9ea6af91207ea8f6",
+          "native_source_sha256": "f5731489f579ba521312f67e2045183ab6884d36bf1e7f15c3846b8dfa84f193",
+          "source_image": "https://ageart.ru/catalog/101770_9.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120617ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/455b43a7265ad796.jpg",
+          "sha256": "455b43a7265ad796bc5118405623e4714e84a34a82fc4ce5d3ff1b2acf4dd3f6",
+          "source_image": "https://ageart.ru/catalog/101770_8.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120617ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/9548ffeeb0e36cff.jpg",
+          "sha256": "9548ffeeb0e36cffebb35c30a760ce6a93d2f3489e3dac980a15776f9137f475",
+          "source_image": "https://ageart.ru/catalog/101770_10.jpg",
+          "product_source": "https://ageart.ru/katalog/aa120617ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
+    },
+    "AGE ART|AA157006DS": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/367b7c73199098be.jpg",
+          "sha256": "225a3d882c5ada2f3b603abdd1dff1c45015096790fc830405b4ccdc05d75d35",
+          "native_source_sha256": "9d7c07fc386c63362031923f759687d2e979afa6e300de396fb67c5a400adcd9",
+          "source_image": "https://ageart.ru/catalog/101741_6.jpg",
+          "product_source": "https://ageart.ru/katalog/aa157006ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/3ee967b7035ba3a2.jpg",
+          "sha256": "3ee967b7035ba3a20867d105858bf24b33edb06a6884e54b9c5e0a2f581bd980",
+          "source_image": "https://ageart.ru/catalog/101741_5.jpg",
+          "product_source": "https://ageart.ru/katalog/aa157006ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/e59c4de8a8a84e7d.jpg",
+          "sha256": "e59c4de8a8a84e7d04b0ce22eef4e0c8ddefbdb1b539e182877b747596b8f845",
+          "source_image": "https://ageart.ru/catalog/101741_7.jpg",
+          "product_source": "https://ageart.ru/katalog/aa157006ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
+    },
+    "AGE ART|AA157004DS": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/af5670a220573998.jpg",
+          "sha256": "785b321fdba02374f95f0460b0380746f8650a40d00234fd105febdf9b58dc95",
+          "native_source_sha256": "66e88a9408194916e5e94b4b6c58c9c3b10a44d28755fe13796f423d47083179",
+          "source_image": "https://ageart.ru/catalog/101739_6.jpg",
+          "product_source": "https://ageart.ru/katalog/aa157004ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/cdad8f240550dcaa.jpg",
+          "sha256": "cdad8f240550dcaad9d00baa629492b5988668be1652183e6b5b9e075c55cea3",
+          "source_image": "https://ageart.ru/catalog/101739_5.jpg",
+          "product_source": "https://ageart.ru/katalog/aa157004ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/a1f51982c64174c2.jpg",
+          "sha256": "a1f51982c64174c2e60f228f2dad590407abfb9add15b19e61545be8546ecd0d",
+          "source_image": "https://ageart.ru/catalog/101739_7.jpg",
+          "product_source": "https://ageart.ru/katalog/aa157004ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
     }
   }
 }
