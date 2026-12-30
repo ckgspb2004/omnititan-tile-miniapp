@@ -21,35 +21,30 @@ jobs:
           test "$(git hash-object index.html)" = 87ead73ebbe964577eb529b57997790296371c0e
           test "$(git hash-object maria.css)" = b6b553ac544b89b5bf99cf25ca39b607a1155390
           node --check maria.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact public files via decoded Node fetch
+        run: |
+          node <<'JS'
+          const fs=require("fs"),crypto=require("crypto");
+          const base="https://ckgspb2004.github.io/omnititan-tile-miniapp/";
+          const files=[["index.html","","87ead73ebbe964577eb529b97790296371c0e"],["maria.html","maria.html?v=20261227-native-motion-r1","58b2c4b3738035d0089a722afeaa8b2257e973f6"],["maria.js","maria.js?v=20261230-quote-contact-r1","7aaefa4b06f01d0903c98f8af8d80fb254859893"],["maria.css","maria.css","b6b553ac544b89b5bf99cf25ca39b607a1155390"]];
+          const blob=b=>crypto.createHash("sha1").update(Buffer.concat([Buffer.from("blob "+b.length+"\0"),b])).digest("hex");
+          (async()=>{const receipt={};let mismatches=[];
+           for(const [name,path,expected] of files){let bytes=null,actual=null;
+            for(let i=0;i<6;i++){try{const r=await fetch(base+path+(path.includes("?")?"&":"?")+"verification=37e90f45-"+i,{redirect:"error",headers:{"Cache-Control":"no-cache"}});const b=Buffer.from(await r.arrayBuffer());actual=blob(b);console.log("PUBLIC_GET",name,r.status,actual,b.length,r.headers.get("content-encoding"));if(r.ok&&actual===expected){bytes=b;break}}catch(e){console.log("PUBLIC_GET_ERROR",name,e.name)}await new Promise(r=>setTimeout(r,3000))}
+            if(!bytes){mismatches.push({name,actual,expected});continue}
+            if(blob(fs.readFileSync(name))!==expected)throw Error("checkout mismatch: "+name);
+            fs.writeFileSync(name,bytes);receipt[name]=actual;
+           }
+           console.log("PUBLIC_RECEIPT",JSON.stringify({receipt,mismatches}));
+           if(mismatches.length)throw Error("public exact-byte guard failed");
+           console.log("MARIA_DEDICATED_PUBLIC_GETS_VERIFIED",JSON.stringify(receipt));
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
       - run: python -m pip install playwright==1.66.1
       - run: python -m playwright install --with-deps chromium webkit
-      - name: Verify and stage exact public HOME and dedicated R15 bytes
-        run: |
-          python - <<'PY'
-          from urllib.request import Request,urlopen
-          import hashlib,time,json
-          from pathlib import Path
-          base="https://ckgspb2004.github.io/omnititan-tile-miniapp/"
-          expected={"index.html":"87ead73ebbe964577eb529b97790296371c0e","maria.html":"58b2c4b3738035d0089a722afeaa8b2257e973f6","maria.js":"7aaefa4b06f01d0903c98f8af8d80fb254859893","maria.css":"b6b553ac544b89b5bf99cf25ca39b607a1155390"}
-          url={"index.html":"","maria.html":"maria.html?v=20261227-native-motion-r1","maria.js":"maria.js?v=20261230-quote-contact-r1","maria.css":"maria.css"}
-          def blob(b):return hashlib.sha1(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()
-          receipt={}
-          for name,sha in expected.items():
-              for i in range(20):
-                  path=url[name];target=base+path+("&" if "?" in path else "?")+"verify=37e90f45-"+str(i)
-                  try:
-                      with urlopen(Request(target,headers={"Cache-Control":"no-cache"}),timeout=15) as r:
-                          data=r.read()
-                          assert r.status==200 and r.url.startswith(base)
-                      if blob(data)==sha:break
-                  except Exception as e:print("public read retry",name,type(e).__name__,flush=True)
-                  time.sleep(5)
-              else:raise RuntimeError("Public byte mismatch: "+name)
-              assert blob(Path(name).read_bytes())==sha
-              Path(name).write_bytes(data)
-              receipt[name]=blob(data)
-          print("MARIA_DEDICATED_PUBLIC_GETS_VERIFIED",json.dumps(receipt),flush=True)
-          PY
       - name: Actual browser public-byte proof with no production or external send
         run: |
           python - <<'PY'
