@@ -45,6 +45,8 @@
     "AGE ART|AA120223R",
     "AGE ART|AA120615DS",
     "AGE ART|AA120617DS",
+    "AGE ART|AA157001DS",
+    "AGE ART|AA157002DS",
     "AGE ART|AA157003DS",
     "AGE ART|AA157004DS",
     "AGE ART|AA157006DS",
@@ -259,5 +261,16 @@
       "AXIMA|Bergen бежевый"
     ],
     "source_review": "Exact original supplier gallery slab images; primary-only, no multiface claim. Same named different-format row unchanged."
+  },
+  "r21_revision": {
+    "date": "2026-12-30",
+    "new_exact_photos": [
+      "AGE ART|AA157002DS",
+      "AGE ART|AA157001DS"
+    ],
+    "additional_verified_faces": [
+      "AGE ART|AA157001DS"
+    ],
+    "source_review": "Exact own supplier title/code; legacy slugs cross; no inferred color from slug. Natural portrait raw original EXIF orientation absent."
   }
 }
