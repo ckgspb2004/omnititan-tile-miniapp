@@ -1,0 +1,23 @@
+name: Apartment rooms candidate geometry QA
+on:
+  push:
+    branches: [room-apartment-20261230-1413]
+permissions:
+  contents: read
+jobs:
+  room:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.57.0
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node --check room-renderer.js && node .github/room-apartment-qa.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: room-apartment-proof
+          path: room-proof/
