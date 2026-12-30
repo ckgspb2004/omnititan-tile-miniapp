@@ -22,9 +22,11 @@ jobs:
           class SafeRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self,req,fp,code,msg,headers,newurl):
                   u=urllib.parse.urlsplit(newurl)
-                  if u.scheme!="https" or u.username or u.password or u.port not in (None,443) or u.hostname not in ("huggingface.co","cas-bridge.xethub.hf.co","cdn-lfs.huggingface.co","cdn-lfs-us-1.hf.co","cdn-lfs.hf.co"):
+                  if u.scheme!="https" or u.username or u.password or u.port not in (None,443) or u.hostname not in ("huggingface.co","us.aws.cdn.hf.co","us.gcp.cdn.hf.co","cdn-lfs-us-1.hf.co","cdn-lfs-eu-1.hf.co","transfer.xethub.hf.co","transfer.xethub-eu.hf.co","cas-bridge.xethub.hf.co"):
                       raise RuntimeError("UNEXPECTED_REDIRECT_HOST")
-                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+                  print("PICO_OFFICIAL_REDIRECT_HOST",u.hostname,flush=True)
+                  if getattr(req,"_pico_redirected",False): raise RuntimeError("SECOND_REDIRECT_REFUSED")
+                  q=super().redirect_request(req,fp,code,msg,headers,newurl);q._pico_redirected=True;return q
           op=urllib.request.build_opener(urllib.request.ProxyHandler({}),SafeRedirect())
           model="kitten_tts_2_pico_ru_int4.onnx"
           voice="voices_ru.npz"
