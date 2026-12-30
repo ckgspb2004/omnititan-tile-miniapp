@@ -14,7 +14,7 @@
  function getContext(){
   return {floor:regionStates.floor.key||null,wall:regionStates.wall.key||null,surface:guideSurface,dimensions:{length:document.getElementById("length").value,width:document.getElementById("width").value,height:document.getElementById("roomHeight").value,openings:document.getElementById("roomOpenings").value,reserve:document.getElementById("reserve").value}};
  }
- function show(e){e.preventDefault();e.stopImmediatePropagation();if(modal.open)return;opener=e.target.closest('#guideLaunch,#mariaStudioAsk');panel.hidden=true;launch.hidden=false;requestedContext=getContext();frame.src="maria.html?v=20261230-faces-r10&embedded=1";modal.showModal()}
+ function show(e){e.preventDefault();e.stopImmediatePropagation();if(modal.open)return;opener=e.target.closest('#guideLaunch,#mariaStudioAsk');panel.hidden=true;launch.hidden=false;requestedContext=getContext();frame.src="maria.html?v=20261230-faces-r11&embedded=1";modal.showModal()}
  // Capture at window level before the older launcher handlers and preserve underlying showroom selections.
  window.addEventListener("click",e=>{if(e.target.closest("#guideLaunch,#mariaStudioAsk"))show(e)},true);
  close.addEventListener("click",()=>modal.close());
