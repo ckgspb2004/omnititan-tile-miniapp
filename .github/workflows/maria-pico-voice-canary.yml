@@ -1,0 +1,118 @@
+name: Isolated Russian Pico voice canary
+on:
+  push:
+    branches: [maria-pico-voice-canary-20261231]
+    paths: [".github/workflows/maria-pico-voice-canary.yml"]
+permissions:
+  contents: read
+jobs:
+  neutral:
+    if: github.ref == 'refs/heads/maria-pico-voice-canary-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact public Apache-licensed model and voice
+        run: |
+          python3 - <<'PY'
+          import ast, hashlib, json, pathlib, struct, urllib.request, urllib.parse, zipfile, io
+          from urllib.error import HTTPError
+          D=pathlib.Path("_pico_canary");D.mkdir(exist_ok=False)
+          BASE="https://huggingface.co/KittenML/kitten-tts-2-pico/resolve/a5632deac7d92f6178db814d933eba746a97f2dc/"
+          class SafeRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  u=urllib.parse.urlsplit(newurl)
+                  if u.scheme!="https" or u.username or u.password or u.port not in (None,443) or u.hostname not in ("huggingface.co","cas-bridge.xethub.hf.co","cdn-lfs.huggingface.co","cdn-lfs-us-1.hf.co","cdn-lfs.hf.co"):
+                      raise RuntimeError("UNEXPECTED_REDIRECT_HOST")
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),SafeRedirect())
+          model="kitten_tts_2_pico_ru_int4.onnx"
+          voice="voices_ru.npz"
+          for file,size,sha in [(model,3966773,"cc9f192600bfb54d320aa3e08c0eb214d2d029adff290a6f84b2368d51ee2024"),(voice,2089956,"76f67e934c4400dbc0f10efb135e8c9011781d0f23286bd45a0a9d29a6c43c3d")]:
+              try:
+                  with op.open(BASE+file,timeout=30) as res:
+                      if res.status!=200:raise RuntimeError("NON_200")
+                      data=res.read(size+1)
+              except HTTPError as ex:
+                  print("PICO_OFFICIAL_SOURCE_BLOCKED",ex.code,file);raise SystemExit(12)
+              if len(data)!=size or hashlib.sha256(data).hexdigest()!=sha:raise RuntimeError("SOURCE_MISMATCH")
+              print("PICO_OFFICIAL_SOURCE_VERIFIED",file,size,sha,flush=True)
+              (D/file).write_bytes(data)
+          # Hand-transcribed IPA test only, not a Russian text pipeline.
+          # Exact published vocab IDs + training boundary tokens. Phrase: Добрый день! Чем могу помочь?
+          IPA="dˈobrɨj dʲˈenʲ! tɕˈem mɐɡˈu pɐmˈotɕ?"
+          vocab={"d":46,"ˈ":156,"o":57,"b":44,"r":60,"ɨ":101,"j":52," ":16,"ʲ":164,"e":47,"n":56,"!":5,"t":62,"ɕ":77,"m":55,"ɐ":70,"ɡ":92,"u":63,"p":58,"?":6}
+          ids=[0]+[vocab[x] for x in IPA]+[10,0];row=min(len(ids)-1,509)
+          with zipfile.ZipFile(D/voice) as z:
+              items=z.infolist()
+              assert len(items)==4 and sum(x.file_size for x in items)<2100000 and all(x.filename in ("olga.npy","tatiana.npy","sergei.npy","alexei.npy") for x in items)
+              with z.open("olga.npy") as f:
+                  b=f.read(524288+1024)
+              assert b[:6]==b"\x93NUMPY" and b[6:8]==b"\x01\x00"
+              n=struct.unpack_from("<H",b,8)[0]; assert n<1024
+              h=ast.literal_eval(b[10:10+n].decode("ascii"))
+              assert h=={"descr":"<f4","fortran_order":False,"shape":(510,256)}
+              raw=b[10+n:];assert len(raw)==510*256*4
+              style=raw[row*1024:(row+1)*1024];assert len(style)==1024
+              import math
+              assert all(math.isfinite(x) for x in struct.unpack("<256f",style))
+              (D/"style.bin").write_bytes(style)
+          (D/"input.json").write_text(json.dumps({"tokens":ids,"ipa":IPA,"voice":"Olga","style_row":row,"fixed_manual_ipa":True},ensure_ascii=False))
+          (D/"index.html").write_text('<!doctype html><meta charset="utf-8"><script src="../assets/maria-voice/vendor/ort/ort.wasm.min.js"></script><p>Isolated neutral voice test, no production integration.</p>')
+          print("PICO_INPUT_READY",len(ids),row)
+          
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install chromium
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+      - name: One new voice and current neutral baseline, offline inference
+        run: |
+          node <<'JS'
+          const { chromium }=require('playwright'),fs=require('node:fs'),crypto=require('node:crypto');
+          function check(x,m){if(!x)throw Error(m)}
+          (async()=>{
+           const base='http://127.0.0.1:8765/',b=await chromium.launch({headless:true});
+           try{
+            const c=await b.newContext({serviceWorkers:'block'});let external=0;
+            await c.route('**/*',r=>{const q=r.request();if(!q.url().startsWith(base)||q.method()!=='GET'){external++;return r.abort()}return r.continue()});
+            const p=await c.newPage();await p.goto(base+'_pico_canary/index.html',{waitUntil:'load'});
+            const result=await p.evaluate(async()=>{
+             function ck(x,m){if(!x)throw Error(m)}
+             const f=await fetch('input.json').then(x=>x.json()),style=new Float32Array(await fetch('style.bin').then(x=>x.arrayBuffer()));
+             const o=window.ort;ck(o?.InferenceSession,'EXISTING_ORT_ABSENT');
+             o.env.wasm.wasmPaths='../assets/maria-voice/vendor/ort/';o.env.wasm.numThreads=1;o.env.wasm.proxy=false;
+             const t0=performance.now();const s=await o.InferenceSession.create('kitten_tts_2_pico_ru_int4.onnx',{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+             const load=Math.round(performance.now()-t0);ck(s.inputNames.join(',')==='input_ids,style,speed','MODEL_SCHEMA_INPUT');ck(s.outputNames.includes('waveform')&&s.outputNames.includes('durations'),'MODEL_SCHEMA_OUTPUT');
+             const start=performance.now();const out=await s.run({input_ids:new o.Tensor('int64',BigInt64Array.from(f.tokens,BigInt),[1,f.tokens.length]),style:new o.Tensor('float32',style,[1,256]),speed:new o.Tensor('float32',Float32Array.of(1),[1])});
+             const latency=Math.round(performance.now()-start),a=out.waveform.data,dur=out.durations.data;
+             ck(a instanceof Float32Array&&a.length>=24000&&a.length<=240000&&dur.length===f.tokens.length,'MODEL_PCM_INVALID');
+             let total=0;for(const v of dur){const x=Number(v);ck(Number.isInteger(x)&&x>=0&&x<=1000,'BAD_DURATIONS');total+=x}
+             const spf=Math.max(1,Math.round(a.length/Math.max(total,1))),trail=Math.max(0,Number(dur[dur.length-1])-1)*spf;
+             const n=trail+spf<a.length?a.length-trail:a.length,fade=Math.min(120,Math.floor(n/8)),bytes=new Uint8Array(44+n*2),v=new DataView(bytes.buffer);
+             const tag=(i,t)=>{for(let j=0;j<t.length;j++)bytes[i+j]=t.charCodeAt(j)};
+             tag(0,'RIFF');v.setUint32(4,36+n*2,true);tag(8,'WAVE');tag(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,24000,true);v.setUint32(28,48000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);tag(36,'data');v.setUint32(40,n*2,true);
+             let peak=0,sq=0,active=0;for(let i=0;i<n;i++){ck(Number.isFinite(a[i]),'NONFINITE');const x=Math.max(-1,Math.min(1,a[i]))*(i<fade?i/(fade-1):i>=n-fade?(n-1-i)/(fade-1):1);peak=Math.max(peak,Math.abs(x));sq+=x*x;if(Math.abs(x)>.01)active++;v.setInt16(44+i*2,Math.round(x*32767),true)}
+             ck(peak>.01&&active>1000,'PCM_SILENT');let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));
+             await s.release();
+             return {audio:btoa(str),load_ms:load,latency_ms:latency,samples:n,seconds:n/24000,peak,rms:Math.sqrt(sq/n),active,voice:f.voice,manual_ipa:true,ort:o.env.versions?.web||'existing'};
+            });
+            const buff=Buffer.from(result.audio,'base64');delete result.audio;fs.writeFileSync('_pico_canary/olga-neutral.wav',buff);result.sha256=crypto.createHash('sha256').update(buff).digest('hex');
+            check(external===0,'EXTERNAL_BROWSER_REQUEST');console.log('PICO_ACTUAL_LOCAL_PCM_PASS',JSON.stringify(result));
+            // Same public neutral phrase to existing local Maria engine; no model/provider request.
+            const prior=await p.evaluate(async()=>{const start=performance.now(),m=await import('../assets/maria-voice/voice-local.js');const a=await m.synthesizeMariaVoice('Добрый день! Чем могу помочь?');return {audio:a.audio,samples:a.samples,seconds:a.samples/a.sampleRate,rate:a.sampleRate,peak:a.peak,elapsed_ms:Math.round(performance.now()-start),engine:a.engine}});
+            const pbuf=Buffer.from(prior.audio,'base64');delete prior.audio;fs.writeFileSync('_pico_canary/current-neutral.wav',pbuf);prior.sha256=crypto.createHash('sha256').update(pbuf).digest('hex');check(external===0,'EXTERNAL_BASELINE_REQUEST');console.log('CURRENT_ACTUAL_LOCAL_PCM_PASS',JSON.stringify(prior));
+            await c.close();
+           }finally{await b.close()}
+          })().catch(e=>{console.error('PICO_CANARY_STOP',e.message);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neutral-voice-comparison
+          path: |
+            _pico_canary/olga-neutral.wav
+            _pico_canary/current-neutral.wav
+          retention-days: 1
+          if-no-files-found: error
