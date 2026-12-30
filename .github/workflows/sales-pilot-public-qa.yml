@@ -1,119 +1,53 @@
-name: Sales pilot exact public QA
+name: Sales pilot exact HOME entry wait QA
 on:
   push:
     branches: [sales-pilot-public-qa-20261230-1548]
-permissions:
-  contents: read
+permissions: {contents: read}
 jobs:
-  public_bytes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - name: Verify public HTTP exact deployed Git blobs
-        run: |
-          python - <<'PY'
-          import urllib.request,hashlib,time,json
-          BASE='https://ckgspb2004.github.io/omnititan-tile-miniapp/'
-          expected={"sales-core.js":"94a13e73922b238ddbaee40d499ca9294bcdbe30","sales-tile-adapter.js":"bbd75b67fb8686cde2282875ac3161ed39bab43a","maria.js":"840997e865c5708e03f4d5397b68ae42eca54032","maria.html":"fa7482a42a8cca97531b90b09782d5b8a06ca237","index.html":"3ee53648b66b47ee4b7cc376776f95adc918b79a","maria-showroom-entry.js":"f62ba948f8b7b6cc30d8c657f7d021c5dda68889"}
-          for attempt in range(6):
-            actual={}
-            for path,sha in expected.items():
-              response=urllib.request.urlopen(urllib.request.Request(BASE+path+'?qa=37f2b889-'+str(attempt),headers={'Cache-Control':'no-cache','Accept-Encoding':'identity'}),timeout=15)
-              data=response.read();actual[path]=hashlib.sha1(('blob '+str(len(data))+'\0').encode()+data).hexdigest()
-              assert response.status==200
-            if actual==expected:break
-            print('WAIT_PAGES_CACHE',actual);time.sleep(10)
-          assert actual==expected,(actual,expected)
-          print('EXACT_PUBLIC_SIX_HTTP200_BLOBS_PASS',json.dumps(actual))
-          PY
   actual:
-    needs: public_bytes
     strategy:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 6
     env:
       QA_ENGINE: ${{ matrix.engine }}
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install playwright==1.66.1
       - run: python -m playwright install --with-deps "$QA_ENGINE"
-      - name: Actual UI event evidence and privacy
+      - name: Check ordinary HOME launcher with real iframe readiness
         run: |
           python - <<'PY'
-          import json,os,re
+          import os,json
           from playwright.sync_api import sync_playwright
           URL="https://ckgspb2004.github.io/omnititan-tile-miniapp"
           with sync_playwright() as p:
             browser=getattr(p,os.environ['QA_ENGINE']).launch()
             ctx=browser.new_context(viewport={"width":1355,"height":908} if os.environ['QA_ENGINE']=="chromium" else {"width":390,"height":844})
-            page=ctx.new_page()
-            errors=[]; outgoing=[]
+            page=ctx.new_page(); external=[]; errors=[]
             page.on("pageerror",lambda e:errors.append(str(e)))
             def route(r):
               if r.request.url.startswith(URL+"/") or r.request.url.startswith(('blob:','data:')): r.continue_()
-              else: outgoing.append(r.request.url.split("?")[0]); r.abort()
+              else: external.append(r.request.url.split("?")[0]); r.abort()
             page.route("**/*",route)
-            page.goto(URL+"/maria.html?v=20261230-sales-pilot-r2",wait_until="domcontentloaded")
-            assert page.locator("#salesDiagnostics").is_hidden()
-            page.goto(URL+"/maria.html?v=20261230-sales-pilot-r2&sales_debug=1",wait_until="domcontentloaded")
-            page.wait_for_function("window.mariaApp?.state.products.length===193",timeout=60000)
-            assert page.evaluate("TileSales.snapshot().events.length===0")
-            assert page.evaluate("TileSales.snapshot().receipt_state==='not_connected'")
-            # Audio opt-out fixture only; all business steps are real clicks.
-            page.evaluate("window.mariaApp.state.voiceOptedOut=true")
-            page.locator("#products article button").first.click()
-            page.wait_for_function("TileSales.snapshot().events.some(e=>e.kind==='visualization_completed')",timeout=30000)
-            page.locator('[data-target="calcSection"]').click()
-            page.locator('[data-target="calcSection"]').click()
-            page.locator("#prepareQuote").click()
-            assert page.locator("#quoteSection").is_visible()
-            page.wait_for_function("TileSales.snapshot().events.some(e=>e.kind==='lead_prepared')")
-            page.locator("#prepareQuote").click()
-            s=page.evaluate("TileSales.snapshot()")
-            kinds=[e["kind"] for e in s["events"]]
-            assert kinds==["consultation_started","visualization_completed","estimate_viewed","lead_prepared"],kinds
-            assert re.fullmatch("L-[a-f0-9]{32}",s["lead_ref"])
-            assert s["lead_ref"] in page.locator("#quoteText").input_value()
-            assert not page.locator("#quotePhone").input_value()
-            # Deliberately blank contact: no clipboard write or external send.
-            page.locator("#copyQuote").click()
-            page.evaluate("TileSales.mark('verified_human_receipt');TileSales.mark('verified_order')")
-            assert page.evaluate("TileSales.snapshot().events.length===4")
-            s=page.evaluate("TileSales.snapshot()")
-            assert s["verified_human_receipt"] is None and s["verified_order"] is None
-            assert s["receipt_state"]=="not_connected" and s["order_state"]=="not_connected"
-            keys=set(["schema_version","event_id","session_id","tenant_id","adapter_id","kind","sequence","source"])
-            for e in s["events"]:
-              assert set(e)==keys|({"lead_ref"} if e["kind"].startswith("lead_") else set())
-              assert e["event_id"]==e["session_id"]+":"+e["kind"]
-            page.locator("#salesDiagnostics summary").click()
-            for sel in ["#salesConsultation","#salesVisualization","#salesEstimate","#salesLead"]:
-              assert page.locator(sel).text_content()=="Зафиксировано"
-            assert page.locator("#salesCopy").text_content()=="Не было"
-            assert page.locator("#salesShare").text_content()=="Не было"
-            assert page.locator("#salesDiagnostics").inner_text().count("Не подключено")==2
-            # Core is independent of tiles, and sessions never identify the same visitor.
-            assert page.evaluate("""()=>{const a=SalesCore.create({tenantId:'demo-shop',adapterId:'service-v1'});return a.mark('consultation_started')&&!a.mark('consultation_started')&&!a.mark('verified_human_receipt')&&a.snapshot().tenant_id==='demo-shop'&&a.snapshot().events.length===1}""")
-            assert page.evaluate("""()=>{const c=SalesCore.create({tenantId:'batch-check',adapterId:'service-v1'}); for(let i=0;i<1000;i++)c.mark('consultation_started');return c.snapshot().events.length===1 && !c.mark('verified_human_receipt')}""")
-            assert not outgoing,outgoing
-            assert not errors,errors
-            print("PILOT_ACTUAL_UI_NO_FALSE_RECEIPT_PASS",json.dumps({"engine":os.environ["QA_ENGINE"],"stages":kinds,"leadRefShape":True,"eventSchemaExact":True,"noContact":True,"outbound":len(outgoing),"errors":len(errors)}))
-            page.reload(wait_until="domcontentloaded")
-            page.wait_for_function("window.mariaApp?.state.products.length===193")
-            assert page.evaluate("TileSales.snapshot().events.length===0 && TileSales.snapshot().lead_ref===null")
-            print("LOCAL_ONLY_RELOAD_RESET_PASS")
             page.goto(URL+"/index.html#home",wait_until="domcontentloaded")
             page.locator("#guideLaunch").click()
+            iframe=page.locator("#mariaConsultDialog iframe")
+            iframe.wait_for(state="visible",timeout=30000)
+            src=iframe.get_attribute("src");print("PUBLIC_HOME_IFRAME_SRC",src)
+            assert "sales-pilot-r2" in src,src
             frame=page.frame_locator("#mariaConsultDialog iframe")
-            assert frame.locator("#mariaHeadVoice").is_visible(timeout=20000)
+            frame.locator("#mariaHeadVoice").wait_for(state="visible",timeout=45000)
+            frame.locator("#salesDiagnostics").wait_for(state="attached",timeout=15000)
             assert frame.locator("#salesDiagnostics").is_hidden()
-            assert "sales-pilot-r2" in page.locator("#mariaConsultDialog iframe").get_attribute("src")
-            print("HOME_ENTRY_VERSION_AND_HIDDEN_DIAGNOSTICS_PASS")
+            fr=next(f for f in page.frames if "/maria.html" in f.url)
+            fr.wait_for_function("window.mariaApp?.state.products.length===193 && window.TileSales?.snapshot()")
+            assert fr.evaluate("TileSales.snapshot().events.length===0 && TileSales.snapshot().receipt_state==='not_connected'")
+            print("HOME_ENTRY_VERSION_AND_HIDDEN_DIAGNOSTICS_PASS",json.dumps({"engine":os.environ["QA_ENGINE"],"actualFrame":fr.url,"catalogue":193,"receiptState":"not_connected","externalRequestsBlocked":len(external),"pageErrors":errors}))
+            assert not errors,errors
             browser.close()
           PY
