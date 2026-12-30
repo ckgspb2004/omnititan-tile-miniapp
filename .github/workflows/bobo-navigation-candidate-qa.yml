@@ -55,7 +55,7 @@ jobs:
               else:blocked.append(r.request.url);r.abort()
             page.route("**/*",route)
             page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
-            page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?v=20261230-faces-r21-pcm-seller-r1")
+            page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?v=20261230-faces-r21-pcm-seller-bobo-r1")
             page.wait_for_function("window.mariaApp?.state.products.length===187")
             assert page.evaluate("""()=>{const p=window.mariaApp.state.products.find(x=>x.brand==='AGE ART'&&x.name==='AA157002DS');const q=window.mariaApp.state.products.find(x=>x.brand==='AGE ART'&&x.name==='AA157001DS');return p?.source.endsWith('/aa157001ds')&&q?.source.endsWith('/aa157002ds')&&p.format==='1500 × 750 мм'&&q.format==='1500 × 750 мм'}""")
             counts=page.evaluate("""()=>({photos:window.mariaApp.state.products.filter(x=>x.surface_photo).length,approx:window.mariaApp.state.products.filter(x=>x.surface_photo_approximate).length})""")
@@ -85,7 +85,7 @@ jobs:
             # Separate scenario: fresh buyer with no prior floor/wall choices.
             page.close();page=c.new_page();page.on("pageerror",lambda e:errs.append(str(e)));page.route("**/*",route)
             page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
-            page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?v=20261230-faces-r21-pcm-seller-r1")
+            page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?v=20261230-faces-r21-pcm-seller-bobo-r1")
             page.wait_for_function("window.mariaApp?.state.products.length===187")
             assert page.evaluate("window.mariaApp.state.selected.floor===null && window.mariaApp.state.selected.wall===null")
             page.locator("#buyerLiving").click()
@@ -134,7 +134,7 @@ jobs:
             t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
             t.goto(BASE+"/index.html#home",wait_until="domcontentloaded");t.locator("#guideLaunch").click()
             frame=t.frame_locator("#mariaConsultDialog iframe");frame.locator("#buyerBathroom").wait_for(state="visible")
-            assert "faces-r21-pcm-seller-r1&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            assert "faces-r21-pcm-seller-bobo-r1&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
             print("R21_HOME_EMBEDDED_ESTIMATE_PASS",len(blocked))
             b.close()
           PY

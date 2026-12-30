@@ -1,7 +1,7 @@
 name: Maria dedicated sales consultant QA
 on:
   push:
-    branches: [main]
+    branches: [main, maria-bobo-collection-nav-candidate-20261230]
     paths:
       - maria.html
       - maria.css
@@ -39,7 +39,7 @@ jobs:
             page.on('pageerror',e=>jsErrors.push(String(e)));
             const res=await page.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'networkidle'});
             if(res.status()!==200)throw Error('Maria HTML response '+res.status());
-            await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===193,{timeout:20000});
+            await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===187 && new Set(window.mariaApp.state.products.map(p=>p.brand+'|'+p.name)).size===187 && window.mariaApp.state.products.every(p=>p.brand!=='BOBO') && document.querySelectorAll('#boboCollectionNav [data-bobo-collection]').length===6,{timeout:20000});
             const approved=JSON.parse(require('fs').readFileSync('data/tile-gallery-reviewed.json','utf8')).approved;
             const trusted=await page.evaluate(()=>window.mariaApp.state.products.filter(p=>p.surface_photo).length);
             if(trusted!==approved.length||trusted<140)throw Error('Approved slab photo mismatch '+trusted+' vs '+approved.length);
@@ -48,9 +48,9 @@ jobs:
             const texture=await page.request.get('http://127.0.0.1:8765/'+barcelona.surface_photo);
             if(texture.status()!==200||!texture.headers()['content-type']?.includes('image'))throw Error('Barcelona isolated tile texture not available');
             console.log('MARIA_VISUALLY_CHECKED_SLAB_PHOTOS_PASS');
-            console.log('MARIA_DEDICATED_193_SKU_PASS');
+            console.log('MARIA_DEDICATED_187_SKU_6_COLLECTION_CONTROLS_PASS');
             await page.locator('#catalogSearch').fill('Livorno');
-            if(!await page.locator('#catalogueCount').innerText().then(x=>x.includes('из 193')))throw Error('Catalog search failed');
+            if(!await page.locator('#catalogueCount').innerText().then(x=>x.includes('из 187')))throw Error('Catalog search failed');
             await page.locator('#products .tile-card button').first().click();
             await page.waitForFunction(()=>window.mariaApp.state.selected.floor?.name==='Livorno');
             if(!await page.locator('#roomSection').evaluate(x=>x.classList.contains('active')))throw Error('Room preview not opened');
@@ -100,7 +100,7 @@ jobs:
             await mobile.route('**/api/maria/speech',route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":"QA fixture"}'}));
             const errs=[];mobile.on('pageerror',e=>errs.push(String(e)));
             await mobile.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'networkidle'});
-            await mobile.waitForFunction(()=>window.mariaApp?.state?.products?.length===193);
+            await mobile.waitForFunction(()=>window.mariaApp?.state?.products?.length===187 && new Set(window.mariaApp.state.products.map(p=>p.brand+'|'+p.name)).size===187 && window.mariaApp.state.products.every(p=>p.brand!=='BOBO') && document.querySelectorAll('#boboCollectionNav [data-bobo-collection]').length===6);
             const bounds=await mobile.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,portrait:document.querySelector('.portrait-box').getBoundingClientRect().toJSON(),video:document.querySelector('#mariaIntroVideo').getBoundingClientRect().toJSON(),question:document.querySelector('#chatQuestion').getBoundingClientRect().toJSON()}));
             console.log('MARIA_MOBILE_BOUNDS',JSON.stringify(bounds));
             if(bounds.scroll>bounds.width+2)throw Error('Mobile horizontal scrolling');
