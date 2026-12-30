@@ -80,7 +80,10 @@ jobs:
               await live.waitForFunction(()=>document.getElementById('mariaConsultDialog')?.open);
               const frame=live.frameLocator('#mariaConsultDialog iframe');
               await frame.locator('#chatQuestion').waitFor({state:'visible',timeout:25000});
-              await frame.locator('#catalogCountTop').filter({hasText:/193/}).waitFor({timeout:25000});
+              // Mobile first-screen layout hides count text by design; keep its exact
+              // catalogue assertion, and use actual visible input as the UI gate.
+              await frame.locator('#catalogCountTop').filter({hasText:/193/}).waitFor({state:'attached',timeout:25000});
+              if(!await frame.locator('#chatQuestion').isVisible())throw Error('Live Maria question input hidden');
               await live.locator('#mariaConsultDialog > button').click();
               if(await live.locator('#mariaConsultDialog').evaluate(el=>el.open))throw Error('Live real Maria return failed');
               console.log('LIVE_REAL_MARIA_ENTRY_RETURN_PASS',base);
@@ -164,6 +167,9 @@ jobs:
             await page.locator('#surfaceFloor').click();
             await page.locator('#sampleChoices button').first().click();
             await page.waitForFunction(()=>regionStates.floor.enabled&&regionStates.floor.image?.naturalWidth>0);
+            if(!await page.locator('#resetCorners').isDisabled())throw Error('Calibrated demo geometry must not permit manual reset');
+            await page.locator('#photo').setInputFiles('assets/bathroom-preview.webp');
+            await page.waitForFunction(()=>image?.naturalWidth>0&&image.src.startsWith('data:image/')&&!document.querySelector('#resetCorners').disabled);
             await page.evaluate(()=>{regionStates.floor.points[0]={x:.4,y:.4};});
             await page.locator('#resetCorners').click();
             if(await page.evaluate(()=>Math.abs(regionStates.floor.points[0].x-.17)>.001))throw Error('Reset corners did not restore original floor polygon');
@@ -186,7 +192,7 @@ jobs:
             const state=await page.evaluate(()=>({floor:regionStates.floor.enabled,wall:regionStates.wall.enabled}));
             if(!state.floor||!state.wall)throw Error('Dual-surface texture not retained');
             await page.locator('#demoBathroom').click();
-            await page.waitForFunction(()=>image?.naturalWidth>0&&image.src.includes('bathroom-preview.webp'));
+            await page.waitForFunction(()=>image?.naturalWidth>0&&image.src.includes('demo-bathroom.svg'));
             console.log('BATHROOM_SCENE_PASS');
             await page.locator('#tileSurfaceUpload').setInputFiles('assets/tile-beige.webp');
             await page.waitForFunction(()=>regionStates.wall.textureKind==='user-upload'&&regionStates.wall.image?.naturalWidth>0);
