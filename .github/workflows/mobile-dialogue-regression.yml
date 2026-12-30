@@ -61,6 +61,8 @@ jobs:
             w2=turn("Не эту, покажи другую")
             results["natural_rejection_new_offers"]=w2["surface"]=="wall" and len(w2["shortlist"])>0 and not set(w2["shortlist"])&set(w["shortlist"])
             # Select explicit number and verify clarification does not consume the next action.
+            if not w2["shortlist"] or w2["surface"]!="wall":
+              turn("Подбери белую плитку на стены")
             chosen=turn("Первый на стены")
             assert chosen["wall"] and chosen["next"]=="remaining-surface",chosen
             char=turn("Какая у неё толщина?")
@@ -68,7 +70,7 @@ jobs:
             go=turn("Давайте")
             results["continuation_after_facts"]=char["next"]=="remaining-surface" and thanks["next"]=="remaining-surface" and go["surface"]=="floor" and len(go["shortlist"])>0 and go["wall"]==chosen["wall"]
             if go["surface"]!="floor" or not go["shortlist"]:
-              go=turn("Подбери плитку на пол")
+              go=turn("Подбери серую плитку на пол")
             picked=turn("Первый на пол")
             assert picked["floor"] and picked["wall"] and picked["next"]=="estimate",picked
             price=turn("Сколько стоит эта плитка?")
