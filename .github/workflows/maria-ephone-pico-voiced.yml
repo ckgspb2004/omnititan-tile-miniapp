@@ -1,0 +1,130 @@
+name: Private ephone and Pico voiced consonant canary
+on:
+  push:
+    branches: [maria-ephone-pico-voiced-20261231]
+    paths: [".github/workflows/maria-ephone-pico-voiced.yml"]
+permissions:
+  contents: read
+jobs:
+  voice:
+    if: github.ref == 'refs/heads/maria-ephone-pico-voiced-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Only pinned public model, two exact preverified members and vocab
+        run: |
+          python3 - <<'PY'
+          import ast, hashlib, json, pathlib, struct, urllib.request, urllib.parse, zipfile, io
+          from urllib.error import HTTPError
+          D=pathlib.Path("_pico_canary");D.mkdir(exist_ok=False)
+          BASE="https://huggingface.co/KittenML/kitten-tts-2-pico/resolve/a5632deac7d92f6178db814d933eba746a97f2dc/"
+          class SafeRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  u=urllib.parse.urlsplit(newurl)
+                  if u.scheme!="https" or u.username or u.password or u.port not in (None,443) or u.hostname not in ("huggingface.co","us.aws.cdn.hf.co"):
+                      raise RuntimeError("UNEXPECTED_REDIRECT_HOST")
+                  if getattr(req,"_pico_redirected",False):raise RuntimeError("SECOND_REDIRECT_REFUSED")
+                  q=super().redirect_request(req,fp,code,msg,headers,newurl);q._pico_redirected=True;return q
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),SafeRedirect())
+          model="kitten_tts_2_pico_ru_int4.onnx"
+          voice="voices_ru.npz"
+          for file,size,sha in [(model,3966773,"cc9f192600bfb54d320aa3e08c0eb214d2d029adff290a6f84b2368d51ee2024"),(voice,2089956,"76f67e934c4400dbc0f10efb135e8c9011781d0f23286bd45a0a9d29a6c43c3d")]:
+              try:
+                  with op.open(BASE+file,timeout=30) as res:
+                      if res.status!=200:raise RuntimeError("NON_200")
+                      data=res.read(size+1)
+              except HTTPError as ex:
+                  print("PICO_OFFICIAL_SOURCE_BLOCKED",ex.code,file);raise SystemExit(12)
+              if len(data)!=size or hashlib.sha256(data).hexdigest()!=sha:raise RuntimeError("SOURCE_MISMATCH")
+              print("PICO_OFFICIAL_SOURCE_VERIFIED",file,size,sha,flush=True)
+              (D/file).write_bytes(data)
+          
+          # Fetch only the two observed runtime files from the exact public npm package's CDN.
+          # Both raw bytes must equal the pinned, independently verified npm tar archive members.
+          for f,size,sha in [("ephone.js",395346,"3953f66df632cdce59cb400e5552bec802a3b1333ac60aaf86f04365c103c00f"),("lang/zlx.js",8740729,"8c44bf2c22bf0a09cbbe67f1b7f27cf9c39547f34cd27fde0b59bcc2481efba3")]:
+              try:
+                  with op.open("https://cdn.jsdelivr.net/npm/ephone@1.0.2/"+f,timeout=25) as r:
+                      assert r.status==200
+                      b=r.read(size+1)
+              except HTTPError as e:
+                  print("EPHONE_EXACT_MEMBER_STOP",e.code);raise SystemExit(12)
+              assert len(b)==size and hashlib.sha256(b).hexdigest()==sha
+              p=D/f;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b)
+              print("EPHONE_EXACT_MEMBER_OK",f,size,sha)
+          with op.open("https://huggingface.co/KittenML/kitten-tts-2-pico/raw/a5632deac7d92f6178db814d933eba746a97f2dc/vocab.json",timeout=15) as r:
+              assert r.status==200
+              b=r.read(1314)
+          assert len(b)==1313 and hashlib.sha256(b).hexdigest()=="f96ba7baac25095152c28d9d23bca33685cd7411aad802f9fb1c9a3d2b06d046"
+          (D/"vocab.json").write_bytes(b)
+          with zipfile.ZipFile(D/voice) as z:
+              items=z.infolist()
+              assert len(items)==4 and sum(x.file_size for x in items)<2100000 and all(x.filename in ("olga.npy","tatiana.npy","sergei.npy","alexei.npy") for x in items)
+              b=z.read("olga.npy")
+              assert b[:8]==b"\x93NUMPY\x01\x00"
+              n=struct.unpack_from("<H",b,8)[0];assert n<1024
+              assert ast.literal_eval(b[10:10+n].decode("ascii"))=={"descr":"<f4","fortran_order":False,"shape":(510,256)}
+              raw=b[10+n:];assert len(raw)==522240
+              import math
+              assert all(math.isfinite(x) for x in struct.unpack("<130560f",raw))
+              (D/"style.bin").write_bytes(raw)
+          (D/"index.html").write_text('<!doctype html><meta charset="utf-8"><script src="../assets/maria-voice/vendor/ort/ort.wasm.min.js"></script><p>Private exact-reference speech canary.</p>')
+          (D/"reference.json").write_text("[{\"text\":\"На пол двенадцать квадратных метров.\",\"reference\":\"nə pˈol dvʲinˈɑtʦʌtʲ kvadrˈɑtnyx mʲˈetrʌf.\",\"previousExact\":false},{\"text\":\"Айджард или Аксима?\",\"reference\":\"ajdʒˈɑrt ˌɪlʲɪ aksʲˈima?\",\"previousExact\":true},{\"text\":\"Покажу бежевую плитку.\",\"reference\":\"pʌkaʒˈu bʲˈeʒyvuju plʲˈitku.\",\"previousExact\":true},{\"text\":\"Закажем позже.\",\"reference\":\"zakˈɑʒym pˈoʒʒy.\",\"previousExact\":true}]")
+          print("EPHONE_PICO_PREP_OK")
+          
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install chromium
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+      - name: Three exact-reference phrases with one explicit zero-call fallback
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright'),fs=require('node:fs'),crypto=require('node:crypto');
+          (async()=>{const base='http://127.0.0.1:8765/',b=await chromium.launch({headless:true});try{
+           const c=await b.newContext({serviceWorkers:'block'});let external=0,requests=[];
+           await c.route('**/*',r=>{const q=r.request();if(!q.url().startsWith(base)||q.method()!=='GET'){external++;return r.abort()}requests.push(new URL(q.url()).pathname);return r.continue()});
+           const p=await c.newPage();await p.goto(base+'_pico_canary/index.html',{waitUntil:'load'});
+           const result=await p.evaluate(async()=>{
+            function ck(v,s){if(!v)throw Error(s)}
+            const data=await fetch('reference.json').then(r=>r.json()),vocab=await fetch('vocab.json').then(r=>r.json()),m=await import('./ephone.js'),t0=performance.now(),e=await m.default(m.zlx);
+            e.setVoice('ru');const g2pLoad=Math.round(performance.now()-t0);
+            const e2m=[["a^ɪ","I"],["a^ʊ","W"],["d^z","ʣ"],["d^ʒ","ʤ"],["e^ɪ","A"],["o^ʊ","O"],["ə^ʊ","Q"],["s^s","S"],["t^s","ʦ"],["t^ʃ","ʧ"],["ɔ^ɪ","Y"]];
+            const fold=[["\u032a",""],["\u0329",""],["\u030d",""],["\u032f",""],["ɭ","l"],["ɫ","l"],["ɵ","ø"],["ε","ɛ"],["\u0005",""],["\u0006",""],["\u0007",""],["\u0008",""],["{",""],["}",""],["[",""],["]",""],["¿",""],["¡",""],["\u202f"," "]];
+            function post(raw){let s=raw.trim();for(const [a,b] of e2m)s=s.replaceAll(a,b);s=s.replaceAll('^','').replaceAll('-','').replaceAll('«','(').replaceAll('»',')');for(const [a,b] of fold)s=s.replaceAll(a,b);return s;}
+            const ort=window.ort;ort.env.wasm.wasmPaths=new URL('/assets/maria-voice/vendor/ort/',location.origin).href;ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
+            const p0=performance.now(),session=await ort.InferenceSession.create('kitten_tts_2_pico_ru_int4.onnx',{executionProviders:['wasm'],graphOptimizationLevel:'disabled'});
+            const picoLoad=Math.round(performance.now()-p0);ck(session.inputNames.join(',')==='input_ids,style,speed','PICO_SCHEMA');
+            const pack=new Float32Array(await fetch('style.bin').then(x=>x.arrayBuffer()));ck(pack.length===510*256,'STYLE_PACK');
+            function wav(a,d){let total=0;for(const x of d){const n=Number(x);ck(Number.isInteger(n)&&n>=0&&n<=1000,'DURATION');total+=n}
+             const spf=Math.max(1,Math.round(a.length/Math.max(total,1))),trail=Math.max(0,Number(d.at(-1))-1)*spf,n=trail+spf<a.length?a.length-trail:a.length,f=Math.min(120,Math.floor(n/8));
+             const bytes=new Uint8Array(44+n*2),v=new DataView(bytes.buffer),tag=(i,t)=>{for(let j=0;j<t.length;j++)bytes[i+j]=t.charCodeAt(j)};
+             tag(0,'RIFF');v.setUint32(4,36+n*2,true);tag(8,'WAVE');tag(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,24000,true);v.setUint32(28,48000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);tag(36,'data');v.setUint32(40,n*2,true);
+             let peak=0,sq=0,active=0;for(let i=0;i<n;i++){ck(Number.isFinite(a[i]),'NONFINITE');const x=Math.max(-1,Math.min(1,a[i]))*(i<f?i/(f-1):i>=n-f?(n-1-i)/(f-1):1);peak=Math.max(peak,Math.abs(x));sq+=x*x;if(Math.abs(x)>.01)active++;v.setInt16(44+i*2,Math.round(x*32767),true)}ck(peak>.001&&active>1000,'SILENT');let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));return {wav:btoa(str),samples:n,seconds:n/24000,peak,rms:Math.sqrt(sq/n),active};
+            }
+            let calls=0;const rows=[];
+            try{for(const fixture of data){
+             const start=performance.now(),raw=e.textToIpa(fixture.text),phones=post(raw),g2p_ms=Math.round((performance.now()-start)*100)/100;
+             const row={text:fixture.text,raw,phones,g2p_ms,reference_equal:phones===fixture.reference};
+             // This canary intentionally allows only exact preverified phrases and refuses untied affine ambiguity.
+             if(raw.includes('ts')||raw.includes('dʒ')&&!fixture.previousExact||!fixture.previousExact||phones!==fixture.reference||[...phones].some(x=>!Object.hasOwn(vocab,x))){row.output='existing_voice_fallback_required';row.reason=raw.includes('ts')?'untied_affricate':'not_exact_reference';row.pico_calls=0;rows.push(row);continue}
+             const tokens=[0,...[...phones].map(x=>vocab[x]),10,0];ck(tokens.length<350,'TOKEN_LIMIT');
+             const styleRow=Math.min(tokens.length-1,509),p1=performance.now();calls++;const out=await session.run({input_ids:new ort.Tensor('int64',BigInt64Array.from(tokens,BigInt),[1,tokens.length]),style:new ort.Tensor('float32',pack.slice(styleRow*256,(styleRow+1)*256),[1,256]),speed:new ort.Tensor('float32',Float32Array.of(1),[1])});
+             row.pico_model_ms=Math.round(performance.now()-p1);const a=out.waveform.data,d=out.durations.data;ck(a instanceof Float32Array&&a.length>2400&&a.length<480000&&d.length===tokens.length,'PICO_OUTPUT');row.pico=wav(a,d);row.pico_calls=1;rows.push(row);
+            }}finally{await session.release()}
+            ck(calls===3&&rows.filter(x=>x.pico_calls===0&&x.reason==='untied_affricate').length===1,'EXACT_CALLS_OR_FALLBACK');
+            return {g2pLoad,picoLoad,calls,rows,voice:'Olga',sampleRate:24000,scope:'fixed exact-reference private canary; no production default'}
+           });
+           if(external)throw Error('EXTERNAL_REQUEST');result.requests=[...new Set(requests)];
+           for(let i=0;i<result.rows.length;i++){const a=result.rows[i];if(a.pico){const b=Buffer.from(a.pico.wav,'base64');delete a.pico.wav;fs.writeFileSync('_pico_canary/phrase-'+i+'.wav',b);a.pico.sha256=crypto.createHash('sha256').update(b).digest('hex');a.pico.file='phrase-'+i+'.wav'}}
+           console.log('EPHONE_PICO_ACTUAL_PASS',JSON.stringify(result));await c.close();
+          }finally{await b.close()}})().catch(e=>{console.error('EPHONE_PICO_STOP',e.message);process.exit(1)});
+          
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pico-voiced-consonant-comparison
+          path: _pico_canary/phrase-*.wav
+          retention-days: 1
