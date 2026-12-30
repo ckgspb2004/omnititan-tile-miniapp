@@ -1,0 +1,140 @@
+name: Exact official Russian G2P reference (no synthesis)
+on:
+  push:
+    branches: [maria-pico-official-g2p-reference-20261231]
+    paths: [".github/workflows/maria-pico-official-g2p-reference.yml"]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    if: github.ref == 'refs/heads/maria-pico-official-g2p-reference-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      PICO_REF_DEPS: /tmp/maria-pico-ref-deps
+      PYTHONNOUSERSITE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Exact public package wheels only (pin all hashes, isolated ephemeral target)
+        run: |
+          cat >/tmp/maria-pico-ref-requirements.txt <<'REQ'
+          espeakng-loader==0.2.4 --hash=sha256:08721baf27d13d461f6be6eed9a65277e70d68234ff484fd8b9897b222cdcb6d
+          phonemizer==3.6.0 --hash=sha256:efb0703d3204f334756cafc9c97390c588446469c69214af4092836ca128cbab
+          joblib==1.5.2 --hash=sha256:4e1f0bdbb987e6d843c70cf43714cb276623def372df3c22fe5266b2670bc241
+          attrs==25.3.0 --hash=sha256:427318ce031701fea540783410126f03899a97ffc6f61596ad581ac2e40e3bc3
+          dlinfo==2.0.0 --hash=sha256:b32cc18e3ea67c0ca9ca409e5b41eed863bd1363dbc9dd3de90fedf11b61e7bc
+          typing-extensions==4.14.1 --hash=sha256:d1e1e3b58374dc93031d6eda2420a48ea44a36c2b4766a4fdeb3710755731d76
+          REQ
+          python -m pip --isolated install --index-url https://pypi.org/simple --no-cache-dir --only-binary=:all: --require-hashes --no-deps --target "$PICO_REF_DEPS" -r /tmp/maria-pico-ref-requirements.txt
+      - name: Fetch and verify exact official source (no model weights)
+        run: |
+          python - <<'PY'
+          import hashlib,json,pathlib,urllib.request,urllib.error,sys
+          D=pathlib.Path("_pico_ref");D.mkdir(exist_ok=False)
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k):return None
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+          def get(url,max_bytes):
+              with op.open(url,timeout=15) as r:
+                  if r.status!=200:raise RuntimeError("NON200")
+                  b=r.read(max_bytes+1)
+              if len(b)>max_bytes:raise RuntimeError("SOURCE_SIZE_CAP")
+              return b
+          P=D/"kittenref";P.mkdir();(P/"__init__.py").write_text("")
+          ref="7dbd28f8d5183a2c1657675977813c91fb6d2c0c"
+          for name,sha in [("espeak.py","f7087f5b2933664a1ffd7e58f99ac379cc997911"),("phonemize_v1.py","6593e573c288a10925848a9b87d001bab0021256")]:
+              b=get(f"https://raw.githubusercontent.com/KittenML/KittenTTS/{ref}/kittenml/kittentts2_tiny/frontend/{name}",20000)
+              assert hashlib.sha1(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==sha
+              (P/name).write_bytes(b)
+              print("PICO_REFERENCE_SOURCE_VERIFIED",name,sha)
+          v=get("https://huggingface.co/KittenML/kitten-tts-2-pico/raw/a5632deac7d92f6178db814d933eba746a97f2dc/vocab.json",3000)
+          vocab=json.loads(v)
+          assert isinstance(vocab,dict) and vocab["ʒ"]==147 and "ʐ" not in vocab and vocab["ʑ"]==27 and vocab["ʂ"]==130 and vocab["ʨ"]==21
+          print("PICO_REFERENCE_VOCAB",len(v),hashlib.sha256(v).hexdigest())
+          (D/"vocab.json").write_bytes(v)
+          p=pathlib.Path("assets/maria-voice/worker.js")
+          src=p.read_text()
+          old='} else if (data.type === "speak") {'
+          assert src.count(old)==1
+          new='''} else if (data.type === "reference_probe") {
+                await stressUnknownWords(data.text);
+                const rows=[];
+                for(const line of sentences(finished(data.text))){
+                  const stressed=await resolveHomographs(line);
+                  for(const phones of sentences(stressed).flatMap(fit))rows.push({ipa:phones.text,ids:phones.ids,stress:phones.stress});
+                }
+                postMessage({type:"reference_probe_done",id:data.id,rows});
+              } else if (data.type === "speak") {'''
+          p.with_name("worker-reference-test.js").write_text(src.replace(old,new))
+          (D/"index.html").write_text('<!doctype html><meta charset="utf-8"><script src="../maria-speech-text.js"></script><p>Reference phoneme-only test.</p>')
+          
+          PY
+      - name: Run exact official model-trained phonemizer locally
+        run: |
+          python - <<'PY'
+          import json,pathlib,sys,os
+          D=pathlib.Path("_pico_ref")
+          sys.path.insert(0,str(D.resolve()))
+          sys.path.insert(0,os.environ["PICO_REF_DEPS"])
+          from kittenref import phonemize_v1 as f
+          from phonemizer.backend.espeak.wrapper import EspeakWrapper
+          import phonemizer,espeakng_loader
+          g=f.get_g2p("ru")
+          assert tuple(EspeakWrapper().version)==(1,52,0),EspeakWrapper().version
+          assert phonemizer.__version__=="3.6.0"
+          v=json.loads((D/"vocab.json").read_bytes())
+          fixtures=[
+              "Вам больше нравится светлый пол?",
+              "На пол двенадцать квадратных метров.",
+              "Айджард или Аксима?",
+              "Покажу бежевую плитку.",
+              "Желаете тёплый оттенок?",
+              "Можно выбрать другую плитку?",
+              "Жёлтая и серая плитка.",
+              "Где лежит плитка?",
+              "Керамогранит для ванной.",
+              "Закажем позже.",
+              "Важный заказ.",
+              "Нож."]
+          rows=[]
+          for phrase in fixtures:
+              raw=g(phrase)[0]
+              official=f.phonemize_lang(g,phrase,"ru")
+              unknown=sorted(set(official)-set(v))
+              # Exactly the official LangG2P coverage filter, but log omissions, never silently certify them.
+              filtered="".join(c for c in official if c in v)
+              rows.append({"text":phrase,"reference_raw":raw,"reference_post":official,"reference_model_input":filtered,"dropped":unknown})
+          (D/"reference.json").write_text(json.dumps(rows,ensure_ascii=False))
+          print("PICO_OFFICIAL_REFERENCE_READY",len(rows),"espeak",EspeakWrapper().version,"phonemizer",phonemizer.__version__)
+          
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install chromium
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+      - name: Compare existing actual Russian frontend without speech or model API
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright'),fs=require('node:fs');
+          (async()=>{const base='http://127.0.0.1:8765/',b=await chromium.launch({headless:true});try{
+          const c=await b.newContext({serviceWorkers:'block'});let external=0;await c.route('**/*',r=>{const q=r.request();if(!q.url().startsWith(base)||q.method()!=='GET'){external++;return r.abort()}return r.continue()});
+          const p=await c.newPage();await p.goto(base+'_pico_ref/index.html',{waitUntil:'load'});
+          const rows=await p.evaluate(async()=>{
+          const data=await fetch('reference.json').then(x=>x.json()),worker=new Worker('/assets/maria-voice/worker-reference-test.js');let id=0;
+          await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('SOURCE_LOAD_TIMEOUT')),65000);worker.onerror=()=>{clearTimeout(timer);reject(Error('SOURCE_WORKER_ERROR'))};worker.onmessage=({data})=>{if(data.type==='ready'){clearTimeout(timer);resolve(data)}else if(data.type==='error'){clearTimeout(timer);reject(Error('SOURCE_LOAD_FAILED'))}};worker.postMessage({type:'load'})});
+          try{for(const row of data){const i=++id;const got=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('SOURCE_PROBE_TIMEOUT')),12000);worker.onmessage=({data})=>{if(data.id!==i)return;if(data.type==='reference_probe_done'){clearTimeout(timer);resolve(data.rows)}else if(data.type==='error'){clearTimeout(timer);reject(Error('SOURCE_PROBE_FAILED'))}};worker.postMessage({type:'reference_probe',id:i,text:row.text})});row.current=got.map(r=>r.ipa).join(' | ');row.current_retroflex_count=(row.current.match(/ʐ/g)||[]).length;row.reference_zh_count=(row.reference_model_input.match(/ʒ/g)||[]).length;}return data}finally{worker.terminate()}
+          });
+          if(external||rows.length!==12)throw Error('COVERAGE_OR_NETWORK');fs.writeFileSync('_pico_ref/comparison.json',JSON.stringify(rows,null,2));console.log('PICO_OFFICIAL_REFERENCE_COMPARISON',JSON.stringify(rows));await c.close()
+          }finally{await b.close()}})().catch(e=>{console.error('PICO_REFERENCE_STOP',e.message);process.exit(1)});
+          
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pico-official-phoneme-reference
+          path: _pico_ref/comparison.json
+          retention-days: 1
