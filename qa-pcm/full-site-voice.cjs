@@ -12,7 +12,7 @@ const wav=fs.readFileSync('qa-pcm/real.wav').toString('base64'),fixture={engine:
   if(u.pathname.endsWith('/assets/maria-voice/voice-local.js')){fixtures++;return route.fulfill({status:200,contentType:'application/javascript',body:'export async function synthesizeMariaVoice(){return '+JSON.stringify(fixture)+'}'})}
   return route.continue()
  });
- await page.goto(local+'/maria.html',{waitUntil:'networkidle'});await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===193,{},{timeout:30000});
+ await page.goto(local+'/maria.html?v=20261230-faces-r17-pcm-seller-r1',{waitUntil:'networkidle'});await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===193,{},{timeout:30000});
  const skip=page.locator('#mariaWalkSkip');if(await skip.isVisible().catch(()=>false))await skip.click();
  const portrait=page.locator('#portraitMode');
  // Mobile intentionally hides this duplicate control; initial full-height layout is already selected.
