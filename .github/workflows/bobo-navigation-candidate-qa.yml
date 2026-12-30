@@ -82,6 +82,12 @@ jobs:
             page.get_by_role("button",name="Примерить AGE ART Slim Pure Super White PC1 на пол",exact=True).click()
             page.wait_for_function("window.mariaApp.state.selected.floor?.name==='Pure Super White PC1' && window.mariaApp.state.selected.wall===null")
             print("BOBO_EXPLICIT_SKU_SELECTION_AND_DIALOG_NAV_PASS")
+            # Separate scenario: fresh buyer with no prior floor/wall choices.
+            page.close();page=c.new_page();page.on("pageerror",lambda e:errs.append(str(e)));page.route("**/*",route)
+            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?v=20261230-faces-r21-pcm-seller-r1")
+            page.wait_for_function("window.mariaApp?.state.products.length===187")
+            assert page.evaluate("window.mariaApp.state.selected.floor===null && window.mariaApp.state.selected.wall===null")
             page.locator("#buyerLiving").click()
             def choose(name):
               if page.locator("#catalogSearch").is_hidden():page.locator("#buyerFilterToggle").click()
@@ -91,7 +97,10 @@ jobs:
               page.get_by_role("button",name="Примерить AGE ART "+name+" на "+surface,exact=True).click()
             def check(type,name,v):
               rec=expected["AGE ART|"+name]
-              page.wait_for_function("a=>window.mariaApp.state.renderVersion>a[0]&&window.mariaApp.state.selected[a[1]]?.name===a[2]&&window.mariaApp.state.faceUsage?.[a[1]]?.available===a[3]",arg=[v,type,name,rec["count"]])
+              try:
+                page.wait_for_function("a=>window.mariaApp.state.renderVersion>a[0]&&window.mariaApp.state.selected[a[1]]?.name===a[2]&&window.mariaApp.state.faceUsage?.[a[1]]?.available===a[3]",arg=[v,type,name,rec["count"]])
+              except Exception:
+                print("R21_STATE_FAILURE",json.dumps(page.evaluate("()=>({surface:window.mariaApp.state.surface,selected:window.mariaApp.state.selected,renderVersion:window.mariaApp.state.renderVersion,usage:window.mariaApp.state.faceUsage})"),ensure_ascii=False));raise
               state=page.evaluate("""async t=>{const p=window.mariaApp.state.selected[t],m=p.format.match(/(\d{2,4})\s*[×xх*]\s*(\d{2,4})/i),fmt={a:Number(m[1]),b:Number(m[2])};const pack=await OmniRoomRenderer.loadVerifiedFaces(p.brand+"|"+p.name,p.surface_photo),image=new Image();image.src=p.surface_photo;await image.decode();const used=pack.length>1?pack.map(f=>f.image):[image];return {usage:window.mariaApp.state.faceUsage[t],fmt,pack:pack.length,path:p.surface_photo,fits:used.map(img=>{const fit=OmniRoomRenderer.sourceFit(img,fmt);return {w:fit.sourceWidth,h:fit.sourceHeight,rotate:fit.rotate90,aspect:(fit.rotate90?fit.sourceHeight/fit.sourceWidth:fit.sourceWidth/fit.sourceHeight)*fit.cropX/fit.cropY}}),sku:p.name} }""",type)
               assert state["usage"]["used"]==rec["count"] and state["pack"]==(rec["count"] if rec["count"]>1 else 0) and not state["usage"]["schematic"] and not state["usage"]["approximate"],state
               assert state["fmt"]=={"a":1500,"b":750} and state["path"]==rec["path"] and all(abs(f["aspect"]-2)<1e-9 for f in state["fits"]),state
