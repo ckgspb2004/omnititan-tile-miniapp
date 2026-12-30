@@ -269,6 +269,7 @@ function loadImage(src){
 }
 function selectTile(p,surface){
  if(!p||BOBO_KEYS.has(productKey(p))){reply("Сначала выберите конкретный артикул коллекции BOBO.");return}
+ if(state.buyerJourney&&state.buyerOffer){const keep=buyerRetainedOffers(surface).filter(x=>productKey(x.product)!==productKey(p));state.buyerOffer={kind:"pair",items:keep};dlg.guidedFollowup=null}
  salesEvent("consultation_started");
  hideMariaQuickOffer();clearBrowseHint();state.userEngaged=true;activateQuestionVoice();state.dialog.starterOffer=false;if(state.selected[surface]&&productKey(state.selected[surface])!==productKey(p)&&state.designLayouts)state.designLayouts[surface]=null;state.selected[surface]=p;state.dialog.lastProduct=p;state.dialog.activeSurface=surface;state.dialog.pendingChoice=null;state.dialog.awaiting=null;state.dialog.consultation={kind:"selected",products:[p],surface,field:null};state.dialog.nextAction=state.selected.floor&&state.selected.wall?"estimate":"remaining-surface";
  if(state.buyerJourney)$("quoteSection").hidden=true;
@@ -748,7 +749,7 @@ function recommendationReason(p,target){
 }
 function showRecommendations(items,intro,target=null,pref={},options={}){
  clearBrowseHint();dlg.nextAction=null;dlg.starterOffer=Boolean(options.starter);state.shortlist=items.slice(0,5);const bucket=offerSeen[offerBucket(target)];for(const p of state.shortlist)bucket.add(productKey(p));dlg.shortlistSurface=target;dlg.pendingChoice=null;dlg.awaiting="choice";dlg.consultation={kind:"shortlist",products:[...state.shortlist],surface:target,field:null,pref:{...pref}};
- if(target==="floor"||target==="wall")state.buyerOffer={kind:"alternatives",items:state.shortlist.slice(0,2).map(p=>({surface:target,product:p,reason:buyerOfferReason(p,target)}))};
+ if(target==="floor"||target==="wall"){const retained=state.buyerJourney?buyerRetainedOffers(target):[];state.buyerOffer={kind:"alternatives",items:state.shortlist.slice(0,2).map(p=>({surface:target,product:p,reason:buyerOfferReason(p,target)})),retained}};
  if(!state.shortlist.length){state.catalogFocus=[];$("catalogSearch").value="";$("brandSelect").value="all";renderProducts();switchTo("catalogSection");reply(intro+" Новых точных вариантов с этими условиями больше нет. Можем изменить оттенок или формат, либо вернуться к уже показанным.");return}
  const names=state.shortlist.map((p,i)=>(i+1)+". "+p.brand+" · "+p.name+" ("+(p.format||"формат уточняется")+") — "+recommendationReason(p,target)+".");
  const warning=recommendationContext(target,pref,options.starter,state.shortlist);
@@ -975,11 +976,14 @@ function buyerPhotoCandidates(surface,blocked=new Set(),limit=1){
  for(const p of sorted){if(families.has(collectionFamily(p)))continue;families.add(collectionFamily(p));result.push(p);if(result.length>=limit)break}
  return result
 }
+function buyerRetainedOffers(surface){
+ const plan=state.buyerOffer;return [...new Map([...(plan?.items||[]),...(plan?.retained||[])].filter(x=>x.surface!==surface&&!state.selected[x.surface]).map(x=>[x.surface+"|"+productKey(x.product),x])).values()]
+}
 function buyerOpenRoom(room){
  if(!state.products.length||(room!=="bath"&&room!=="living"))return;
  state.userEngaged=true;salesEvent("consultation_started");hideMariaQuickOffer();
  const nextRoom=room==="bath"?"ванной":"гостиной";if(state.roomName!==nextRoom){state.buyerDimensionConsent=null;$("quoteSection").hidden=true}
- state.buyerJourney=true;state.buyerOfferConsent=null;dlg.nextAction=null;$(room==="bath"?"demoBathroom":"demoLiving").click();
+ state.buyerJourney=true;state.buyerOfferConsent=null;dlg.nextAction=null;dlg.guidedFollowup=null;dlg.activeSurface=null;dlg.shortlistSurface=null;dlg.consultation=null;dlg.pendingChoice=null;dlg.awaiting=null;dlg.starterOffer=false;state.shortlist=[];state.catalogFocus=null;$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();$(room==="bath"?"demoBathroom":"demoLiving").click();
  const blocked=new Set([state.selected.floor,state.selected.wall].filter(Boolean).map(productKey)),items=[];
  for(const surface of ["floor","wall"]){
   if(state.selected[surface])continue;
@@ -1008,6 +1012,61 @@ function buyerApplyOffer(surface,key){
  const preserve=[...(state.buyerOffer.items||[]),...(state.buyerOffer.retained||[])];
  const keep=[...new Map(preserve.filter(x=>x.surface!==surface&&productKey(x.product)!==key).map(x=>[x.surface+"|"+productKey(x.product),x])).values()];
  state.buyerOffer={kind:"pair",items:keep};selectTile(item.product,surface);
+ return true
+}
+
+// Natural buyer corrections use the actual current proposal, not a stale
+// catalogue shortlist or the last-selected surface. Ambiguity is resolved
+// without changing any material; a new shortlist is only a proposal.
+function guidedMaterialFollowup(q,raw,surface,pref,savedNext,price,quantity,relax){
+ if(!state.buyerJourney||price||quantity||surface==="both")return false;
+ const old=dlg.guidedFollowup;
+ const pending=old?.reply===state.lastReply?old:null;
+ if(old&&!pending)dlg.guidedFollowup=null;
+ const formatQuestion=/друг[а-я]*\s+(?:размер|формат)|(?:крупнее|мельче|поменьше|побольше)/.test(q)&&!pref.format;
+ const reject=/не нравится|не этот|не эта|не эту|не такое|друг[а-я]*\s+(?:вариант|коллекци|цвет|оттенок)|еще вариант|покажи еще|покажи другую|не то/.test(q);
+ const relative=/светлее|темнее|посветл|потемн/.test(q);
+ const hasPref=Object.keys(pref).length>0;
+ const explicitSurface=surface==="floor"||surface==="wall"?surface:null;
+ const onlySurface=/^(?:(?:на|для) )?(?:пол|стен[а-я]*)(?: пожалуйста)?$/.test(q);
+ const request=reject||relative||formatQuestion||(hasPref&&/покаж|хочу|подбер|предлож|посовет|замен|помен|друг|не |нужн/.test(q))||(hasPref&&pending)||(hasPref&&explicitSurface);
+ if(!request&&!(pending&&onlySurface))return false;
+ // Exact named products still follow the existing explicit product-choice
+ // route; do not substitute a another article for the requested SKU.
+ if(!reject&&!relative&&!formatQuestion&&!pending&&explicitConsultationProducts(q).length)return false;
+ const missing=buyerRemainingOffer(),consent=state.buyerOfferConsent;
+ const namedContext=savedNext==="confirm-buyer-offer"&&missing&&consent?.surface===missing.surface&&consent.key===productKey(missing.product)&&consent.reply===state.lastReply;
+ const currentPlan=state.buyerOffer;
+ const oneSurface=currentPlan?.kind==="alternatives"&&currentPlan.items?.length&&currentPlan.items.every(x=>x.surface===currentPlan.items[0].surface)?currentPlan.items[0].surface:null;
+ const target=explicitSurface||pending?.surface||(namedContext?missing.surface:null)||oneSurface;
+ const desired={...(pending?.pref||{}),...pref};
+ const askFormat=formatQuestion||(pending?.formatQuestion&&!desired.format);
+ const isRelative=relative||pending?.relative||Boolean(desired.brightness);
+ const skip=reject||pending?.reject;
+ if(!target){
+  reply("Конечно, посмотрим другие варианты. Уточните: изменить плитку на полу или на стенах?");
+  dlg.guidedFollowup={surface:null,pref:desired,formatQuestion:askFormat,relative:isRelative,reject:skip,reply:state.lastReply};return true
+ }
+ if(askFormat){
+  reply("Какой формат плитки нужен "+surfaceAction(target)+"? Напишите размеры в миллиметрах, например 600 × 600 или 1200 × 600. Подберу только точные совпадения.");
+  dlg.guidedFollowup={surface:target,pref:desired,formatQuestion:true,relative:isRelative,reject:skip,reply:state.lastReply};return true
+ }
+ dlg.guidedFollowup=null;state.buyerOfferConsent=null;dlg.activeSurface=target;switchSurface(target);
+ const saved=dlg.preferences[target]||{},next={...saved,...desired};
+ if(desired.tone&&!desired.brightness)delete next.brightness;
+ if(relax&&/любой формат|формат неважен|без ограничени[а-я]*.*формат/.test(q))delete next.format;
+ if(relax&&/любой цвет|любой оттенок|цвет неважен|оттенок неважен/.test(q)){delete next.tone;delete next.brightness}
+ if(relax&&/любой бренд|бренд неважен|без ограничени[а-я]*.*бренд/.test(q)){delete next.brand;delete next.excludeBrand}
+ dlg.preferences[target]=next;
+ const shown=[...(currentPlan?.items||[]),...(currentPlan?.retained||[])].map(x=>x.product);
+ const excluded=priorOffers(target,new Set([...shown,state.selected.floor,state.selected.wall].filter(Boolean).map(productKey)));
+ if(skip)for(const x of currentPlan?.items||[])if(x.surface===target)offerSkipped[offerBucket(target)].add(productKey(x.product));
+ const pool=eligibleProducts(next,excluded).filter(p=>p.surface_photo&&!p.surface_photo_approximate&&parseFormat(p));
+ const items=variedProducts(pool,target,5);
+ const where=target==="floor"?"для пола":"для стен";
+ const label=preferenceLabel(next),intro="Хорошо, посмотрим другие варианты "+where+(label?" ("+label+")":"")+". "+(isRelative?"Светлоту или темноту ориентировочно беру из названия; сравним реальные фото. ":"")+(state.selected[target==="floor"?"wall":"floor"]?"Другую поверхность оставляю как выбрали. ":"");
+ showRecommendations(items,intro,target,next);
+ document.dispatchEvent(new CustomEvent("maria-buyer-followup",{detail:{surface:target}}));
  return true
 }
 
@@ -1147,6 +1206,7 @@ function handleQuestion(raw){
  const correction=q.match(/(?:^| )не .+? а (.+)$/),fq=correction?correction[1]:q;
  const pref=preferences(fq,raw),specificPref=Object.keys(pref).some(k=>k!=="brand");
  const clearBrand=/любой бренд|бренд неважен|без ограничени[а-я]*.*бренд/.test(q),clearFormat=/любой формат|формат неважен|без ограничени[а-я]*.*формат/.test(q),clearTone=/любой цвет|любой оттенок|цвет неважен|оттенок неважен/.test(q),relax=clearBrand||clearFormat||clearTone;
+ if(!newRoom&&guidedMaterialFollowup(q,raw,surface,pref,savedNext,price,quantity,relax))return;
  if(!newRoom&&shortlistAdvice(q,raw,surface,target)){dlg.nextAction=savedNext;return;}
  if(consultationAnswer(q,raw,surface,target)){if(dlg.consultation?.kind!=="shortlist"||dlg.consultation===beforeConsultation)dlg.nextAction??=savedNext;return;}
  const changes=applySpokenDimensions(raw,surface);if(changes.needsAreaSurface){dlg.awaiting="dimensions";reply("Уточните, эта площадь относится к полу или стенам? Например: «площадь пола 12 м²».");return}

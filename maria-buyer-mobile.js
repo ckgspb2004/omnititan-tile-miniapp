@@ -111,5 +111,6 @@
  for(const id of ["catalogCountTop","floorChosen","wallChosen","chatLog"])observer.observe($(id),{subtree:true,childList:true,characterData:true});
  for(const item of document.querySelectorAll(".workspace-section"))observer.observe(item,{attributes:true,attributeFilter:["class"]});
  function layout(){if(mobile.matches){$("buyerAdvanced").open=false}else $("buyerAdvanced").open=true;sync()}
+ document.addEventListener("maria-buyer-followup",()=>{sync();scrollToPlan()});
  mobile.addEventListener("change",layout);layout();
 })();

@@ -1,47 +1,108 @@
-name: Reproduce guided follow-up context defects
+name: Maria grounded natural buyer follow-up
 on:
   push:
     branches: [maria-natural-followup-candidate-20261231]
 permissions: {contents: read}
 jobs:
-  reproduce:
+  followup:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 9
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install playwright==1.66.1
-      - run: python -m playwright install --with-deps chromium
-      - name: Confirm only real follow-up defects on exact continuation candidate
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Actual changed natural follow-up and retained opposite surface
         run: |
-          python -m http.server 8765 --bind 127.0.0.1 >/tmp/followup-repro-http.log 2>&1 &
+          mkdir -p proof
+          node --check maria.js
+          node --check maria-buyer-mobile.js
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/followup-http.log 2>&1 &
           python - <<'PY'
-          import json
+          import os,json,re
           from playwright.sync_api import sync_playwright
           BASE="http://127.0.0.1:8765"
+          blocked=[];errs=[]
+          def route(r):
+            if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+            else:blocked.append(r.request.url);r.abort()
           def query(page,text):
             page.locator("#chatQuestion").fill(text);page.locator("#sendQuestion").click()
           def state(page):
-            return page.evaluate("""()=>({reply:mariaApp.state.lastReply,active:mariaApp.state.dialog.activeSurface,shortlistSurface:mariaApp.state.dialog.shortlistSurface,offer:mariaApp.state.buyerOffer?.items?.map(x=>[x.surface,x.product.brand+'|'+x.product.name]),remaining:mariaApp.buyerRemainingOffer()?.product?.name,selected:Object.fromEntries(['floor','wall'].map(x=>[x,mariaApp.state.selected[x]?.name||null]))})""")
+            return page.evaluate("""()=>({reply:mariaApp.state.lastReply,active:mariaApp.state.dialog.activeSurface,shortlistSurface:mariaApp.state.dialog.shortlistSurface,offer:mariaApp.state.buyerOffer?.items?.map(x=>({surface:x.surface,key:x.product.brand+'|'+x.product.name,name:x.product.name,format:x.product.format,photo:x.product.surface_photo,approx:!!x.product.surface_photo_approximate})),retained:mariaApp.state.buyerOffer?.retained?.map(x=>[x.surface,x.product.brand+'|'+x.product.name])||[],remaining:mariaApp.buyerRemainingOffer()?.product?.brand+'|'+mariaApp.buyerRemainingOffer()?.product?.name,selected:Object.fromEntries(['floor','wall'].map(x=>[x,mariaApp.state.selected[x]?mariaApp.state.selected[x].brand+'|'+mariaApp.state.selected[x].name:null]))})""")
+          def exact_offers(x,surface,exclude=(),tone=None,size=None):
+            assert x["offer"] and all(a["surface"]==surface and a["key"] not in exclude and a["photo"].startswith("assets/tile-surfaces/") and not a["approx"] for a in x["offer"]),x
+            assert len(set(a["key"] for a in x["offer"]))==len(x["offer"])
+            if tone:assert all(re.search(tone,a["name"],re.I) for a in x["offer"]),x
+            if size:assert all(sorted(map(int,re.findall(r"\d+",a["format"])[:2]))==size for a in x["offer"]),x
           with sync_playwright() as p:
-            b=p.chromium.launch()
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
             c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
             def fresh():
-              page=c.new_page()
-              page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")) else r.abort())
+              page=c.new_page();page.route("**/*",route);page.on("pageerror",lambda e:errs.append(str(e)))
               page.goto(BASE+"/maria.html",wait_until="domcontentloaded");page.wait_for_function("window.mariaApp?.state.products.length===187")
-              page.locator("#buyerBathroom").click()
-              return page
-            page=fresh();before=state(page);query(page,"Мне не нравится, покажи светлее");after=state(page)
-            print("PAIR_UNSCOPED_LIGHT_REQUEST",json.dumps({"before":before,"after":after},ensure_ascii=False))
-            page=fresh();before=state(page);page.locator(".buyer-seller-card[data-surface=floor] button").click();mid=state(page);query(page,"Мне не нравится, покажи светлее");after=state(page)
-            print("AFTER_FLOOR_PENDING_WALL_LIGHT_REQUEST",json.dumps({"before":before,"mid":mid,"after":after},ensure_ascii=False))
-            page=fresh();before=state(page);query(page,"Покажи бежевую плитку на пол 1200 × 600");after=state(page)
-            if page.locator(".buyer-seller-card[data-surface=floor] button").count():
-              page.locator(".buyer-seller-card[data-surface=floor] button").first.click();selected=state(page)
-            else:selected={}
-            print("EXPLICIT_FLOOR_FORMAT_REQUEST",json.dumps({"before":before,"after":after,"selected":selected},ensure_ascii=False))
+              page.locator("#buyerBathroom").click();return page
+            light=r"светл|бел|light|white|ivory|bianco"
+            beige=r"беж|крем|песочн|beige|cream|ivory|sand"
+            # Initial pair is ambiguous; ask surface rather than silently reusing general list.
+            page=fresh();start=state(page);old=[a["key"] for a in start["offer"]]
+            query(page,"Мне не нравится, покажи светлее");a=state(page)
+            assert a["offer"]==start["offer"] and a["selected"]=={"floor":None,"wall":None},a
+            assert "полу или на стенах" in a["reply"] and a["shortlistSurface"] is None,a
+            query(page,"Стены");a=state(page)
+            exact_offers(a,"wall",old,light)
+            assert a["selected"]=={"floor":None,"wall":None} and ["floor",old[0]] in a["retained"],a
+            page.screenshot(path="proof/clarified-wall-offers.png")
+            first=a["offer"][0]["key"];query(page,"Первый");a=state(page)
+            assert a["selected"]=={"floor":None,"wall":first} and a["remaining"]==old[0],a
+            print("AMBIGUOUS_PAIR_CLARIFIED_LIGHT_EXACT_AND_TEXT_ORDINAL_RETAINS_FLOOR_PASS",json.dumps(a,ensure_ascii=False))
+            # A named wall is the immediate context after explicitly chosen floor.
+            page=fresh();start=state(page);old=[a["key"] for a in start["offer"]]
+            page.locator(".buyer-seller-card[data-surface=floor] button").click()
+            assert old[1].split("|",1)[1] in state(page)["reply"]
+            query(page,"Мне не нравится, покажи светлее");a=state(page)
+            exact_offers(a,"wall",old,light)
+            assert a["selected"]=={"floor":old[0],"wall":None},a
+            assert "Другую поверхность оставляю" in a["reply"] and "названия" in a["reply"],a
+            prior=[x["key"] for x in a["offer"]]
+            query(page,"Другой размер");q=state(page)
+            assert q["selected"]==a["selected"] and "Какой формат" in q["reply"],q
+            query(page,"600 × 600");x=state(page)
+            exact_offers(x,"wall",old+prior,light,[600,600])
+            assert x["selected"]=={"floor":old[0],"wall":None},x
+            page.screenshot(path="proof/wall-format-alternatives.png")
+            pick=x["offer"][0]["key"];page.locator(".buyer-seller-card[data-surface=wall] button").first.click()
+            y=state(page);assert y["selected"]=={"floor":old[0],"wall":pick},y
+            print("NAMED_WALL_CONTEXT_LIGHT_OTHER_SIZE_EXACT_NO_FLOOR_RESET_PASS",json.dumps(y,ensure_ascii=False))
+            # Explicit floor preference preserves offered, not-yet-selected wall even via text ordinal.
+            page=fresh();start=state(page);old=[a["key"] for a in start["offer"]]
+            query(page,"Покажи бежевую плитку на пол 1200 × 600");a=state(page)
+            exact_offers(a,"floor",old,beige,[600,1200])
+            assert ["wall",old[1]] in a["retained"] and a["selected"]=={"floor":None,"wall":None},a
+            pick=a["offer"][0]["key"];query(page,"Первый");a=state(page)
+            assert a["selected"]=={"floor":pick,"wall":None} and a["remaining"]==old[1],a
+            page.locator("#buyerPreviewApply").click();a=state(page)
+            assert a["selected"]=={"floor":pick,"wall":old[1]},a
+            # Impossible exact size is honestly empty and must not overwrite either material.
+            query(page,"Покажи плитку на стены 999 × 999");z=state(page)
+            assert z["offer"]==[] and z["selected"]==a["selected"] and "Новых точных вариантов" in z["reply"],z
+            page.locator(".workspace-tabs button[data-target=calcSection]").click()
+            assert page.locator("#prepareQuote").is_disabled() and page.locator("#quoteSection").is_hidden()
+            assert not errs,errs
+            print("EXACT_BEIGE_FORMAT_RETAINS_WALL_NO_MATCH_AND_QUOTE_GATE_PASS",json.dumps(z,ensure_ascii=False))
+            print("NO_EXTERNAL_ACTIONS",json.dumps(blocked))
             b.close()
           PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-natural-followup-${{ matrix.engine }}
+          path: proof/
