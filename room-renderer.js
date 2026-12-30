@@ -28,7 +28,18 @@ const bath={floor:[
  ],[1.2,2.5]),
  plane(650,750,[[525,106],[650,70],[650,684],[525,659]],[[525,108],[650,72],[650,683],[525,658]],[],[1.2,2.5])
  ]};
-function preset(src){return src&&src.endsWith("hero-interior.webp")?living:src&&src.endsWith("bathroom-preview.webp")?bath:null;}
+const photoRooms={"living":{"w":1536,"h":1024,"back":[[232,148],[1384,148],[1384,625],[232,625]],"floor":[[232,625],[1384,625],[2074,1024],[-690,1024]],"fm":[[232,625],[1384,625],[1536,678],[1536,1024],[0,1024],[0,725]],"left":[[0,-45],[232,148],[232,625],[0,725]],"lm":[[0,0],[54,0],[232,148],[232,625],[0,725]],"right":[[1384,148],[1536,-9],[1536,678],[1384,625]],"rm":[[1384,148],[1526,0],[1536,0],[1536,678],[1384,625]],"metres":[4.5,3.4,2.7],"holes":[[[526,476],[548,478],[589,480],[599,474],[620,481],[654,477],[762,478],[767,483],[770,478],[875,481],[927,478],[930,474],[944,477],[1016,475],[1012,489],[1003,514],[1040,517],[1046,525],[1046,610],[1042,619],[1036,621],[1036,648],[1024,648],[1024,621],[1011,621],[1011,630],[1001,630],[1001,621],[541,621],[540,630],[530,630],[530,621],[527,621],[526,648],[515,648],[516,621],[511,621],[506,614],[506,529],[510,518],[532,513],[535,502]],[[657,250],[872,250],[872,433],[657,433]],[[1097,182],[1335,182],[1335,517],[1097,517]]]},"bath":{"w":1536,"h":1024,"back":[[309,118],[1330,118],[1330,620],[309,620]],"floor":[[309,620],[1330,620],[2724,1024],[-699,1024]],"fm":[[309,620],[1330,620],[1536,680],[1536,1024],[0,1024],[0,744]],"left":[[0,-160],[309,118],[309,620],[0,744]],"lm":[[0,0],[178,0],[309,118],[309,620],[0,744]],"right":[[1330,118],[1536,-22],[1536,680],[1330,620]],"rm":[[1330,118],[1505,0],[1536,0],[1536,680],[1330,620]],"metres":[3.6,2.5,2.5],"holes":[[[29,0],[53,0],[239,95],[239,598],[29,659]],[[418,222],[719,222],[719,410],[418,410]],[[335,481],[752,481],[752,581],[336,581]],[[472,455],[640,455],[642,460],[641,480],[637,486],[472,486]],[[553,422],[569,422],[569,457],[553,457]],[[400,431],[410,431],[410,441],[419,446],[425,456],[425,472],[420,481],[413,485],[393,485],[386,478],[386,456],[391,448],[400,441]],[[873,501],[906,498],[1160,497],[1287,498],[1323,502],[1324,520],[1318,552],[1310,579],[1299,607],[1285,631],[1278,640],[1260,646],[1246,648],[967,648],[939,646],[921,642],[909,637],[900,627],[892,608],[884,582],[879,554],[875,525]],[[1066,496],[1066,420],[1070,409],[1076,400],[1084,395],[1092,396],[1098,402],[1103,412],[1103,425],[1097,425],[1096,414],[1092,404],[1086,401],[1081,406],[1077,418],[1077,452],[1093,452],[1093,434],[1098,434],[1098,499]]],"preserve":[{"rect":[329,340,468,447],"threshold":152,"fade":24}]}};
+function demoRoom(type){
+ const {w,h,back,floor,fm,left,lm,right,rm,metres,holes,preserve}=photoRooms[type];
+ const make=(quad,mask,metric)=>plane(w,h,quad,mask,holes,metric);
+ const rear=make(back,back,[metres[0],metres[2]]);
+ if(preserve)rear.preserveDark=preserve.map(p=>({rect:[p.rect[0]/w,p.rect[1]/h,p.rect[2]/w,p.rect[3]/h],threshold:p.threshold,fade:p.fade}));
+ return {floor:[make(floor,fm,[metres[0],metres[1]])],wall:[
+  rear, make(left,lm,[metres[1]*.57,metres[2]]),make(right,rm,[metres[1]*.57,metres[2]])
+ ]};
+}
+const photoLiving=demoRoom("living"),photoBath=demoRoom("bath");
+function preset(src){return src&&src.endsWith("demo-living.svg")?photoLiving:src&&src.endsWith("demo-bathroom.svg")?photoBath:src&&src.endsWith("hero-interior.webp")?living:src&&src.endsWith("bathroom-preview.webp")?bath:null;}
 function cross(a,b,c){return (b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);}
 function validQuad(q){if(q.length!==4)return false;const c=q.map((p,i)=>cross(p,q[(i+1)%4],q[(i+2)%4]));return c.every(v=>v>.0004)||c.every(v=>v<-.0004);}
 function solve(matrix,b){
@@ -59,7 +70,7 @@ function sample(im){
  const data=x.getImageData(0,0,x.canvas.width,x.canvas.height);imageDataCache.set(im,data);return data;
 }
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
-function renderPlane(dst,light,tex,fmt,p){
+function renderPlane(dst,light,tex,fmt,p,scenePixels){
  const {width:w,height:h}=dst,hom=inverseHomography(p.quad);if(!hom||!fmt||fmt.a<1||fmt.b<1)return;
  const mx=Number(p.metres[0]),my=Number(p.metres[1]);if(!(mx>0&&my>0))return;
  const mask=context(w,h);mask.fillStyle="#fff";mask.beginPath();path(mask,p.mask,w,h);mask.fill();
@@ -70,7 +81,10 @@ function renderPlane(dst,light,tex,fmt,p){
  const mean=sum/Math.max(1,weight);
  const pitchX=fmt.a+2,pitchY=fmt.b+2;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const i=4*(y*w+x),alpha=md[i+3]/255;if(!alpha)continue;
+  const i=4*(y*w+x);let alpha=md[i+3]/255;if(!alpha)continue;
+  // Only fine dark branches inside the known plant footprint are retained; the light wall beneath remains tiled.
+  for(const detail of p.preserveDark||[]){const [x1,y1,x2,y2]=detail.rect;if(x/w>=x1&&x/w<=x2&&y/h>=y1&&y/h<=y2){const l=scenePixels[i]*.2126+scenePixels[i+1]*.7152+scenePixels[i+2]*.0722;alpha*=clamp((l-detail.threshold)/detail.fade,0,1);}}
+  if(!alpha)continue;
   const uv=mapUV(hom,(x+.5)/w,(y+.5)/h);if(!uv)continue;
   const ax=((uv[0]*mx*1000%pitchX)+pitchX)%pitchX;
   const ay=((uv[1]*my*1000%pitchY)+pitchY)%pitchY;
@@ -102,10 +116,10 @@ function draw(canvas,scene,layers,geometry){
  const overlay=context(w,h),out=overlay.createImageData(w,h);
  const small=context(48,Math.max(16,Math.round(48*h/w)));small.drawImage(scene,0,0,small.canvas.width,small.canvas.height);
  const full=context(w,h);full.imageSmoothingEnabled=true;full.drawImage(small.canvas,0,0,w,h);
- const light=full.getImageData(0,0,w,h).data;
+ const light=full.getImageData(0,0,w,h).data,scenePixels=ctx.getImageData(0,0,w,h).data;
  for(const type of ["wall","floor"]){
   const layer=layers[type];if(!layer?.image||!layer.format)continue;
-  const t=sample(layer.image);for(const plane of geometry[type]||[])renderPlane(out,light,t,layer.format,plane);
+  const t=sample(layer.image);for(const plane of geometry[type]||[])renderPlane(out,light,t,layer.format,plane,scenePixels);
  }
  overlay.putImageData(out,0,0);ctx.drawImage(overlay.canvas,0,0);
 }
