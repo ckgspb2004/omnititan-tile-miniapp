@@ -1,4 +1,4 @@
-name: Isolated optional Pico voice integration
+name: Isolated optional Pico voice integration network acceptance
 on:
   push:
     branches: [maria-pico-optional-integration-20261231]
