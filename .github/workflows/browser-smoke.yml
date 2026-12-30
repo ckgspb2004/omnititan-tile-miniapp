@@ -82,7 +82,11 @@ jobs:
               await frame.locator('#chatQuestion').waitFor({state:'visible',timeout:25000});
               // Mobile first-screen layout hides count text by design; keep its exact
               // catalogue assertion, and use actual visible input as the UI gate.
-              await frame.locator('#catalogCountTop').filter({hasText:/193/}).waitFor({state:'attached',timeout:25000});
+              await frame.locator('#catalogCountTop').filter({hasText:/^(?:193 коллекций и артикулов|187 товаров · 6 коллекций BOBO)$/}).waitFor({state:'attached',timeout:25000});
+              // The independent backup and live Pages can be on different verified
+              // versions during rollout. Never accept the new count without 6 controls.
+              const liveCount=await frame.locator('#catalogCountTop').innerText();
+              if(liveCount==='187 товаров · 6 коллекций BOBO' && await frame.locator('#boboCollectionNav [data-bobo-collection]').count()!==6)throw Error('Live Maria new catalogue controls missing');
               if(!await frame.locator('#chatQuestion').isVisible())throw Error('Live Maria question input hidden');
               await live.locator('#mariaConsultDialog > button').click();
               if(await live.locator('#mariaConsultDialog').evaluate(el=>el.open))throw Error('Live real Maria return failed');

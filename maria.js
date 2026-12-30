@@ -168,14 +168,47 @@ function showMariaQuickOffer(items){
  }
  panel.hidden=false
 }
+
+const BOBO_COLLECTIONS=Object.freeze([{"name":"Paris","key":"BOBO|Paris","source":"https://ageart.ru/katalog/brand/age-art-slim/paris","members":["AGE ART Slim|Pure Super White PC1","AGE ART Slim|Pure Super Black PC8","AGE ART Slim|Pure Super White C1","AGE ART Slim|Pure Super Black C8","AGE ART Slim|Pure Baby Cream matt C2","AGE ART Slim|Pure Baby Khaki matt C4","AGE ART Slim|Pure Baby Blue matt C25","AGE ART Slim|Pure Baby Pink matt C27","AGE ART Slim|Pure Baby Green matt C29"]},{"name":"Como","key":"BOBO|Como","source":"https://ageart.ru/katalog/brand/age-art-slim/como","members":["AGE ART Slim|Como Granular Beige matt MD09","AGE ART Slim|Como Granular White matt MD10","AGE ART Slim|Como Granular Greige matt MD11"]},{"name":"Volcanics","key":"BOBO|Volcanics","source":"https://ageart.ru/katalog/brand/age-art-slim/volcanics","members":["AGE ART Slim|Volcanics TY1 texture matt","AGE ART Slim|Volcanics TY2 texture matt","AGE ART Slim|Volcanics TY4 texture matt","AGE ART Slim|Volcanics TY5 texture matt","AGE ART Slim|Volcanics MR06 травертин texture matt","AGE ART Slim|Volcanics MR07 травертин texture matt"]},{"name":"Roman","key":"BOBO|Roman","source":"https://ageart.ru/katalog/brand/age-art-slim/roman","members":["AGE ART Slim|Alabastri Light rey PR21","AGE ART Slim|Aproador Ice Gray PR38","AGE ART Slim|Celik Light Beige PR39","AGE ART Slim|Travertino Light PR01","AGE ART Slim|Brown Levanto SR27","AGE ART Slim|Travertino Grey PR04"]},{"name":"Ferrara","key":"BOBO|Ferrara","source":"https://ageart.ru/katalog/pn23","members":["AGE ART Slim|PN23"]},{"name":"Calacatta","key":"BOBO|Calacatta","source":null,"members":[]}]);
+const BOBO_KEYS=new Set(BOBO_COLLECTIONS.map(c=>c.key));
+function boboCollectionForName(name){return BOBO_COLLECTIONS.find(c=>c.name.toLowerCase()===String(name).toLowerCase())||null}
+function boboMemberKeys(collection,products){
+ if(!collection)return [];
+ const actual=new Set(products.map(p=>p.brand+"|"+p.name));
+ return collection.members.filter(key=>actual.has(key))
+}
+function openBoboCollection(name){
+ const c=boboCollectionForName(name);if(!c)return false;
+ const keys=boboMemberKeys(c,state.products);
+ hideMariaQuickOffer();clearBrowseHint();$("brandSelect").value="all";$("catalogSearch").value="";state.catalogFocus=keys;state.limit=12;renderProducts();switchTo("catalogSection");
+ const hint=$("mariaBrowseHint");
+ if(hint){hint.hidden=false;hint.textContent=keys.length?"Проверенные варианты коллекции "+c.name+": "+keys.length+". Выберите конкретный артикул.":"Для "+c.name+" пока нет подтверждённого состава коллекции. Уточните артикул у менеджера."}
+ return true
+}
+function renderBoboNavigation(){
+ let panel=$("boboCollectionNav");
+ if(!panel){panel=document.createElement("section");panel.id="boboCollectionNav";panel.setAttribute("aria-label","Каталог коллекций BOBO");panel.style.margin="12px 0";$("products").before(panel)}
+ const show=["all","BOBO"].includes($("brandSelect").value)&&(!$("catalogSearch").value.trim()||$("brandSelect").value==="BOBO");
+ panel.hidden=!show;if(!show)return;
+ panel.replaceChildren();
+ const heading=document.createElement("strong");heading.textContent="Коллекции BOBO — выберите артикул";panel.append(heading);
+ const row=document.createElement("div");row.style.display="flex";row.style.flexWrap="wrap";row.style.gap="8px";row.style.marginTop="8px";
+ for(const c of BOBO_COLLECTIONS){
+  const keys=boboMemberKeys(c,state.products);
+  const btn=document.createElement("button");btn.type="button";btn.style.minHeight="44px";btn.textContent=c.name+(keys.length?" · "+keys.length:" · уточнить");btn.dataset.boboCollection=c.name;btn.addEventListener("click",()=>openBoboCollection(c.name));row.append(btn)
+ }
+ panel.append(row)
+}
+
 function renderProducts(){
  const q=latin(norm($("catalogSearch").value).replace(/эйдж арт слим/g,"age art slim").replace(/эйдж арт/g,"age art").replace(/аксима/g,"axima").replace(/бобо/g,"bobo"));
  const b=$("brandSelect").value;
  const words=q.split(" ").filter(Boolean);
+ renderBoboNavigation();
  const list=state.products.filter(p=>(!state.catalogFocus||state.catalogFocus.includes(productKey(p)))&&(b==="all"||p.brand===b)&&(!words.length||words.every(w=>latin(p.brand+" "+p.name+" "+p.format).includes(w))));
  if(state.catalogFocus)list.sort((a,b)=>state.catalogFocus.indexOf(productKey(a))-state.catalogFocus.indexOf(productKey(b)));
  state.filtered=list;
- $("catalogueCount").textContent="Найдено "+list.length+" из "+state.products.length;
+ $("catalogueCount").textContent=b==="BOBO"?"6 коллекций; выберите конкретный артикул":"Найдено "+list.length+" из "+state.products.length+" товаров";
  const target=$("products");target.replaceChildren();
  for(const p of list.slice(0,state.limit)){
   const article=document.createElement("article");article.className="tile-card";article.style.cursor="pointer";article.addEventListener("click",e=>{if(!e.target.closest("button"))selectTile(p,state.surface)});
@@ -189,7 +222,7 @@ function renderProducts(){
   button.addEventListener("click",()=>selectTile(p,state.surface));
   body.append(name,meta,button);article.append(img,body);target.append(article)
  }
- if(!list.length){const empty=document.createElement("p");empty.className="loading";empty.textContent="По запросу ничего не найдено. Измените название или выберите другой бренд.";target.append(empty)}
+ if(!list.length){const empty=document.createElement("p");empty.className="loading";empty.textContent=b==="BOBO"?"Выберите коллекцию выше.":state.catalogFocus&&state.catalogFocus.length===0?"Нет подтверждённых артикулов в этой группе. Уточните у менеджера.":"По запросу ничего не найдено. Измените название или выберите другой бренд.";target.append(empty)}
  $("loadMore").hidden=!state.catalogFocus&&list.length<=state.limit;
  $("loadMore").textContent=state.catalogFocus?"Показать весь каталог":"Показать ещё"
 }
@@ -198,7 +231,7 @@ function renderProducts(){
 function suggestWhileBrowsing(){
  const hint=$("mariaBrowseHint");if(!hint)return;
  clearTimeout(browseHintTimer);
- const target=state.surface,list=state.filtered;
+ const target=state.surface,list=state.filtered;if($("brandSelect").value==="BOBO"){hint.hidden=false;hint.textContent="Выберите коллекцию BOBO, затем конкретный артикул.";return}
  if(!list.length){hint.hidden=false;hint.textContent="По этому запросу ничего не найдено. Попробуйте другой оттенок или название.";return}
  const seen=priorOffers(target),fresh=list.filter(p=>!seen.has(productKey(p)));
  if(!fresh.length){hint.hidden=false;hint.textContent="Мария: эти позиции мы уже смотрели. Можно вернуться к ним или изменить фильтр.";return}
@@ -235,6 +268,7 @@ function loadImage(src){
  return promise;
 }
 function selectTile(p,surface){
+ if(!p||BOBO_KEYS.has(productKey(p))){reply("Сначала выберите конкретный артикул коллекции BOBO.");return}
  salesEvent("consultation_started");
  hideMariaQuickOffer();clearBrowseHint();state.userEngaged=true;activateQuestionVoice();state.dialog.starterOffer=false;if(state.selected[surface]&&productKey(state.selected[surface])!==productKey(p)&&state.designLayouts)state.designLayouts[surface]=null;state.selected[surface]=p;state.dialog.lastProduct=p;state.dialog.activeSurface=surface;state.dialog.pendingChoice=null;state.dialog.awaiting=null;state.dialog.consultation={kind:"selected",products:[p],surface,field:null};state.dialog.nextAction=state.selected.floor&&state.selected.wall?"estimate":"remaining-surface";
  const key=productKey(p);state.textures[surface]=null;
@@ -977,6 +1011,11 @@ function continueSalesStep(q){
 function handleQuestion(raw){
  const q=norm(raw);if(!q)return;appendMessage("user",raw);
  if(/(?:предлож|подбер|посовет|покаж|сдела|кака[яую]).*раскладк|раскладк.*(?:предлож|подбер|посовет)/.test(q)){const where=surfaceOf(q);if(where==="both"){reply("С какой поверхности начнём: с пола или стен? Раскладку для каждой можно предложить отдельно.");return}recommendDesigner(where||dlg.activeSurface);return}
+ if(/(?:^| )(?:bobo|бобо)(?: |$)/.test(q)&&!/[a-zа-я]+\d/i.test(q)){
+  const c=BOBO_COLLECTIONS.find(c=>(" "+q+" ").includes(" "+c.name.toLowerCase()+" "));
+  if(c){openBoboCollection(c.name);reply(c.members.length?"Показала проверенные артикулы коллекции "+c.name+". Выберите плитку для пола или стен.":"Состав коллекции "+c.name+" ещё не подтверждён. Нужен точный артикул; цену и параметры не выдумываю.");return}
+  state.catalogFocus=null;$("brandSelect").value="BOBO";$("catalogSearch").value="";state.limit=12;renderProducts();switchTo("catalogSection");reply("Открыла шесть коллекций BOBO. Выберите коллекцию, затем конкретный артикул.");return
+ }
  if(continueSalesStep(q))return;
  const savedNext=dlg.nextAction;dlg.nextAction=null;
  if(/^(?:подготовь|подготовьте|сделай|сделайте|составь|составьте|сформируй|сформируйте|оформи|оформите|давай|давайте) (?:мне )?(?:кп|коммерческое предложение|заявку|запрос)(?: |$)/.test(q)||/^(?:хочу|готов|готова) (?:оформить заявку|заказать|оставить заявку)(?: |$)/.test(q)){prepareSalesQuote();return}
@@ -1065,7 +1104,7 @@ function handleQuestion(raw){
   const saved=where?dlg.preferences[where]:dlg.unassigned;
   consultStarter(room?"Для "+room+" предложу несколько вариантов, которые можно сравнить на настоящих фото плитки.":"Начнём с "+surfaceName(where)+". Вот несколько вариантов с фото.",where,saved);return
  }
- if(/каталог|ассортимент|бренд|производител/.test(q)){state.catalogFocus=null;renderProducts();switchTo("catalogSection");reply("В каталоге представлены AXIMA, AGE ART, AGE ART Slim и BOBO. Введите название, артикул или оттенок. Выбирайте плитку отдельно для пола и стен.");return}
+ if(/каталог|ассортимент|бренд|производител/.test(q)){state.catalogFocus=null;renderProducts();switchTo("catalogSection");reply("В каталоге представлены AXIMA, AGE ART, AGE ART Slim и отдельные коллекции BOBO. Введите название, артикул или оттенок. Выбирайте плитку отдельно для пола и стен.");return}
  if(/пример|интерьер|комнат|визуал|фото|изображен/.test(q)){switchTo("roomSection");reply("Открыла примерку. Можно выбрать готовую комнату или загрузить свою фотографию. Выберите коллекцию на пол и на стены — я покажу предварительный эскиз.");return}
  if(/заявк|коммерческ|предложен|менеджер/.test(q)){prepareSalesQuote();return}
  if(/^(?:нет|нет спасибо|спасибо не надо|не надо|не сейчас|пока не нужно|пока)$/i.test(q)){dlg.nextAction=null;dlg.starterOffer=false;reply("Конечно, не тороплю. Каталог и расчёт остаются под рукой, когда захотите продолжить.");return}
@@ -1610,9 +1649,9 @@ async function init(){
   const review=await fetch("data/tile-gallery-reviewed.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null);
   const approved=new Set(review?.approved||[]);
   for(const p of all){const key=productKey(p),entry=map[key];if(approved.has(key)&&entry?.status==="gallery_surface_candidate"&&/^assets\/tile-surfaces\/[a-f0-9]{16}\.(?:jpg|png)$/.test(entry.path)){p.surface_photo=entry.path;p.surface_photo_approximate=entry.source_kind==="showroom_slab_rectified";state.tileSurfaceStatus[key]=entry}}
-  state.products=all;
+  state.products=all.filter(p=>!BOBO_KEYS.has(productKey(p)));
   if(pendingShowroomContext){const ctx=pendingShowroomContext;pendingShowroomContext=null;importShowroomSelection(ctx)}
-  $("catalogCountTop").textContent=all.length+" коллекций и артикулов";refreshSalesNudge();
+  $("catalogCountTop").textContent=state.products.length+" товаров · 6 коллекций BOBO";refreshSalesNudge();
   renderProducts();calculate();drawRoom();catalogLoading=false;
   $("mariaInitialLoading")?.remove();
   if(pendingInitialQuestions.length){const questions=pendingInitialQuestions.splice(0);for(const raw of questions)submitQuestion(raw)}
