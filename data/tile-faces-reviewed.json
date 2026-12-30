@@ -542,6 +542,374 @@
           ]
         }
       ]
+    },
+    "AGE ART Slim|Garapa Black PN09": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/ca6e947f35c1d3f7.jpg",
+          "sha256": "ca6e947f35c1d3f7e96a1b9cbc926c3e5ee1e989c8e90e5058665e7d4bd94d48",
+          "source_image": "https://ageart.ru/catalog/101353_5.jpg",
+          "product_source": "https://ageart.ru/katalog/garapa-black",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/fea527ebcea5f8aa.jpg",
+          "source_sha256": "a841c7e57ea676f99cf640a610c67c28663d523f1620484d341df6daa97e012d",
+          "source_crop": [
+            0,
+            28,
+            209,
+            448
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/9df4526af401a45e.jpg",
+          "sha256": "9df4526af401a45e52e18c60c48ecc728c82c2e883415148815961345e4905d7",
+          "source_image": "https://ageart.ru/catalog/101353_5.jpg",
+          "product_source": "https://ageart.ru/katalog/garapa-black",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/fea527ebcea5f8aa.jpg",
+          "source_sha256": "a841c7e57ea676f99cf640a610c67c28663d523f1620484d341df6daa97e012d",
+          "source_crop": [
+            214,
+            28,
+            422,
+            448
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/01bf19b3b5c6269d.jpg",
+          "sha256": "01bf19b3b5c6269d23a96ec58a87db0310ff53f845de12a2a3ae10470b4ece80",
+          "source_image": "https://ageart.ru/catalog/101353_5.jpg",
+          "product_source": "https://ageart.ru/katalog/garapa-black",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/fea527ebcea5f8aa.jpg",
+          "source_sha256": "a841c7e57ea676f99cf640a610c67c28663d523f1620484d341df6daa97e012d",
+          "source_crop": [
+            427,
+            28,
+            635,
+            448
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/8d8bae11f2312928.jpg",
+          "sha256": "8d8bae11f2312928aca190b5b3c2763b774a17f138dbfca8b5914b52b5e6ed60",
+          "source_image": "https://ageart.ru/catalog/101353_5.jpg",
+          "product_source": "https://ageart.ru/katalog/garapa-black",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/fea527ebcea5f8aa.jpg",
+          "source_sha256": "a841c7e57ea676f99cf640a610c67c28663d523f1620484d341df6daa97e012d",
+          "source_crop": [
+            640,
+            28,
+            850,
+            448
+          ]
+        }
+      ]
+    },
+    "AGE ART Slim|Volcanics TY4 texture matt": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/85f55df5eff4d917.png",
+          "sha256": "85f55df5eff4d917c5da1b1cb74957701f41aef475b0252f755fb215386ca298",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            2,
+            1,
+            266,
+            133
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/75879b286c9339dd.png",
+          "sha256": "75879b286c9339dd74958449348d103abf90d16307e06e5d116e79c1027640ee",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            273,
+            1,
+            537,
+            133
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/f79f9946ef0025e1.png",
+          "sha256": "f79f9946ef0025e13400e03b98589a89ed09ee3f7416f51e1cfe4c25d0545b9a",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            543,
+            1,
+            807,
+            133
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/baf26e0354f57543.png",
+          "sha256": "baf26e0354f5754316ee47db82c933535eab159630a9b0ebb832df4ce84ff816",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            813,
+            1,
+            1077,
+            133
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/0cf09cab9fccb673.png",
+          "sha256": "0cf09cab9fccb673a9189b69cea1674d499c65c67a4e812071b3bf4e12fefb9f",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            2,
+            138,
+            266,
+            270
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/7dd846a7ab1e5b7e.png",
+          "sha256": "7dd846a7ab1e5b7ed15c1cba3199dd254f70e9481d09ef86cd34ea98c63e4600",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            273,
+            138,
+            537,
+            270
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/904bcde28f41ab51.png",
+          "sha256": "904bcde28f41ab51d8b1c7ab09e487a433508a856682e640a3b5c6e861346599",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            543,
+            138,
+            807,
+            270
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/9b9840fbcc4f5695.png",
+          "sha256": "9b9840fbcc4f5695e5f15f9c3b45484161fd204183b2321982ec1a7e87c70a76",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            813,
+            138,
+            1077,
+            270
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/3fdd62f9e211d2e6.png",
+          "sha256": "3fdd62f9e211d2e68a6fd48d04f0970b8aa7369951d373463de699e9f259572c",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            2,
+            274,
+            266,
+            406
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/9c66161682a28d11.png",
+          "sha256": "9c66161682a28d116d439c04576e174874a0dbcf671772c6712daf2144cfc42b",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            273,
+            274,
+            537,
+            406
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/0409d3820a9cfcd3.png",
+          "sha256": "0409d3820a9cfcd357ebf8503e7904cef3fd6b418bfa43c7f260abc3c1ab58d7",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            543,
+            274,
+            807,
+            406
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/2e0965681b5f05fc.png",
+          "sha256": "2e0965681b5f05fcbe3c0934648be388bfd396a3407af14e9eaa6630d3fdb87a",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            813,
+            274,
+            1077,
+            406
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/b8a3df5ed7f87134.png",
+          "sha256": "b8a3df5ed7f871349a6e8a8970981c04b4e510c59ce46068e2b01bfb5817cb99",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            2,
+            411,
+            266,
+            543
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/0c8b1124e0f7a2a9.png",
+          "sha256": "0c8b1124e0f7a2a92519658d1197fcc6143f20a78af43efd2e427049aaec58c5",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            273,
+            411,
+            537,
+            543
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/4603c94dcf04cddd.png",
+          "sha256": "4603c94dcf04cdddb5d2a69d48181629ac9f82309761b7394c540798f63aa899",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            543,
+            411,
+            807,
+            543
+          ]
+        },
+        {
+          "path": "assets/tile-surfaces/6faf2072a5cfc560.png",
+          "sha256": "6faf2072a5cfc560ab7c660fba540673bb13413caf7400678d35557c194fb2d5",
+          "source_image": "https://ageart.ru/catalog/101732_7.jpg",
+          "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed",
+          "source_kind": "factory_board_crop",
+          "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+          "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+          "source_crop": [
+            813,
+            411,
+            1077,
+            543
+          ]
+        }
+      ]
     }
   }
 }

@@ -1,0 +1,161 @@
+name: R7 exact source repairs PNG board and honest approximate preview
+on:
+  push:
+    branches: [maria-r7-exact-source-repair-20261230]
+permissions: {contents: read}
+jobs:
+  actual:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1 pillow==13.0.0
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Exact native provenance and actual mobile R7 preview
+        run: |
+          mkdir -p proof
+          node --check room-renderer.js
+          node --check maria.js
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/r7-http.log 2>&1 &
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image,ImageChops,ImageStat
+          from playwright.sync_api import sync_playwright
+          import os,json,hashlib,io,itertools
+          BASE="http://127.0.0.1:8765"
+          manifest=json.loads(Path("data/tile-faces-reviewed.json").read_text())
+          gallery=json.loads(Path("data/tile-surface-gallery.json").read_text())["products"]
+          review=json.loads(Path("data/tile-gallery-reviewed.json").read_text())["approved"]
+          GARAPA="AGE ART Slim|Garapa Black PN09"
+          TY4="AGE ART Slim|Volcanics TY4 texture matt"
+          TY5="AGE ART Slim|Volcanics TY5 texture matt"
+          BIG="AGE ART|AA157003DS"
+          MR11="AGE ART Slim|MR11"
+          badkeys=["AGE ART Slim|MN25","AGE ART Slim|MR10","AGE ART Slim|MR12"]
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          for key,expected,size in [(GARAPA,4,(850,448)),(TY4,16,(1080,545))]:
+            rows=manifest["products"][key]["faces"];assert len(rows)==expected
+            src=rows[0]["source_asset"];raw=Path(src).read_bytes();assert sha(raw)==rows[0]["source_sha256"]
+            board=Image.open(io.BytesIO(raw)).convert("RGB");assert board.size==size
+            assert gallery[key]["path"]==rows[0]["path"] and key in review
+            assert len({r["sha256"] for r in rows})==expected
+            for a,b in itertools.combinations([r["source_crop"] for r in rows],2):
+              assert not(max(a[0],b[0])<min(a[2],b[2]) and max(a[1],b[1])<min(a[3],b[3]))
+            exact=0
+            for r in rows:
+              assert r["source_asset"]==src and r["source_sha256"]==sha(raw) and r["source_kind"]=="factory_board_crop"
+              l,t,rr,bb=r["source_crop"];assert 0<=l<rr<=board.width and 0<=t<bb<=board.height
+              crop=board.crop((l,t,rr,bb));actual=Path(r["path"]).read_bytes();assert sha(actual)==r["sha256"]
+              im=Image.open(io.BytesIO(actual)).convert("RGB");assert im.size==crop.size
+              if r["path"].endswith(".png"):
+                assert ImageChops.difference(im,crop).getbbox() is None
+              else:
+                b=io.BytesIO();crop.save(b,"JPEG",quality=95,subsampling=0,optimize=True);assert sha(b.getvalue())==r["sha256"]
+              exact+=1
+            print("R7_BOARD_SOURCE_EXACT_PASS",key,expected,exact)
+          for key,dim in [(TY5,(600,1200)),(BIG,(400,800))]:
+            r=gallery[key];data=Path(r["path"]).read_bytes();assert key in review and sha(data)==r["sha256"] and Image.open(io.BytesIO(data)).size==dim
+            print("R7_STANDALONE_SOURCE_EXACT_PASS",key,dim)
+          r=gallery[MR11];src=Path(r["source_asset"]).read_bytes();assert sha(src)==r["source_sha256"] and r["source_kind"]=="showroom_slab_rectified"
+          im=Image.open(io.BytesIO(src)).convert("RGB")
+          out=im.transform(tuple(r["output_dimensions"]),Image.Transform.PERSPECTIVE,r["perspective_coefficients"],Image.Resampling.BICUBIC)
+          buf=io.BytesIO();out.save(buf,"JPEG",quality=95,subsampling=0,optimize=True)
+          converted=Path(r["path"]).read_bytes();assert sha(converted)==r["sha256"]
+          # Exact source lineage and dimensions; compare encoder output directly.
+          assert sha(buf.getvalue())==r["sha256"]
+          assert Image.open(io.BytesIO(converted)).size==tuple(r["output_dimensions"])
+          print("MR11_RECTIFIED_SOURCE_NOT_FACTORY_FACE_PASS")
+          for key in badkeys:
+            assert key not in review and gallery[key]["status"]=="archive_showroom_unfit" and Path(gallery[key]["path"]).is_file()
+          assert len(review)==150
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+            page=c.new_page();errs=[];blocked=[];requests=[]
+            page.on("pageerror",lambda e:errs.append(str(e)))
+            page.on("request",lambda r:requests.append(r.url))
+            def route(r):
+              if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+              else:blocked.append(r.request.url);r.abort()
+            page.route("**/*",route)
+            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?v=20261230-faces-r7")
+            page.wait_for_function("window.mariaApp?.state.products.length===193")
+            counts=page.evaluate("""()=>({photos:window.mariaApp.state.products.filter(x=>x.surface_photo).length,approx:window.mariaApp.state.products.filter(x=>x.surface_photo_approximate).length})""")
+            assert counts=={"photos":150,"approx":1},counts
+            assert page.evaluate("ks=>window.mariaApp.state.products.filter(p=>ks.includes(p.brand+'|'+p.name)).every(p=>!p.surface_photo)",badkeys)
+            page.locator("#buyerLiving").click()
+            def choose(name):
+              if page.locator("#catalogSearch").is_hidden():page.locator("#buyerFilterToggle").click()
+              page.locator("#catalogSearch").fill(name)
+              page.locator("#products article button").first.click()
+            def floor_choose(name):
+              v=page.evaluate("window.mariaApp.state.renderVersion")
+              page.locator('[data-target="catalogSection"]').click();page.locator("#chooseFloor").click();choose(name)
+              return v
+            choose("Garapa Black PN09")
+            page.wait_for_function("window.mariaApp.state.selected.floor?.name==='Garapa Black PN09'&&window.mariaApp.state.faceUsage?.floor?.available===4")
+            floor=page.evaluate("window.mariaApp.state.faceUsage.floor");assert floor["used"]>=2 and floor["sourceAlignment"]["rotated"]==4,floor
+            page.locator("#buyerNext").click();choose("Volcanics TY4 texture matt")
+            page.wait_for_function("window.mariaApp.state.selected.wall?.name==='Volcanics TY4 texture matt'&&window.mariaApp.state.faceUsage?.wall?.available===16")
+            wall=page.evaluate("window.mariaApp.state.faceUsage.wall");assert wall["used"]>=2 and wall["sourceAlignment"]=={"rotated":0,"cropped":0},wall
+            assert page.evaluate("window.mariaApp.state.selected.wall.surface_photo.endsWith('.png')")
+            page.screenshot(path="proof/real-garapa-and-ty4.png")
+            print("ACTUAL_GARAPA4_TY4_16_NATIVE_PNG_PASS",json.dumps({"floor":floor,"wall":wall}))
+            page.locator("#chatQuestion").fill("Предложи раскладку на пол");page.locator("#sendQuestion").click()
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'")
+            before=page.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            page.locator("#designerMode").select_option("offset-third")
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='offset-third'")
+            assert page.locator("#roomPreview").evaluate("c=>c.toDataURL()")!=before
+            assert page.evaluate("window.mariaApp.state.faceUsage.wall.layout===null")
+            page.locator("#buyerNext").click()
+            page.wait_for_function("document.querySelector('#calcSection').classList.contains('active')")
+            assert "шт" in page.locator("#floorPieces").inner_text()
+            print("R6_LAYOUT_AND_ESTIMATE_PRESERVED_PASS")
+            for key,name in [(TY5,"Volcanics TY5 texture matt"),(BIG,"AA157003DS")]:
+              v=floor_choose(name)
+              page.wait_for_function("a=>window.mariaApp.state.renderVersion>a[0]&&window.mariaApp.state.selected.floor?.name===a[1]&&window.mariaApp.state.faceUsage?.floor?.available===1",arg=[v,name])
+              actual=page.evaluate("window.mariaApp.state.faceUsage.floor");assert actual["used"]==1 and actual["sourceAlignment"]["rotated"]==1,actual
+              print("ACTUAL_NEW_SINGLE_SOURCE_PASS",key,json.dumps(actual))
+            v=floor_choose("MR11")
+            page.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.selected.floor?.name==='MR11'&&window.mariaApp.state.faceUsage?.floor?.approximate===true",arg=v)
+            mr=page.evaluate("window.mariaApp.state.faceUsage.floor");assert mr["available"]==0 and mr["used"]==0 and not mr["schematic"]
+            assert page.locator("#schematicNotice").is_visible() and "Ориентировочная фотография" in page.locator("#schematicNotice").text_content()
+            assert "0 подтверждённых заводских лиц" in page.locator("#roomPreviewStatus").text_content()
+            page.screenshot(path="proof/mr11-honest-approximate.png")
+            print("ACTUAL_MR11_APPROXIMATE_ZERO_FACTORY_FACES_PASS",json.dumps(mr))
+            for name in ("MN25","MR10","MR12"):
+              v=floor_choose(name)
+              page.wait_for_function("a=>window.mariaApp.state.renderVersion>a[0]&&window.mariaApp.state.selected.floor?.name===a[1]",arg=[v,name])
+              assert page.evaluate("!window.mariaApp.state.selected.floor.surface_photo")
+              page.locator("#chatQuestion").fill("Предложи раскладку на пол");page.locator("#sendQuestion").click()
+              page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.schematic===true")
+              assert page.locator("#schematicNotice").is_visible()
+              assert page.evaluate("window.mariaApp.state.faceUsage.floor.available===0 && window.mariaApp.state.faceUsage.floor.used===0")
+            assert not any(any(url.endswith(gallery[k]["path"]) for k in badkeys) for url in requests)
+            page.screenshot(path="proof/withdrawn-showroom-schematic-only.png")
+            print("THREE_WITHDRAWN_SHOWROOM_FILES_NOT_RENDERED_PASS")
+            assert not errs,errs
+            t=c.new_page();t.route("**/*",route);t.set_viewport_size({"width":390,"height":700})
+            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
+            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded");t.locator("#guideLaunch").click()
+            frame=t.frame_locator("#mariaConsultDialog iframe");frame.locator("#buyerBathroom").wait_for(state="visible")
+            assert "faces-r7&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            print("R7_HOME_AND_EMBEDDED_PASS",len(blocked))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r7-source-real-${{ matrix.engine }}
+          path: proof/

@@ -165,9 +165,9 @@ function draw(canvas,scene,layers,geometry){
   const available=Array.isArray(layer.faces)&&layer.faces.length>1?layer.faces.filter(f=>f.image&&["fixed","rotate180"].includes(f.orientation)):[];
   const distinct=available.length>1?available:[{image:layer.image,orientation:"rotate180"}];
   const faces=distinct.map(f=>({data:sample(f.image),orientation:f.orientation,fit:sourceFit(f.image,layer.format)})),used=new Set();
-  summary[type].available=layer.schematic?0:faces.length;
+  summary[type].available=layer.schematic||layer.approximate?0:faces.length;
   (geometry[type]||[]).forEach((plane,i)=>renderPlane(out,light,faces,layer.format,plane,scenePixels,hashString((layer.sku||type)+"|"+type+"|"+i),used,layer.layout));
-  summary[type].used=layer.schematic?0:used.size;summary[type].schematic=Boolean(layer.schematic);summary[type].layout=validLayout(layer.format,layer.layout);summary[type].sourceAlignment={rotated:faces.filter(f=>f.fit.rotate90).length,cropped:faces.filter(f=>f.fit.cropX<.9999||f.fit.cropY<.9999).length};
+  summary[type].used=layer.schematic||layer.approximate?0:used.size;summary[type].schematic=Boolean(layer.schematic);summary[type].approximate=Boolean(layer.approximate);summary[type].layout=validLayout(layer.format,layer.layout);summary[type].sourceAlignment={rotated:faces.filter(f=>f.fit.rotate90).length,cropped:faces.filter(f=>f.fit.cropX<.9999||f.fit.cropY<.9999).length};
  }
  overlay.putImageData(out,0,0);ctx.drawImage(overlay.canvas,0,0);return summary;
 }
@@ -175,7 +175,7 @@ function makeManual(q,metres,holes=[]){return validQuad(q)?{quad:q.map(p=>p.slic
 // Source admission: only locally hosted, individually reviewed source photos,
 // exact SKU key and existing primary, exact SHA256, distinct paths/bytes/source
 // URLs. Nothing is fetched from a manufacturer at runtime.
-const facePath=/^assets\/tile-surfaces\/[a-f0-9]{16}\.jpg$/;
+const facePath=/^assets\/tile-surfaces\/[a-f0-9]{16}\.(?:jpg|png)$/;
 const faceDigest=/^[a-f0-9]{64}$/;
 let manifestPromise=null;
 const faceLoadCache=new Map();
@@ -184,7 +184,7 @@ function allowedFaceRecord(r){
  const ordinary=r&&facePath.test(r.path)&&faceDigest.test(r.sha256)&&r.review==="visual-slab-photo"&&r.rights==="approved"&&/^(?:fixed|rotate180)$/.test(r.orientation)&&typeof r.source_image==="string"&&r.source_image.startsWith("https://")&&typeof r.product_source==="string"&&r.product_source.startsWith("https://");
  if(!ordinary)return false;
  if(!r.source_kind)return true;
- if(!isBoardCrop(r)||!facePath.test(r.source_asset)||!faceDigest.test(r.source_sha256)||r.path===r.source_asset||r.path!=="assets/tile-surfaces/"+r.sha256.slice(0,16)+".jpg"||r.orientation!=="fixed")return false;
+ if(!isBoardCrop(r)||!facePath.test(r.source_asset)||!faceDigest.test(r.source_sha256)||r.path===r.source_asset||!["assets/tile-surfaces/"+r.sha256.slice(0,16)+".jpg","assets/tile-surfaces/"+r.sha256.slice(0,16)+".png"].includes(r.path)||r.orientation!=="fixed")return false;
  const box=r.source_crop;
  return Array.isArray(box)&&box.length===4&&box.every(v=>Number.isSafeInteger(v)&&v>=0&&v<=20000)&&box[2]-box[0]>=20&&box[3]-box[1]>=20;
 }
@@ -218,7 +218,7 @@ async function verifiedImage(record){
  if(bytes.byteLength===0||bytes.byteLength>8*1024*1024)return null;
  const digest=[...new Uint8Array(await root.crypto.subtle.digest("SHA-256",bytes))].map(n=>n.toString(16).padStart(2,"0")).join("");
  if(digest!==record.sha256)return null;
- const url=URL.createObjectURL(new Blob([bytes],{type:"image/jpeg"}));
+ const url=URL.createObjectURL(new Blob([bytes],{type:record.path.endsWith(".png")?"image/png":"image/jpeg"}));
  try{
   const im=await new Promise(resolve=>{const img=new Image();let done=false;const finish=x=>{if(done)return;done=true;clearTimeout(timer);img.onload=null;img.onerror=null;resolve(x)};const timer=setTimeout(()=>finish(null),8000);img.onload=()=>finish(img.naturalWidth&&img.naturalHeight?img:null);img.onerror=()=>finish(null);img.src=url});
   if(im&&isBoardCrop(record)){const [l,t,r,b]=record.source_crop;if(im.naturalWidth!==r-l||im.naturalHeight!==b-t)return null}
