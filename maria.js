@@ -42,10 +42,10 @@ function normalizeTileSpeech(text){
  });
 }
 function prepareTileSpeech(text){
- const normalized=normalizeTileSpeech(text).replace(/\n/g,". ").trim();
+ const tile=normalizeTileSpeech(text);
+ const normalized=window.MariaSpeechText?.normalize(tile)??tile.replace(/\n/g,". ").trim();
+ if(window.MariaSpeechText?.limit)return window.MariaSpeechText.limit(normalized,500);
  if(normalized.length<=500)return normalized;
- // Avoid cutting a number/dimension in the middle. When long, stop at a whole
- // sentence (a shortlist is already spoken in compact form below).
  const head=normalized.slice(0,500),sentence=Math.max(head.lastIndexOf(". "),head.lastIndexOf("! "),head.lastIndexOf("? "));
  if(sentence>=120)return head.slice(0,sentence+1);
  const cut=head.lastIndexOf(" ");return cut>0?head.slice(0,cut):head;
