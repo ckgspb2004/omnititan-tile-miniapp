@@ -49,7 +49,7 @@ jobs:
             g=gallery[key];primary=g["path"];return {"faces":[make_row(primary,hashlib.sha256(Path(primary).read_bytes()).hexdigest(),g["source_image"],g["product_source"])]+[make_row(path,hashlib.sha256(synthetic[path]).hexdigest(),"https://example.invalid/QA-only-"+path,g["product_source"]) for path in extras]}
           keys=list(synthetic)
           manifest={"version":1,"products":{FLOOR:pack(FLOOR,keys[:2]),WALL:pack(WALL,keys[2:])}}
-          old=Path("/tmp/old-room-renderer.js").read_text()
+          baselineSource=Path("/tmp/old-room-renderer.js").read_text()
           with sync_playwright() as p:
             b=getattr(p,os.environ["QA_ENGINE"]).launch()
             c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
@@ -120,7 +120,7 @@ jobs:
                 checks.push({scene:scenePath,oneFaceExact:true,seamsExact:true,stable:true,used:n.floor.used});
               }
               return checks;
-            }""",{"old":old,"manifest":manifest,"FLOOR":FLOOR,"WALL":WALL})
+            }""",{"old":baselineSource,"manifest":manifest,"FLOOR":FLOOR,"WALL":WALL})
             print("UNCHANGED_ROOMS_SEAMS_SINGLE_FACE_PIXEL_PARITY_PASS",json.dumps(parity))
             # Separate context proves changed-member hash fails closed; production
             # uses its existing approved primary, not the synthetic test photos.
@@ -176,18 +176,30 @@ jobs:
             assert "квадратного формата" in pp.evaluate("window.mariaApp.state.lastReply")
             pp.screenshot(path="proof/one-real-photo-designer-layout.png")
             print("REAL_ONE_PHOTO_DESIGNER_STRAIGHT_OFFSET_ROTATE_JOINT_RESET_AND_SQUARE_PASS")
-            # Real inverted portrait originals: exact catalogue SKU and local
-            # approved image, not generated texture or composite gallery.
-            pp.locator('[data-target="catalogSection"]').click();pp.locator("#chooseFloor").click()
-            if pp.locator("#catalogSearch").is_hidden():pp.locator("#buyerFilterToggle").click()
+            # Real first-party manifest: new browser context WITHOUT synthetic
+            # route overrides. Verify all six source byte hashes independently.
+            real_manifest=json.loads(Path("data/tile-faces-reviewed.json").read_text())
+            assert set(real_manifest["products"])=={"AGE ART|AA120103T","AGE ART|AA120211AS"}
+            for key,pack in real_manifest["products"].items():
+              assert len(pack["faces"])==3
+              for record in pack["faces"]:
+                assert hashlib.sha256(Path(record["path"]).read_bytes()).hexdigest()==record["sha256"]
+            real=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+            pp=real.new_page();real_errors=[]
+            pp.on("pageerror",lambda e:real_errors.append(str(e)))
+            pp.route("**/*",lambda r:r.continue_() if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")) else r.abort())
+            pp.goto(BASE+"/maria.html",wait_until="domcontentloaded")
+            pp.wait_for_function("window.mariaApp?.state.products.length===193")
+            pp.locator("#buyerBathroom").click()
+            pp.locator("#buyerFilterToggle").click()
             pp.locator("#catalogSearch").fill("AA120103T")
             pp.locator("#products article button").first.click()
-            pp.wait_for_function("window.mariaApp.state.selected.floor?.name==='AA120103T'&&window.mariaApp.state.faceUsage?.floor?.sourceAlignment?.rotated===1")
+            pp.wait_for_function("window.mariaApp.state.selected.floor?.name==='AA120103T'&&window.mariaApp.state.faceUsage?.floor?.sourceAlignment?.rotated===3&&window.mariaApp.state.faceUsage.floor.available===3&&window.mariaApp.state.faceUsage.floor.used===3")
             pp.locator("#buyerNext").click()
             if pp.locator("#catalogSearch").is_hidden():pp.locator("#buyerFilterToggle").click()
             pp.locator("#catalogSearch").fill("AA120211AS")
             pp.locator("#products article button").first.click()
-            pp.wait_for_function("window.mariaApp.state.selected.wall?.name==='AA120211AS'&&window.mariaApp.state.faceUsage?.wall?.sourceAlignment?.rotated===1")
+            pp.wait_for_function("window.mariaApp.state.selected.wall?.name==='AA120211AS'&&window.mariaApp.state.faceUsage?.wall?.sourceAlignment?.rotated===3&&window.mariaApp.state.faceUsage.wall.available===3&&window.mariaApp.state.faceUsage.wall.used===3")
             result=pp.evaluate("""async old=>{
               const s=window.mariaApp.state,newRenderer=OmniRoomRenderer;(0,eval)(old);const baseline=OmniRoomRenderer;window.OmniRoomRenderer=newRenderer;
               const geo=newRenderer.preset(s.sceneSrc),out=[];
@@ -206,7 +218,7 @@ jobs:
                 out.push({sku:p.name,width:im.naturalWidth,height:im.naturalHeight,format:p.format,fit,oldVsCorrectedDifferent:true,geometryIdentical:JSON.stringify(geo)===JSON.stringify(baseline.preset(s.sceneSrc))});
               }
               return out
-            }""",old)
+            }""",baselineSource)
             assert result[0]["sku"]=="AA120103T" and result[1]["sku"]=="AA120211AS" and all(x["geometryIdentical"] for x in result),result
             corrected=pp.locator("#roomPreview").evaluate("c=>c.toDataURL()")
             if not pp.locator("#designerLayout").evaluate("x=>x.open"):pp.locator("#designerLayout summary").click()
@@ -222,7 +234,8 @@ jobs:
             pp.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.faceUsage?.floor?.layout===null",arg=oldver)
             assert corrected==pp.locator("#roomPreview").evaluate("c=>c.toDataURL()")
             pp.screenshot(path="proof/real-two-sku-corrected-aspect.png")
-            print("EXACT_TWO_REAL_PORTRAIT_SKUS_ASPECT_AND_RESET_PASS",json.dumps(result,ensure_ascii=False))
+            assert not real_errors,real_errors
+            print("EXACT_TWO_REAL_PORTRAIT_SKUS_ASPECT_AND_RESET_PASS",json.dumps(result,ensure_ascii=False));print("SIX_REAL_FIRST_PARTY_FACES_LOADED_USED_PASS",json.dumps(pp.evaluate("window.mariaApp.state.faceUsage"),ensure_ascii=False))
             assert not errs,errs
             print("BLOCKED_NONPROJECT_REQUESTS",len(external))
             b.close()
