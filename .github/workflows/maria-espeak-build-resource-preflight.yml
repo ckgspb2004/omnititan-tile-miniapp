@@ -1,0 +1,27 @@
+name: Read-only exact eSpeak reproducible build resource preflight
+on:
+  push:
+    branches: [maria-espeak-build-resource-preflight-20261231]
+    paths: [".github/workflows/maria-espeak-build-resource-preflight.yml"]
+permissions:
+  contents: read
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/maria-espeak-build-resource-preflight-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Official compiler archive HEAD, no downloads or install
+        run: |
+          python3 - <<'PY'
+          import urllib.request,urllib.error,shutil,json,os
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k):return None
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+          url="https://storage.googleapis.com/webassembly/emscripten-releases-builds/linux/c2655005234810c7c42e02a18e4696554abe0352/wasm-binaries.tar.xz"
+          try:
+              with op.open(urllib.request.Request(url,method="HEAD"),timeout=12) as r:
+                  print("ESPEAK_BUILD_COMPILER_METADATA",r.status,r.headers.get("Content-Length"),r.headers.get("x-goog-hash"),r.headers.get("x-goog-generation"))
+          except urllib.error.HTTPError as e: print("ESPEAK_BUILD_COMPILER_STOP",e.code)
+          print("ESPEAK_BUILD_RESOURCES",json.dumps({"free_disk_mib":shutil.disk_usage("/tmp").free//1048576,"cpus":os.cpu_count(),"mem_available_kib":next(int(x.split()[1]) for x in open("/proc/meminfo") if x.startswith("MemAvailable:")),"git":bool(shutil.which("git")),"node":bool(shutil.which("node")),"cmake":bool(shutil.which("cmake")),"emcc":bool(shutil.which("emcc")),"clang":bool(shutil.which("clang"))}))
+          PY
