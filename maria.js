@@ -237,11 +237,11 @@ function loadImage(src){
 }
 function selectTile(p,surface){
  salesEvent("consultation_started");
- hideMariaQuickOffer();clearBrowseHint();state.userEngaged=true;activateQuestionVoice();state.dialog.starterOffer=false;state.selected[surface]=p;state.dialog.lastProduct=p;state.dialog.activeSurface=surface;state.dialog.pendingChoice=null;state.dialog.awaiting=null;state.dialog.consultation={kind:"selected",products:[p],surface,field:null};state.dialog.nextAction=state.selected.floor&&state.selected.wall?"estimate":"remaining-surface";
+ hideMariaQuickOffer();clearBrowseHint();state.userEngaged=true;activateQuestionVoice();state.dialog.starterOffer=false;if(state.selected[surface]&&productKey(state.selected[surface])!==productKey(p)&&state.designLayouts)state.designLayouts[surface]=null;state.selected[surface]=p;state.dialog.lastProduct=p;state.dialog.activeSurface=surface;state.dialog.pendingChoice=null;state.dialog.awaiting=null;state.dialog.consultation={kind:"selected",products:[p],surface,field:null};state.dialog.nextAction=state.selected.floor&&state.selected.wall?"estimate":"remaining-surface";
  const key=productKey(p);state.textures[surface]=null;
  $("floorChosen").textContent=state.selected.floor?state.selected.floor.brand+" · "+state.selected.floor.name:"Не выбран";
  $("wallChosen").textContent=state.selected.wall?state.selected.wall.brand+" · "+state.selected.wall.name:"Не выбраны";
- switchSurface(surface);switchTo("roomSection");
+ switchSurface(surface);if($("designerTarget"))$("designerTarget").value=surface;syncDesignerControls();switchTo("roomSection");
  calculate();
  const next=state.selected.floor&&state.selected.wall?"Пол и стены выбраны. Рассчитать, сколько понадобится плитки?":surface==="floor"?"Пол уже выбран. Показать подходящие варианты для стен?":"Стены уже выбраны. Подобрать варианты для пола?";
  reply("Выбрала "+p.brand+" «"+p.name+"» для "+(surface==="floor"?"пола":"стен")+". "+(p.surface_photo?"Применяю отдельную фотографию поверхности из галереи товара.":"Фотография поверхности пока не подтверждена: интерьерное фото не накладываю.")+" "+next,false);
@@ -276,6 +276,43 @@ if(!document.querySelector('script[src*="room-renderer.js"]')){
  if(badge){badge.className="fineprint";canvas.parentElement.after(badge);}
 }
 function previewMessage(text){if(previewStatus)previewStatus.textContent=text;}
+state.designLayouts={floor:null,wall:null};
+function syncDesignerControls(){
+ const target=$("designerTarget"),mode=$("designerMode"),direction=$("designerDirection"),joint=$("designerJoint"),status=$("designerStatus");
+ if(!target||!mode||!direction||!joint||!status)return;
+ for(const op of target.options)op.disabled=!state.selected[op.value];
+ if(!state.selected[target.value])target.value=state.selected.floor?"floor":state.selected.wall?"wall":"floor";
+ const type=target.value,p=state.selected[type],fmt=parseFormat(p),layout=state.designLayouts[type];
+ const supported=Boolean(fmt&&(p.surface_photo||state.textures[type]));
+ target.disabled=!state.selected.floor&&!state.selected.wall;mode.disabled=!supported;if($("designerRecommend"))$("designerRecommend").disabled=!supported;direction.disabled=!supported||!layout;joint.disabled=!supported||!layout;
+ mode.querySelector('[value="offset-third"]').disabled=!(fmt&&Math.max(fmt.a,fmt.b)/Math.min(fmt.a,fmt.b)>=1.4);
+ mode.value=layout?.mode||"original";direction.value=layout?.turn90?"turn90":"native";joint.value=String(layout?.joint||2);
+ status.textContent=!supported?"Выберите плитку с подтверждённым фото поверхности.":layout?(type==="floor"?"Пол":"Стены")+": "+(layout.mode==="offset-third"?"со смещением 1/3":"прямая раскладка")+", шов "+layout.joint+" мм. "+(layout.turn90?"Поворот плитки на 90°. ":"")+"Эскиз, согласуйте укладку по образцу.":"Выберите прямую раскладку или смещение. Другие заводские лица не создаются.";
+}
+$("designerTarget")?.addEventListener("change",syncDesignerControls);
+function recommendDesigner(type){
+ if(type!=="floor"&&type!=="wall")type=state.selected[state.surface]?state.surface:state.selected.floor?"floor":state.selected.wall?"wall":null;
+ const p=type&&state.selected[type],fmt=parseFormat(p);
+ if(!fmt||!(p.surface_photo||state.textures[type])){reply("Сначала выберите плитку для "+(type==="floor"?"пола":type==="wall"?"стен":"пола или стен")+", чтобы предложить раскладку по реальному формату и фактуре.");return}
+ const ratio=Math.max(fmt.a,fmt.b)/Math.min(fmt.a,fmt.b),mode=ratio>=3?"offset-third":"straight";
+ state.designLayouts[type]={mode,turn90:false,joint:2};if($("designerTarget"))$("designerTarget").value=type;
+ if($("designerLayout"))$("designerLayout").open=true;
+ syncDesignerControls();switchTo("roomSection");drawRoom();
+ const explanation=ratio>=3?"Для вытянутого формата предлагаю смещение на треть длины: рисунок швов будет менее монотонным.":ratio<1.4?"Для квадратного формата выбрала прямую сетку — она сохраняет правильные пропорции и спокойный ритм.":"Для крупного прямоугольного формата начнём с прямой укладки — меньше дробности. Смещение на треть можно посмотреть отдельным вариантом.";
+ reply("Для "+(type==="floor"?"пола":"стен")+" оставила именно "+p.brand+" «"+p.name+"». "+explanation+" Направление исходной фактуры сохраняю; допустимость укладки, смещения и размер шва уточним по образцу. Это дизайнерский эскиз, не новые заводские лица.")
+}
+$("designerRecommend")?.addEventListener("click",()=>recommendDesigner($("designerTarget").value));
+function designerChanged(){
+ const type=$("designerTarget")?.value,p=state.selected[type],fmt=parseFormat(p),mode=$("designerMode")?.value;
+ if(!fmt||!["floor","wall"].includes(type))return;
+ if(mode==="original")state.designLayouts[type]=null;
+ else if(["straight","offset-third"].includes(mode)){
+  const rectangular=Math.max(fmt.a,fmt.b)/Math.min(fmt.a,fmt.b)>=1.4;
+  state.designLayouts[type]={mode:mode==="offset-third"&&rectangular?"offset-third":"straight",turn90:$("designerDirection").value==="turn90",joint:Number($("designerJoint").value)===3?3:2};
+ }
+ syncDesignerControls();drawRoom()
+}
+for(const id of ["designerMode","designerDirection","designerJoint"])$(id)?.addEventListener("change",designerChanged);syncDesignerControls();
 function setCalibrationStatus(text){const el=$("roomCalibrationStatus");if(el)el.textContent=text;}
 function setRoomControls(){
  const custom=state.sceneSrc==="custom";
@@ -318,7 +355,7 @@ async function drawRoom(){
  if(!scene){previewMessage("Не удалось открыть фото комнаты. Выберите комнату ещё раз или загрузите свою фотографию.");return;}
  if(!engine){previewMessage("Плитка выбрана, но модуль примерки не загрузился. Обновите приложение или повторите выбор комнаты.");return;}
  const geometry=state.sceneSrc==="custom"?manualGeometry:engine.preset(state.sceneSrc);
- const layer=(type,image)=>({image,format:parseFormat(state.selected[type]),sku:state.selected[type]?productKey(state.selected[type]):type,faces:[]});
+ const layer=(type,image)=>({image,format:parseFormat(state.selected[type]),sku:state.selected[type]?productKey(state.selected[type]):type,faces:[],layout:state.designLayouts[type]});
  const layers={floor:layer("floor",floor),wall:layer("wall",wall)};
  if(engine.loadVerifiedFaces){
   await Promise.all(["floor","wall"].map(async type=>{
@@ -341,7 +378,7 @@ async function drawRoom(){
  if(failed)previewMessage("Не удалось применить фактуру: исходное фото сохранено. Можно повторить выбор.");
  else if(missing.length)previewMessage("Плитка выбрана, но фото фактуры не загрузилось или не подтверждено: "+missing.join(" · ")+". Исходное фото сохранено.");
  else if(state.sceneSrc==="custom"&&!manualGeometry.floor.length&&!manualGeometry.wall.length)previewMessage("Фото открыто. Отметьте четыре угла поверхности перед нанесением плитки.");
- else {const count=["floor","wall"].filter(t=>layers[t].image&&geometry?.[t]?.length).map(t=>{const n=faceUsage?.[t]?.available||1,u=faceUsage?.[t]?.used||1;return (t==="floor"?"Пол":"Стены")+": "+(n>1?"проверено лиц — "+n+", в кадре — "+u:"1 фото фактуры; повтор рисунка")});previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Примерка готова."+(count.length?" "+count.join(" · ")+".":""):"Фото комнаты открыто. Выберите плитку.");state.faceUsage=faceUsage;if(selected.length&&((floor&&geometry?.floor?.length)||(wall&&geometry?.wall?.length)))salesEvent("visualization_completed")}
+ else {syncDesignerControls();const count=["floor","wall"].filter(t=>layers[t].image&&geometry?.[t]?.length).map(t=>{const n=faceUsage?.[t]?.available||1,u=faceUsage?.[t]?.used||1;return (t==="floor"?"Пол":"Стены")+": "+(n>1?"проверено лиц — "+n+", в кадре — "+u :"1 фото фактуры; повтор рисунка")+(faceUsage?.[t]?.layout?" · дизайнерская раскладка":"")});previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Примерка готова."+(count.length?" "+count.join(" · ")+".":""):"Фото комнаты открыто. Выберите плитку.");state.faceUsage=faceUsage;if(selected.length&&((floor&&geometry?.floor?.length)||(wall&&geometry?.wall?.length)))salesEvent("visualization_completed")}
 }
 function startCalibration(kind,type){
  if(state.sceneSrc!=="custom")return;
@@ -897,6 +934,7 @@ function continueSalesStep(q){
 }
 function handleQuestion(raw){
  const q=norm(raw);if(!q)return;appendMessage("user",raw);
+ if(/(?:предлож|подбер|посовет|покаж|сдела|кака[яую]).*раскладк|раскладк.*(?:предлож|подбер|посовет)/.test(q)){const where=surfaceOf(q);if(where==="both"){reply("С какой поверхности начнём: с пола или стен? Раскладку для каждой можно предложить отдельно.");return}recommendDesigner(where||dlg.activeSurface);return}
  if(continueSalesStep(q))return;
  const savedNext=dlg.nextAction;dlg.nextAction=null;
  if(/^(?:подготовь|подготовьте|сделай|сделайте|составь|составьте|сформируй|сформируйте|оформи|оформите|давай|давайте) (?:мне )?(?:кп|коммерческое предложение|заявку|запрос)(?: |$)/.test(q)||/^(?:хочу|готов|готова) (?:оформить заявку|заказать|оставить заявку)(?: |$)/.test(q)){prepareSalesQuote();return}
@@ -1502,7 +1540,7 @@ function importShowroomSelection(input){
  const surfaces=["floor","wall"];
  for(const type of surfaces){const key=input[type];if(typeof key!=="string"||key.length>250)continue;
   const product=state.products.find(p=>productKey(p)===key);if(!product)continue;
-  state.selected[type]=product;state.textures[type]=null;
+  if(state.selected[type]&&productKey(state.selected[type])!==key)state.designLayouts[type]=null;state.selected[type]=product;state.textures[type]=null;
  }
  const allowed={length:[.1,100],width:[.1,100],height:[.1,20],openings:[0,300],reserve:[0,50]};
  for(const [id,[min,max]] of Object.entries(allowed)){const raw=input.dimensions?.[id];if(typeof raw!=="string"||!raw.trim())continue;const n=Number(raw);if(Number.isFinite(n)&&n>=min&&n<=max)$(id).value=String(n)}

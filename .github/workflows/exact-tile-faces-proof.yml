@@ -64,7 +64,7 @@ jobs:
                   r.fulfill(status=200,content_type="image/jpeg",body=data);return
               if url.startswith(BASE+"/") or url.startswith(("data:","blob:")):r.continue_()
               else:external.append(url);r.abort()
-            page.route("**/*",route)
+            page.route("**/*",lambda r:route(r,manifest))
             page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
             page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?*")
             page.wait_for_function("window.mariaApp?.state.products.length===193")
@@ -132,6 +132,49 @@ jobs:
             pp.locator("#products article button").first.click();pp.wait_for_function("window.mariaApp.state.faceUsage?.floor?.available===1")
             assert "рисунка" in pp.locator("#roomPreviewStatus").text_content()
             print("BAD_DIGEST_SAFE_ONE_FACE_FALLBACK_PASS")
+            # Actual one-photograph designer route, not the synthetic multiple
+            # faces. Ordinary natural-language request and accessible controls.
+            before=pp.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            old=pp.evaluate("window.mariaApp.state.renderVersion")
+            pp.locator("#chatQuestion").fill("Предложи раскладку на пол");pp.locator("#sendQuestion").click()
+            pp.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'",arg=old)
+            assert "дизайнерск" in pp.locator("#roomPreviewStatus").text_content().lower()
+            assert "прямой укладки" in pp.evaluate("window.mariaApp.state.lastReply")
+            straight=pp.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            old=pp.evaluate("window.mariaApp.state.renderVersion")
+            pp.locator("#designerMode").select_option("offset-third")
+            pp.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.faceUsage?.floor?.layout?.mode==='offset-third'",arg=old)
+            offset=pp.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            assert straight!=offset
+            old=pp.evaluate("window.mariaApp.state.renderVersion")
+            pp.locator("#designerDirection").select_option("turn90")
+            pp.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.faceUsage?.floor?.layout?.turn90",arg=old)
+            rotated=pp.locator("#roomPreview").evaluate("c=>c.toDataURL()");assert rotated!=offset
+            old=pp.evaluate("window.mariaApp.state.renderVersion")
+            pp.locator("#designerJoint").select_option("3")
+            pp.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.faceUsage?.floor?.layout?.joint===3",arg=old)
+            varied=pp.locator("#roomPreview").evaluate("c=>c.toDataURL()");assert varied!=rotated
+            assert pp.evaluate("window.mariaApp.state.selected.floor.name")=="Pure Baby Cream matt C2"
+            assert pp.evaluate("window.mariaApp.state.faceUsage.floor.available") == 1
+            old=pp.evaluate("window.mariaApp.state.renderVersion")
+            pp.locator("#designerMode").select_option("original")
+            pp.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.faceUsage?.floor?.layout===null",arg=old)
+            assert before==pp.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            assert pp.evaluate("OmniRoomRenderer.validLayout({a:600,b:600},{mode:'offset-third'}).mode")=="straight"
+            # Exact user-selected square: recommendation must be straight even
+            # when another surface previously had a rectangular design.
+            pp.locator('[data-target="catalogSection"]').click();pp.locator("#chooseFloor").click()
+            if pp.locator("#catalogSearch").is_hidden():pp.locator("#buyerFilterToggle").click()
+            pp.locator("#catalogSearch").fill("Livorno")
+            pp.locator("#products article button").first.click()
+            pp.wait_for_function("window.mariaApp.state.selected.floor?.name==='Livorno'&&window.mariaApp.state.faceUsage?.floor?.available===1")
+            if not pp.locator("#designerLayout").evaluate("x=>x.open"):pp.locator("#designerLayout summary").click()
+            pp.locator("#designerRecommend").click()
+            pp.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'")
+            assert pp.locator("#designerMode option[value='offset-third']").is_disabled()
+            assert "квадратного формата" in pp.evaluate("window.mariaApp.state.lastReply")
+            pp.screenshot(path="proof/one-real-photo-designer-layout.png")
+            print("REAL_ONE_PHOTO_DESIGNER_STRAIGHT_OFFSET_ROTATE_JOINT_RESET_AND_SQUARE_PASS")
             assert not errs,errs
             print("BLOCKED_NONPROJECT_REQUESTS",len(external))
             b.close()

@@ -77,7 +77,15 @@
    <div class="section-heading"><div><span class="eyebrow">Предварительная визуализация</span><h2>Посмотрите в комнате</h2></div></div>
    <div class="room-canvas"><canvas id="roomPreview" width="900" height="610" role="img" aria-label="Предварительная примерка на стене и полу"></canvas></div><p class="fineprint" style="margin:6px 0">Предварительный эскиз · не фотореалистичный рендер</p>
    <div class="buyer-mobile-only buyer-preview-next"><button type="button" class="primary-action" id="buyerNext">Выбрать плитку на пол</button><small id="buyerNextHint">Плитку на пол и стены выбираем отдельно.</small></div>
-   <p class="fineprint" id="roomPreviewStatus" role="status" aria-live="polite"></p>
+   <p class="fineprint" id="roomPreviewStatus" role="status" aria-live="polite"></p><details id="designerLayout" style="margin:8px 0;padding:8px;border:1px solid #405a74;border-radius:10px">
+<summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;color:#e2edf8;font-weight:700">Дизайнерская раскладка ▾</summary>
+<p class="fineprint" style="margin:0 0 6px">Создаём схему укладки по выбранной плитке. Это эскиз, не дополнительные заводские лица; допустимость смещения и шов уточняются по образцу.</p>
+<div style="display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))">
+<label>Поверхность<select id="designerTarget" style="width:100%;min-height:44px;font-size:16px"><option value="floor">Пол</option><option value="wall">Стены</option></select></label>
+<label>Раскладка<select id="designerMode" style="width:100%;min-height:44px;font-size:16px"><option value="original">Как было</option><option value="straight">Прямая</option><option value="offset-third">Смещение 1/3</option></select></label>
+<label>Направление<select id="designerDirection" style="width:100%;min-height:44px;font-size:16px"><option value="native">Как на фото</option><option value="turn90">Поворот 90°</option></select></label>
+<label>Шов<select id="designerJoint" style="width:100%;min-height:44px;font-size:16px"><option value="2">2 мм</option><option value="3">3 мм</option></select></label>
+</div><button type="button" id="designerRecommend" class="primary-action" style="width:100%;min-height:44px;margin-top:6px">Предложить раскладку</button><p class="fineprint" id="designerStatus" role="status" style="margin:5px 0">Сначала выберите плитку.</p></details>
    <p class="fineprint" id="roomCalibrationStatus" role="status" aria-live="polite"></p>
    <div id="roomManualControls" hidden><div class="preview-tools"><button id="roomMarkFloor" type="button">Отметить пол</button><button id="roomMarkWall" type="button">Отметить стену</button><button id="roomMaskFloor" type="button">Исключить предмет на полу</button><button id="roomMaskWall" type="button">Исключить предмет на стене</button><button id="roomFinishMark" type="button">Готово</button><button id="roomClearMark" type="button">Сбросить разметку</button></div></div>
    <div class="selection-summary"><div><span>Пол</span><strong id="floorChosen">Не выбран</strong></div><div><span>Стены</span><strong id="wallChosen">Не выбраны</strong></div></div>

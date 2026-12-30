@@ -80,7 +80,12 @@ function faceIndex(col,row,n,seed=0){
  const parity=((col+row+(seed&1))&1),split=Math.ceil(n/2),offset=parity?split:0,size=parity?n-split:split;
  return offset+cellHash(col,row,seed)%size
 }
-function renderPlane(dst,light,faces,fmt,p,scenePixels,seed,used){
+function validLayout(fmt,layout){
+ if(!layout||!fmt||!["straight","offset-third"].includes(layout.mode))return null;
+ const rectangular=Math.max(fmt.a,fmt.b)/Math.min(fmt.a,fmt.b)>=1.4;
+ return {mode:layout.mode==="offset-third"&&rectangular?"offset-third":"straight",turn90:layout.turn90===true,joint:layout.joint===3?3:2};
+}
+function renderPlane(dst,light,faces,fmt,p,scenePixels,seed,used,layout){
  const {width:w,height:h}=dst,hom=inverseHomography(p.quad);if(!hom||!fmt||fmt.a<1||fmt.b<1)return;
  const mx=Number(p.metres[0]),my=Number(p.metres[1]);if(!(mx>0&&my>0))return;
  const mask=context(w,h);mask.fillStyle="#fff";mask.beginPath();path(mask,p.mask,w,h);mask.fill();
@@ -89,27 +94,35 @@ function renderPlane(dst,light,faces,fmt,p,scenePixels,seed,used){
  let sum=0,weight=0;
  for(let i=0;i<md.length;i+=4)if(md[i+3]>200){sum+=light[i]*.2126+light[i+1]*.7152+light[i+2]*.0722;weight++;}
  const mean=sum/Math.max(1,weight);
- const pitchX=fmt.a+2,pitchY=fmt.b+2;
+ const design=validLayout(fmt,layout),jointWidth=design?.joint||2,a=design?.turn90?fmt.b:fmt.a,b=design?.turn90?fmt.a:fmt.b;
+ const pitchX=a+jointWidth,pitchY=b+jointWidth;
+ const mod=(v,d)=>((v%d)+d)%d;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=4*(y*w+x);let alpha=md[i+3]/255;if(!alpha)continue;
   // Only fine dark branches inside the known plant footprint are retained; the light wall beneath remains tiled.
   for(const detail of p.preserveDark||[]){const [x1,y1,x2,y2]=detail.rect;if(x/w>=x1&&x/w<=x2&&y/h>=y1&&y/h<=y2){const l=scenePixels[i]*.2126+scenePixels[i+1]*.7152+scenePixels[i+2]*.0722;alpha*=clamp((l-detail.threshold)/detail.fade,0,1);}}
   if(!alpha)continue;
   const uv=mapUV(hom,(x+.5)/w,(y+.5)/h);if(!uv)continue;
-  const ax=((uv[0]*mx*1000%pitchX)+pitchX)%pitchX;
-  const ay=((uv[1]*my*1000%pitchY)+pitchY)%pitchY;
+  let gx=uv[0]*mx*1000,gy=uv[1]*my*1000;
+  if(design?.mode==="offset-third"){
+   // Shift along the long edge, not a distorted or stretched source photo.
+   if(a>=b)gx-=mod(Math.floor(gy/pitchY),3)*pitchX/3;
+   else gy-=mod(Math.floor(gx/pitchX),3)*pitchY/3;
+  }
+  const ax=mod(gx,pitchX),ay=mod(gy,pitchY);
   // 2 mm nominal joint; lightly filtered coverage avoids a one-pixel jagged seam.
   const dx=Math.min(ax,pitchX-ax),dy=Math.min(ay,pitchY-ay);
   const ux=mapUV(hom,(x+1.5)/w,(y+.5)/h)||uv,uy=mapUV(hom,(x+.5)/w,(y+1.5)/h)||uv;
   const footX=Math.min(150,Math.max(.3,Math.abs(ux[0]-uv[0])*mx*1000,Math.abs(uy[0]-uv[0])*mx*1000));
   const footY=Math.min(150,Math.max(.3,Math.abs(ux[1]-uv[1])*my*1000,Math.abs(uy[1]-uv[1])*my*1000));
-  const joint=1-clamp(Math.min((dx-Math.max(1,footX*.40))/footX+.5,(dy-Math.max(1,footY*.40))/footY+.5),0,1);
-  let tx=clamp((ax-1)/fmt.a,0,.99999),ty=clamp((ay-1)/fmt.b,0,.99999);
-  const col=Math.floor(uv[0]*mx*1000/pitchX),row=Math.floor(uv[1]*my*1000/pitchY);
+  const joint=1-clamp(Math.min((dx-Math.max(jointWidth/2,footX*.40))/footX+.5,(dy-Math.max(jointWidth/2,footY*.40))/footY+.5),0,1);
+  let tx=clamp((ax-jointWidth/2)/a,0,.99999),ty=clamp((ay-jointWidth/2)/b,0,.99999);
+  const col=Math.floor(gx/pitchX),row=Math.floor(gy/pitchY);
   const index=faceIndex(col,row,faces.length,seed),face=faces[index],tex=face.data,td=tex.data;used.add(index);
   // Existing single-image fallback keeps its prior visual layout; actual faces
   // keep native orientation unless the source review explicitly permits rotation.
-  if(face.orientation==="rotate180"&&((col+row)&1)){tx=1-tx;ty=1-ty;}
+  if(!design&&face.orientation==="rotate180"&&((col+row)&1)){tx=1-tx;ty=1-ty;}
+  if(design?.turn90){const x0=tx;tx=ty;ty=1-x0;}
   const px=Math.min(tex.width-1,Math.floor(tx*tex.width)),py=Math.min(tex.height-1,Math.floor(ty*tex.height)),ti=4*(py*tex.width+px);
   const lum=light[i]*.2126+light[i+1]*.7152+light[i+2]*.0722;
   const shade=clamp(1+(lum-mean)/180,.72,1.22);
@@ -136,8 +149,8 @@ function draw(canvas,scene,layers,geometry){
   const distinct=available.length>1?available:[{image:layer.image,orientation:"rotate180"}];
   const faces=distinct.map(f=>({data:sample(f.image),orientation:f.orientation})),used=new Set();
   summary[type].available=faces.length;
-  (geometry[type]||[]).forEach((plane,i)=>renderPlane(out,light,faces,layer.format,plane,scenePixels,hashString((layer.sku||type)+"|"+type+"|"+i),used));
-  summary[type].used=used.size;
+  (geometry[type]||[]).forEach((plane,i)=>renderPlane(out,light,faces,layer.format,plane,scenePixels,hashString((layer.sku||type)+"|"+type+"|"+i),used,layer.layout));
+  summary[type].used=used.size;summary[type].layout=validLayout(layer.format,layer.layout);
  }
  overlay.putImageData(out,0,0);ctx.drawImage(overlay.canvas,0,0);return summary;
 }
@@ -197,6 +210,6 @@ async function loadVerifiedFaces(key,primary){
  while(faceLoadCache.size>4)faceLoadCache.delete(faceLoadCache.keys().next().value);
  return task;
 }
-const api={preset,validQuad,inverseHomography,mapUV,draw,makeManual,faceIndex,approvedFaceRecords,loadVerifiedFaces};
+const api={preset,validQuad,inverseHomography,mapUV,draw,makeManual,faceIndex,approvedFaceRecords,loadVerifiedFaces,validLayout};
 root.OmniRoomRenderer=api;if(typeof module!=="undefined")module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);
