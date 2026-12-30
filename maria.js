@@ -442,11 +442,34 @@ function makeQuote(){
   lines.push("Площадь: "+formatNumber(d[key])+" м²"+(c?"; с запасом: "+c.pieces+" шт.; "+(c.packages===null?"упаковка уточняется":c.packages+" уп.")+"; к заказу "+formatNumber(c.orderArea)+" м²":""));
  }
  lines.push("","Прошу подтвердить цену с НДС, наличие, тон и калибр, срок поставки и доставку.","Подбор и изображения предварительные. Заявка сформирована в OMNITITANALEX.");
- $("quoteText").value=lines.join("\n");$("quoteSection").hidden=false;$("quoteSection").scrollIntoView({behavior:"smooth",block:"start"})
+ $("quoteText").value=lines.join("\n");clearManualQuote();$("quoteStatus").textContent=quoteReadyStatus;$("quoteSection").hidden=false;$("quoteSection").scrollIntoView({behavior:"smooth",block:"start"})
 }
 $("prepareQuote").addEventListener("click",makeQuote);
-$("copyQuote").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("quoteText").value);$("quoteStatus").textContent="Текст скопирован. Откройте Telegram-бота и вставьте его в диалог — пока он не отправлен."}catch{$("quoteText").focus();$("quoteText").select();$("quoteStatus").textContent="Выделите и скопируйте текст вручную. Заявка пока не отправлена."}});
-$("shareQuote").addEventListener("click",async()=>{if(!navigator.share){$("quoteStatus").textContent="На этом устройстве нет системной отправки. Используйте «Скопировать запрос».";return}try{await navigator.share({title:"Заявка OMNITITANALEX",text:$("quoteText").value});$("quoteStatus").textContent="Системное меню отправки закрыто. Получение заявки менеджером не подтверждено."}catch{$("quoteStatus").textContent="Отправка отменена. Заявка не передана."}});
+const quoteReadyStatus="Заявка не отправляется автоматически. Укажите телефон, скопируйте готовый запрос и вставьте его в Telegram-бота или воспользуйтесь меню «Поделиться».";
+function clearManualQuote(){
+ const fallback=$("quoteManualFallback"),manual=$("quoteManualText");if(fallback)fallback.hidden=true;if(manual)manual.value="";
+}
+function quotePayload(){
+ clearManualQuote();
+ const text=$("quoteText").value.trim(),nameField=$("quoteName"),phoneField=$("quotePhone");
+ if(!nameField||!phoneField){$("quoteStatus").textContent="Обновите страницу, чтобы указать контакт для заявки.";return null}
+ if(!text){$("quoteStatus").textContent="Заполните текст заявки.";$("quoteText").focus();return null}
+ const phone=phoneField.value.trim(),name=nameField.value.trim(),digits=phone.replace(/\D/g,"").length;
+ if(!/^\+?[0-9 ()-]{10,20}$/.test(phone)||digits<10||digits>15){$("quoteStatus").textContent="Укажите корректный телефон для обратной связи (от 10 до 15 цифр).";phoneField.focus();return null}
+ return text+"\n\nКонтакт: "+(name||"Не указан")+"\nТелефон: "+phone;
+}
+for(const id of ["quoteName","quotePhone","quoteText"])$(id)?.addEventListener("input",()=>{clearManualQuote();$("quoteStatus").textContent=quoteReadyStatus});
+$("copyQuote").addEventListener("click",async()=>{
+ const text=quotePayload();if(text===null)return;
+ try{await navigator.clipboard.writeText(text);$("quoteStatus").textContent="Текст скопирован. Откройте Telegram-бота и вставьте его в диалог — пока он не отправлен."}
+ catch{const fallback=$("quoteManualFallback"),manual=$("quoteManualText");if(fallback&&manual){manual.value=text;fallback.hidden=false;manual.focus();manual.select();$("quoteStatus").textContent="Выделена полная заявка с телефоном. Скопируйте её вручную. Заявка пока не отправлена."}else{$("quoteStatus").textContent="Обновите страницу для ручного копирования заявки."}}
+});
+$("shareQuote").addEventListener("click",async()=>{
+ const text=quotePayload();if(text===null)return;
+ if(!navigator.share){$("quoteStatus").textContent="На этом устройстве нет системной отправки. Используйте «Скопировать запрос». Заявка пока не отправлена.";return}
+ try{await navigator.share({title:"Заявка OMNITITANALEX",text});$("quoteStatus").textContent="Системное меню отправки закрыто. Получение заявки менеджером не подтверждено."}
+ catch{$("quoteStatus").textContent="Отправка отменена. Заявка не передана."}
+});
 function appendMessage(kind,text){
  const box=document.createElement("div");box.className="message "+(kind==="user"?"from-user":"from-maria");box.textContent=text;$("chatLog").append(box);
  while($("chatLog").children.length>30)$("chatLog").firstElementChild.remove();

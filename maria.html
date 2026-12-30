@@ -10,7 +10,7 @@
 <title>Мария — подбор керамогранита | OMNITITANALEX</title>
 <link rel="stylesheet" href="maria.css?v=20261227-native-motion-r1">
 <script src="room-renderer.js?v=20261227-r2" defer></script>
-<script src="maria.js?v=20261227-native-motion-r1" defer></script>
+<script src="maria.js?v=20261230-quote-contact-r1" defer></script>
 <script src="maria-presence.js?v=20261227-r3" defer></script>
 </head>
 <body>
@@ -93,7 +93,7 @@
   </section>
  </section>
  </div>
- <section class="quote-section" id="quoteSection" hidden><div class="section-heading"><div><span class="eyebrow">Готовый запрос</span><h2>Отправить менеджеру</h2></div></div><textarea id="quoteText" rows="9" aria-label="Текст заявки"></textarea><div class="preview-tools"><button type="button" id="copyQuote" class="primary-action">Скопировать запрос</button><button type="button" id="shareQuote">Поделиться</button><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer" class="link-button">Открыть Telegram-бота</a></div><p class="fineprint" id="quoteStatus">Заявка не отправляется автоматически. Скопируйте её или передайте через Telegram.</p></section>
+ <section class="quote-section" id="quoteSection" hidden><div class="section-heading"><div><span class="eyebrow">Готовый запрос</span><h2>Отправить менеджеру</h2></div></div><div class="dimensions"><label>Как к вам обращаться (необязательно)<input id="quoteName" type="text" maxlength="80" autocomplete="name" placeholder="Имя"></label><label>Телефон для связи<input id="quotePhone" type="tel" maxlength="25" autocomplete="tel" inputmode="tel" placeholder="+7" aria-required="true"></label></div><p class="fineprint">Контакт добавляется только в текст, который вы сами копируете или передаёте через меню отправки.</p><textarea id="quoteText" rows="9" aria-label="Текст заявки"></textarea><div class="preview-tools"><button type="button" id="copyQuote" class="primary-action">Скопировать запрос</button><button type="button" id="shareQuote">Поделиться</button><a href="https://t.me/TSKGtilebot" target="_blank" rel="noopener noreferrer" class="link-button">Открыть Telegram-бота</a></div><p class="fineprint" id="quoteStatus" role="status">Заявка не отправляется автоматически. Укажите телефон, скопируйте готовый запрос и вставьте его в Telegram-бота или воспользуйтесь меню «Поделиться».</p><div id="quoteManualFallback" hidden><label for="quoteManualText">Полная заявка для ручного копирования</label><textarea id="quoteManualText" rows="7" readonly></textarea></div></section>
  <footer class="footer">OMNITITANALEX · Цифровой помощник. Это виртуальная система подбора, а не живой человек. Ответы доступны текстом и голосом. Видеоразговор в реальном времени ещё не подключён. Данные о цене и наличии не выдумываются.</footer>
 </main>
 <aside class="maria-mobile-dock" id="mariaMobileDock" aria-label="Мария рядом" hidden><span class="maria-dock-face" aria-hidden="true"><img src="assets/maria-alex-approved-20261227.webp" alt="" width="160" height="233"></span><div><strong>Мария</strong><span id="mariaDockContext">Помогу с выбором и расчётом</span></div><button type="button" id="mariaDockAsk" aria-label="Задать вопрос Марии">Спросить</button></aside>
