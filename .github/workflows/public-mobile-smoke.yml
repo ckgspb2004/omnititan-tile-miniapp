@@ -1,0 +1,117 @@
+name: Public mobile published exact blobs and entry smoke
+on:
+  push:
+    branches: [mobile-public-smoke-20261230-1620]
+permissions: {contents: read}
+jobs:
+  actual:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Actual app mobile UI and embedded launch
+        run: |
+          mkdir -p proof
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os,json,hashlib,urllib.request,time
+          BASE="https://ckgspb2004.github.io/omnititan-tile-miniapp"
+          EXPECTED={"index.html":"0701d46fbebfd3065e3bb55ef0e48592fd144835","maria-buyer-mobile.css":"8c97faa413726586914403d04aba0e3a77492963","maria-buyer-mobile.js":"9a97ae6eceb1443543a54cfb5ccec8656c56fd00","maria-showroom-entry.js":"69c1484b6aec51564b66be7b260c0f5ea33deb5f","maria.css":"9babf82b80a79d7ea4836025b4b49ec663b43ff8","maria.html":"ea1f8741dc4a9c9203a25bbbd5c76a632c2034c2","maria.js":"8f6a22193d994530deeb38f80c1b94ecf9af0ba2"}
+          def check():
+            for name,expected in EXPECTED.items():
+              req=urllib.request.Request(BASE+"/"+name+"?qa=20261230-mobile-r3",headers={"Cache-Control":"no-cache"})
+              with urllib.request.urlopen(req,timeout=25) as response:
+                data=response.read(); assert response.status==200
+                actual=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+                if actual!=expected:return False
+            return True
+          for attempt in range(8):
+            if check():break
+            time.sleep(10)
+          else:raise AssertionError("PUBLIC_BLOB_MISMATCH")
+          print("PUBLIC_EXACT_SEVEN_BLOBS_PASS",EXPECTED)
+          with sync_playwright() as p:
+            b=getattr(p,os.environ['QA_ENGINE']).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+            page=c.new_page();errors=[];external=[]
+            page.on("pageerror",lambda e:errors.append(str(e)))
+            def route(r):
+              if r.request.url.startswith(BASE+"/") or r.request.url.startswith(('data:','blob:')):r.continue_()
+              else:external.append(r.request.url);r.abort()
+            page.route("**/*",route)
+            page.goto(BASE+"/maria.html",wait_until="domcontentloaded")
+            page.wait_for_function("window.mariaApp?.state.products.length===193")
+            page.wait_for_function("!document.querySelector('#buyerBathroom').disabled")
+            def bounds(id):
+              return page.locator("#"+id).bounding_box()
+            def tap(id):
+              q=page.locator("#"+id);box=q.bounding_box()
+              assert box and box["height"]>=44,(id,box)
+              q.click()
+            assert page.locator("#buyerStepLabel").text_content()=="1. Выберите комнату"
+            start={k:bounds(k) for k in ['buyerBathroom','buyerLiving','mariaHeadVoice','portraitStage','chatQuestion','products']}
+            for name in ['buyerBathroom','buyerLiving','mariaHeadVoice','chatQuestion','portraitStage']:
+              box=start[name];assert box and box["y"]>=0 and box["y"]+box["height"]<=844,(name,start)
+            assert all(page.locator("#"+id).is_hidden() for id in ['mariaQuickVoice','toggleVoice','localVoice','mariaMobileDock'])
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            assert page.evaluate("parseFloat(getComputedStyle(document.querySelector('#chatQuestion')).fontSize)>=16")
+            page.screenshot(path="proof/01-first.png")
+            page.evaluate("window.mariaApp.state.voiceOptedOut=true") # isolate buyer UI not audio
+            tap("buyerLiving")
+            page.wait_for_function("window.mariaApp.state.sceneSrc.endsWith('demo-living.svg')")
+            page.wait_for_function("window.mariaApp.state.surface==='floor' && document.querySelector('#products article button')")
+            page.screenshot(path="proof/02-pick-floor.png")
+            card=page.locator("#products article button").first
+            assert card.bounding_box()["height"]>=44
+            card.click()
+            page.wait_for_function("TileSales.snapshot().events.some(e=>e.kind==='visualization_completed') && document.querySelector('#roomSection').classList.contains('active')")
+            page.wait_for_timeout(200)
+            floor=page.evaluate("window.mariaApp.state.selected.floor.name")
+            preview=bounds("roomPreview");nxt=bounds("buyerNext")
+            assert preview["y"]>=-3 and preview["y"]+preview["height"]<=844,(preview,nxt)
+            assert nxt["y"]>=0 and nxt["y"]+nxt["height"]<=844,(preview,nxt)
+            assert "стены" in page.locator("#buyerNext").text_content()
+            page.screenshot(path="proof/03-floor-preview.png")
+            tap("buyerNext")
+            page.wait_for_function("window.mariaApp.state.surface==='wall' && document.querySelector('#catalogSection').classList.contains('active')")
+            assert page.evaluate("window.mariaApp.state.selected.floor.name")==floor
+            print("PUBLIC_DIRECT_FIRST_ROOM_FLOOR_WALL_NEXT_PASS",json.dumps({"bounds":start,"floor":floor,"preview":preview,"next":nxt},ensure_ascii=False))
+            assert not errors,errors
+            print("BLOCKED_NONPROJECT_REQUESTS",len(external))
+            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            top=page.locator(".buyer-home-cta");top.wait_for(state="visible")
+            rect=top.bounding_box();assert rect and rect["y"]>=0 and rect["y"]+rect["height"]<=844 and rect["height"]>=44,rect
+            page.screenshot(path="proof/06-home-cta.png")
+            top.click();page.wait_for_url("**/maria.html?**")
+            page.locator("#buyerBathroom").wait_for(state="visible")
+            print("PRIMARY_HOME_CTA_REACHABLE_PASS",rect)
+            # Separate embedded/Telegram-like sizing and SDK fixture; no real Telegram account or message.
+            t=c.new_page()
+            t.route("**/*",lambda r:r.continue_() if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")) else r.abort())
+            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
+            t.set_viewport_size({"width":390,"height":700})
+            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            t.locator("#guideLaunch").click()
+            fr=t.frame_locator("#mariaConsultDialog iframe")
+            fr.locator("#buyerBathroom").wait_for(state="visible")
+            assert "mobile-r3" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            t.screenshot(path="proof/07-embedded-telegram-like.png")
+            print("EMBEDDED_TELEGRAM_LIKE_VIEWPORT_PASS")
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-mobile-smoke-${{ matrix.engine }}
+          path: proof/
