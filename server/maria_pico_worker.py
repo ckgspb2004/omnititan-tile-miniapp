@@ -17,6 +17,16 @@ def verify(root):
         p=root/name;ck(p.is_file() and not p.is_symlink() and p.stat().st_size<20000)
         b=p.read_bytes();ck(hashlib.sha1(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==h)
 def main():
+    # Bound this child only; do not change existing Piper service limits.
+    import resource
+    def bounded(kind,soft,hard):
+        a,b=resource.getrlimit(kind)
+        lim=hard if b==resource.RLIM_INFINITY else min(b,hard)
+        sl=soft if a==resource.RLIM_INFINITY else min(a,soft)
+        resource.setrlimit(kind,(min(sl,lim),lim))
+    bounded(resource.RLIMIT_AS,512*1024*1024,512*1024*1024)
+    bounded(resource.RLIMIT_CPU,6,7)
+    os.nice(15)
     arg=argparse.ArgumentParser();arg.add_argument("--assets",required=True);arg.add_argument("--output",required=True);q=arg.parse_args()
     root=pathlib.Path(q.assets);output=pathlib.Path(q.output);ck(root.is_absolute() and output.is_absolute() and not output.exists())
     raw=sys.stdin.buffer.read(4097);ck(len(raw)<=4096);text=raw.decode("utf-8");ck(text.strip()==text and 0<len(text)<=500)

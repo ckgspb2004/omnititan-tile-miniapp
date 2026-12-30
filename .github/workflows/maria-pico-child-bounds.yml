@@ -1,0 +1,49 @@
+name: Exact offline Pico child resource bound test
+on:
+  push:
+    branches: [maria-pico-offline-public-inputs-20261231]
+    paths: [".github/workflows/maria-pico-child-bounds.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  isolated-cpu:
+    if: github.ref == 'refs/heads/maria-pico-offline-public-inputs-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      PYTHONNOUSERSITE: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pico-exact-public-upstream-inputs
+          path: /tmp/pico-offline-inputs
+          run-id: 52852052669
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Exact offline wheel and model readback
+        run: |
+          python3 - <<'PY'
+          import json,pathlib,hashlib,shutil
+          root=pathlib.Path('/tmp/pico-offline-inputs')
+          m=(root/'MANIFEST.json').read_bytes()
+          assert hashlib.sha256(m).hexdigest()=='e0d0e3e62970aecb64665730b6d358339ab262faa4b6bb8bc3e961746c4bdb47'
+          for name,d in json.loads(m).items():
+              b=(root/name).read_bytes();assert len(b)==d['size'] and hashlib.sha256(b).hexdigest()==d['sha256']
+          shutil.copytree(root/'assets','/tmp/pico-native')
+          PY
+          python -m pip --isolated install --no-index --find-links /tmp/pico-offline-inputs/wheels/common --find-links /tmp/pico-offline-inputs/wheels/cp310 --no-deps --require-hashes --target /tmp/pico-native-deps -r /tmp/pico-offline-inputs/wheels/cp310/requirements.txt
+      - name: Actual native bounded child existing HTTP contract
+        run: timeout 90s python3 qa/pico-server-option/http-test.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pico-bounded-native-child-proof
+          path: /tmp/pico-native-http-proof
+          retention-days: 7
+          if-no-files-found: error
