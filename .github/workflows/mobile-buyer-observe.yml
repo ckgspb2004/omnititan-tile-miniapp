@@ -1,58 +1,129 @@
-name: Observe real mobile first journey
+name: Mobile buyer candidate real journey
 on:
   push:
     branches: [mobile-buyer-ux-20261230-1601]
 permissions: {contents: read}
 jobs:
-  capture:
+  actual:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install playwright==1.66.1
-      - run: python -m playwright install --with-deps webkit
-      - name: Capture real published mobile journey
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Actual app mobile UI and embedded launch
         run: |
           mkdir -p proof
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/buyer-http.log 2>&1 &
           python - <<'PY'
           from playwright.sync_api import sync_playwright
-          import json
-          BASE="https://ckgspb2004.github.io/omnititan-tile-miniapp"
+          import os,json
+          BASE="http://127.0.0.1:8765"
           with sync_playwright() as p:
-            b=p.webkit.launch()
+            b=getattr(p,os.environ['QA_ENGINE']).launch()
             c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
-            page=c.new_page()
-            page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(BASE+"/") or r.request.url.startswith(('data:','blob:')) else r.abort())
-            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
-            page.wait_for_timeout(800)
-            page.screenshot(path="proof/01-home.png")
-            page.locator("#guideLaunch").click()
-            frame=page.frame_locator("#mariaConsultDialog iframe")
-            frame.locator("#mariaHeadVoice").wait_for(state="visible")
-            f=next(x for x in page.frames if "/maria.html" in x.url)
-            f.wait_for_function("window.mariaApp?.state.products.length===193")
-            page.wait_for_timeout(500)
-            page.screenshot(path="proof/02-home-maria.png")
-            page.goto(BASE+"/maria.html?v=20261230-sales-pilot-r2",wait_until="domcontentloaded")
+            page=c.new_page();errors=[];external=[]
+            page.on("pageerror",lambda e:errors.append(str(e)))
+            def route(r):
+              if r.request.url.startswith(BASE+"/") or r.request.url.startswith(('data:','blob:')):r.continue_()
+              else:external.append(r.request.url);r.abort()
+            page.route("**/*",route)
+            page.goto(BASE+"/maria.html",wait_until="domcontentloaded")
             page.wait_for_function("window.mariaApp?.state.products.length===193")
-            page.screenshot(path="proof/03-direct-first.png")
-            page.screenshot(path="proof/04-full-page.png",full_page=True)
-            print("FIRST_VISIT_BOUNDS",json.dumps(page.evaluate("""()=>Object.fromEntries(['mariaQuickOffer','mariaHeadVoice','mariaNudgeActions','portraitStage','chatQuestion','products','mariaMobileDock','voiceStatus'].map(id=>{const e=document.getElementById(id); const r=e?.getBoundingClientRect();return [id,{y:r?.y,height:r?.height,text:e?.innerText?.slice(0,180)}]}))"""),ensure_ascii=False))
-            page.evaluate("window.mariaApp.state.voiceOptedOut=true")
+            page.wait_for_function("!document.querySelector('#buyerBathroom').disabled")
+            def bounds(id):
+              return page.locator("#"+id).bounding_box()
+            def tap(id):
+              q=page.locator("#"+id);box=q.bounding_box()
+              assert box and box["height"]>=44,(id,box)
+              q.click()
+            assert page.locator("#buyerStepLabel").text_content()=="1. Выберите комнату"
+            start={k:bounds(k) for k in ['buyerBathroom','buyerLiving','mariaHeadVoice','portraitStage','chatQuestion','products']}
+            for name in ['buyerBathroom','buyerLiving','mariaHeadVoice','chatQuestion','portraitStage']:
+              box=start[name];assert box and box["y"]>=0 and box["y"]+box["height"]<=844,(name,start)
+            assert all(page.locator("#"+id).is_hidden() for id in ['mariaQuickVoice','toggleVoice','localVoice','mariaMobileDock'])
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            assert page.evaluate("parseFloat(getComputedStyle(document.querySelector('#chatQuestion')).fontSize)>=16")
+            page.screenshot(path="proof/01-first.png")
+            page.evaluate("window.mariaApp.state.voiceOptedOut=true") # isolate buyer UI not audio
+            tap("buyerLiving")
+            page.wait_for_function("window.mariaApp.state.sceneSrc.endsWith('demo-living.svg')")
+            page.wait_for_function("window.mariaApp.state.surface==='floor' && document.querySelector('#products article button')")
+            page.screenshot(path="proof/02-pick-floor.png")
+            card=page.locator("#products article button").first
+            assert card.bounding_box()["height"]>=44
+            card.click()
+            page.wait_for_function("TileSales.snapshot().events.some(e=>e.kind==='visualization_completed') && document.querySelector('#roomSection').classList.contains('active')")
+            page.wait_for_timeout(200)
+            floor=page.evaluate("window.mariaApp.state.selected.floor.name")
+            preview=bounds("roomPreview");nxt=bounds("buyerNext")
+            assert preview["y"]>=-3 and preview["y"]+preview["height"]<=844,(preview,nxt)
+            assert nxt["y"]>=0 and nxt["y"]+nxt["height"]<=844,(preview,nxt)
+            assert "стены" in page.locator("#buyerNext").text_content()
+            page.screenshot(path="proof/03-floor-preview.png")
+            tap("buyerNext")
+            page.wait_for_function("window.mariaApp.state.surface==='wall' && document.querySelector('#catalogSection').classList.contains('active')")
             page.locator("#products article button").first.click()
-            page.wait_for_function("TileSales.snapshot().events.some(e=>e.kind==='visualization_completed')")
-            page.screenshot(path="proof/05-after-select.png")
-            page.locator("#roomSection").scroll_into_view_if_needed()
-            page.screenshot(path="proof/06-room.png")
-            page.locator('[data-target="calcSection"]').click()
-            page.screenshot(path="proof/07-estimate.png")
-            print("ACTUAL_MOBILE_JOURNEY_CAPTURED")
+            page.wait_for_function("window.mariaApp.state.selected.wall && document.querySelector('#roomSection').classList.contains('active')")
+            assert page.evaluate("window.mariaApp.state.selected.floor.name")==floor
+            wall=page.evaluate("window.mariaApp.state.selected.wall.name")
+            page.wait_for_timeout(200)
+            page.screenshot(path="proof/04-pair-preview.png")
+            assert bounds("buyerNext")["y"]+bounds("buyerNext")["height"]<=844
+            assert "Рассчитать" in page.locator("#buyerNext").text_content()
+            tap("buyerNext")
+            page.wait_for_function("document.querySelector('#calcSection').classList.contains('active')")
+            page.wait_for_timeout(150)
+            assert "шт." in page.locator("#floorPieces").text_content()
+            assert "шт." in page.locator("#wallPieces").text_content()
+            assert page.evaluate("window.mariaApp.state.selected.floor.name")==floor
+            assert page.evaluate("window.mariaApp.state.selected.wall.name")==wall
+            page.screenshot(path="proof/05-estimate.png")
+            page.locator('[data-target="roomSection"]').click()
+            assert page.evaluate("window.mariaApp.state.selected.floor.name")==floor
+            assert page.evaluate("window.mariaApp.state.selected.wall.name")==wall
+            assert bounds("portraitStage")["height"]==start["portraitStage"]["height"]
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.evaluate("window.scrollTo(0,0)")
+            tap("buyerBathroom")
+            assert page.evaluate("window.mariaApp.state.sceneSrc.endsWith('demo-bathroom.svg')")
+            assert page.evaluate("window.mariaApp.state.selected.floor.name")==floor
+            assert page.evaluate("window.mariaApp.state.selected.wall.name")==wall
+            print("REAL_MOBILE_ROOM_FLOOR_WALL_ESTIMATE_PASS",json.dumps({"bounds":start,"floor":floor,"wall":wall,"preview":preview,"next":nxt,"stablePortrait":True,"sceneSwitchRetainsPair":True},ensure_ascii=False))
+            assert not errors,errors
+            assert not external,external
+            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            top=page.locator(".buyer-home-cta");top.wait_for(state="visible")
+            rect=top.bounding_box();assert rect and rect["y"]>=0 and rect["y"]+rect["height"]<=844 and rect["height"]>=44,rect
+            page.screenshot(path="proof/06-home-cta.png")
+            top.click();page.wait_for_url("**/maria.html?**")
+            page.locator("#buyerBathroom").wait_for(state="visible")
+            print("PRIMARY_HOME_CTA_REACHABLE_PASS",rect)
+            # Separate embedded/Telegram-like sizing and SDK fixture; no real Telegram account or message.
+            t=c.new_page()
+            t.route("**/*",lambda r:r.continue_() if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")) else r.abort())
+            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
+            t.set_viewport_size({"width":390,"height":700})
+            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            t.locator("#guideLaunch").click()
+            fr=t.frame_locator("#mariaConsultDialog iframe")
+            fr.locator("#buyerBathroom").wait_for(state="visible")
+            assert "buyer-r1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            t.screenshot(path="proof/07-embedded-telegram-like.png")
+            print("EMBEDDED_TELEGRAM_LIKE_VIEWPORT_PASS")
             b.close()
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: observed-real-mobile
+          name: buyer-candidate-${{ matrix.engine }}
           path: proof/
