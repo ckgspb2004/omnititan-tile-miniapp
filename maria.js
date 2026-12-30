@@ -1426,7 +1426,7 @@ function markAudioBlocked(message){
 }
 async function playReadyMariaAudio(data,id){
  if(id!==state.voiceRequest||!state.voiceEnabled)return;
- const isLocal=data.engine==="tiny-voca-ru",bytes=Uint8Array.from(atob(data.audio),c=>c.charCodeAt(0));
+ const isLocal=data.engine==="tiny-voca-ru"||data.engine==="kitten-pico-olga",bytes=Uint8Array.from(atob(data.audio),c=>c.charCodeAt(0));
  if(state.audioContext){
   const ctx=state.audioContext;
   if(ctx.state!=="running"){
@@ -1530,8 +1530,13 @@ async function speak(text){
   let data=null;
   if(state.localVoicePreferred){
    try{
-    const {synthesizeMariaVoice}=await import("./assets/maria-voice/voice-local.js?v=20261230-local-r2");
-    data=await synthesizeMariaVoice(text,{signal:controller.signal,onStatus:message=>{if(id===state.voiceRequest&&state.voiceEnabled)sayStatus(message)}});
+    const options={signal:controller.signal,onStatus:message=>{if(id===state.voiceRequest&&state.voiceEnabled)sayStatus(message)}};
+    // Explicit experiment URL only; the existing activation click remains mandatory.
+    if(new URLSearchParams(location.search).get("voice")==="pico"){
+     try{const {synthesizePicoVoice}=await import("./assets/maria-pico/voice-pico.js?v=20261231-private-r1");data=await synthesizePicoVoice(text,options)}
+     catch(e){if(controller.signal.aborted||id!==state.voiceRequest||!state.voiceEnabled)return;sayStatus("Экспериментальный голос недоступен · обычный голос");}
+    }
+    if(!data){const {synthesizeMariaVoice}=await import("./assets/maria-voice/voice-local.js?v=20261230-local-r2");data=await synthesizeMariaVoice(text,options)}
    }catch(e){
     if(controller.signal.aborted||id!==state.voiceRequest||!state.voiceEnabled)return;
     window.mariaVoiceFailure={stage:"local",code:String(e?.message||e).slice(0,120)};

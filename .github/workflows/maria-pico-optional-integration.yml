@@ -1,0 +1,41 @@
+name: Isolated optional Pico voice integration
+on:
+  push:
+    branches: [maria-pico-optional-integration-20261231]
+    paths: [".github/workflows/maria-pico-optional-integration.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    if: github.ref == 'refs/heads/maria-pico-optional-integration-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: official-espeak-corresponding-source-and-proof
+          path: /tmp/pico-source-artifact
+          run-id: 52846536675
+          github-token: ${{ github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 qa/pico-integration/stage.py
+      - run: node --check assets/maria-pico/worker.js && node --check maria.js && node --check maria-showroom-entry.js
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+      - run: node qa/pico-integration/test.cjs ${{ matrix.engine }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pico-integrated-${{ matrix.engine }}-proof
+          path: /tmp/pico-integration-proof
+          retention-days: 7
+          if-no-files-found: ignore
