@@ -1,0 +1,32 @@
+name: Precise demo room browser proof
+on:
+  push:
+    branches: [qa-maria-room-geometry-20261230]
+    paths: ['.github/workflows/maria-room-geometry-qa.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.66.1
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Real desktop and mobile candidate byte proof
+        run: |
+          test "$(git hash-object index.html)" = "cdd89d7e3db6fd10f9574512892e08be2547cf90"
+          test "$(git hash-object room-renderer.js)" = "e79808680c2235d7338406cb572028646922649f"
+          test "$(git hash-object maria.js)" = "42891a87fea79fb30fbed416b8b0b8c97a1674a3"
+          node .github/qa/maria-room-geometry-proof.cjs
+      - name: Keep actual screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calibrated-demo-room-screens
+          path: screens/
+          if-no-files-found: warn
+          retention-days: 5
