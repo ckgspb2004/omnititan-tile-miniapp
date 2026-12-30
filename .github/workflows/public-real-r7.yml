@@ -1,0 +1,157 @@
+name: Public R7 exact source repairs and truthful preview
+on:
+  push:
+    branches: [maria-public-r7-source-20261230]
+permissions: {contents: read}
+jobs:
+  actual:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Exact native provenance and actual mobile R7 preview
+        run: |
+          mkdir -p proof
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os,json,hashlib,urllib.request,time
+          BASE="https://ckgspb2004.github.io/omnititan-tile-miniapp"
+          EXPECTED={"room-renderer.js":"49a8e939cf884e6198901a8668ae93e7701f4a8f","maria.js":"1caeeb1a579f350967e9a9dd1c374dc306b0e5f1","index.html":"0236002e8c98a49761edeb6ef2c76073f130bc6f","maria.html":"6f695b32cf95b0d78f2fe6bfe064e7357883336c","maria-showroom-entry.js":"f95d3db8b6630fc4f72f9b7ea79c8b2a9a440864","data/tile-faces-reviewed.json":"b8476685559fda90766aa82444862e0808712b56","data/tile-surface-gallery.json":"f51c6e1c1fefb6f0d8adbefe379fbcf6d39712f4","data/tile-gallery-reviewed.json":"670e4b6feb89c58ffc4062c42a40c75d873a8eaa","assets/tile-surfaces/ca6e947f35c1d3f7.jpg":"1ccb990273cc586cdb822e2d9de042c14f29b634","assets/tile-surfaces/9df4526af401a45e.jpg":"89f5c852b2c1afb0175a526975eff39a94580289","assets/tile-surfaces/01bf19b3b5c6269d.jpg":"9529fdd6264f40b1a3cb6e9a76d9071505f52d19","assets/tile-surfaces/8d8bae11f2312928.jpg":"c8848490562c6d0872de818cf5a841095030db16","assets/tile-surfaces/dab9f8872158944f.jpg":"1c63dbfa237247bada160e9c373b768099748e70","assets/tile-surfaces/85f55df5eff4d917.png":"6b2b3695b9a6c3fc4a03af59dcaf9ac817e457fd","assets/tile-surfaces/75879b286c9339dd.png":"0519b199fb7813365c169df2798d4bfdf1b02a68","assets/tile-surfaces/f79f9946ef0025e1.png":"f53f36c2e2badc476b683fdb965704164d959306","assets/tile-surfaces/baf26e0354f57543.png":"f935c42379455099e231558372d982ba4323301e","assets/tile-surfaces/0cf09cab9fccb673.png":"a82a54775ba8ddaa651a0ed6afe518bbcbe9c72f","assets/tile-surfaces/7dd846a7ab1e5b7e.png":"8497a7be70915bd9edff0de329c6d677a2e4e3b0","assets/tile-surfaces/904bcde28f41ab51.png":"736994f2636a4c654480d92fee266c3e5b479cb1","assets/tile-surfaces/9b9840fbcc4f5695.png":"4065e17b7682fbed6f77336b144c18883bbe43b1","assets/tile-surfaces/3fdd62f9e211d2e6.png":"278c3888c297f88bc3c91544bfe8b609b7589b45","assets/tile-surfaces/9c66161682a28d11.png":"dc03c0039780709eb6884f6b9fc1fbbfd1f8357b","assets/tile-surfaces/0409d3820a9cfcd3.png":"2b248364d64f82f9e476e243befaffdfe1c6866b","assets/tile-surfaces/2e0965681b5f05fc.png":"2933298df2298ec061e0efff3c750423fd5f7928","assets/tile-surfaces/b8a3df5ed7f87134.png":"ca888a53fed0f4ca2a86e7e2cd53b01881cc7f0c","assets/tile-surfaces/0c8b1124e0f7a2a9.png":"44bc7edeb9f836d4c375d2995a45b02dd6a0b3ee","assets/tile-surfaces/4603c94dcf04cddd.png":"4111b0c21f26a1338c884271ee8e72c7cb4be708","assets/tile-surfaces/6faf2072a5cfc560.png":"612886bacb19698d65ead7e7985d83ba0e491676","assets/tile-surfaces/a33303ab2e1e5c5d.jpg":"7d9e2f916a7f11b9bfe7f98bf34d6a9815c7d9b2","assets/tile-surfaces/0781feb638674f93.jpg":"06c46aea05b7039452c32e1c1c95e212cc996388","assets/tile-surfaces/ae701ef0eeea262e.jpg":"e1febf43cce33310ed53a0bb0473170d8756547f"}
+          def check():
+            for name,expected in EXPECTED.items():
+              req=urllib.request.Request(BASE+"/"+name+"?qa=20261230-faces-r7",headers={"Cache-Control":"no-cache"})
+              with urllib.request.urlopen(req,timeout=25) as response:
+                data=response.read();assert response.status==200
+                actual=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+                if actual!=expected:return False
+            return True
+          for attempt in range(8):
+            if check():break
+            time.sleep(10)
+          else:raise AssertionError("PUBLIC_BLOB_MISMATCH")
+          print("PUBLIC_EXACT_32_BLOBS_PASS",EXPECTED)
+          with urllib.request.urlopen(BASE+"/data/tile-faces-reviewed.json") as r:manifest=json.load(r)
+          with urllib.request.urlopen(BASE+"/data/tile-surface-gallery.json") as r:gallery=json.load(r)["products"]
+          with urllib.request.urlopen(BASE+"/data/tile-gallery-reviewed.json") as r:review=json.load(r)["approved"]
+          GARAPA="AGE ART Slim|Garapa Black PN09"
+          TY4="AGE ART Slim|Volcanics TY4 texture matt"
+          TY5="AGE ART Slim|Volcanics TY5 texture matt"
+          BIG="AGE ART|AA157003DS"
+          MR11="AGE ART Slim|MR11"
+          badkeys=["AGE ART Slim|MN25","AGE ART Slim|MR10","AGE ART Slim|MR12"]
+          for key,count in [(GARAPA,4),(TY4,16)]:
+            rows=manifest["products"][key]["faces"];assert len(rows)==count
+            with urllib.request.urlopen(BASE+"/"+rows[0]["source_asset"]) as r:raw=r.read()
+            assert hashlib.sha256(raw).hexdigest()==rows[0]["source_sha256"]
+            for f in rows:
+              with urllib.request.urlopen(BASE+"/"+f["path"]) as r:raw=r.read()
+              assert hashlib.sha256(raw).hexdigest()==f["sha256"]
+          for key in [TY5,BIG,MR11]:
+            with urllib.request.urlopen(BASE+"/"+gallery[key]["path"]) as r:raw=r.read()
+            assert hashlib.sha256(raw).hexdigest()==gallery[key]["sha256"]
+          with urllib.request.urlopen(BASE+"/"+gallery[MR11]["source_asset"]) as r:raw=r.read()
+          assert hashlib.sha256(raw).hexdigest()==gallery[MR11]["source_sha256"]
+          for k in badkeys:assert k not in review
+          print("PUBLIC_EXACT_NATIVE_SOURCE_AND_APPROXIMATE_SHA_PASS")
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+            page=c.new_page();errs=[];blocked=[];requests=[]
+            page.on("pageerror",lambda e:errs.append(str(e)))
+            page.on("request",lambda r:requests.append(r.url))
+            def route(r):
+              if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+              else:blocked.append(r.request.url);r.abort()
+            page.route("**/*",route)
+            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?v=20261230-faces-r7")
+            page.wait_for_function("window.mariaApp?.state.products.length===193")
+            counts=page.evaluate("""()=>({photos:window.mariaApp.state.products.filter(x=>x.surface_photo).length,approx:window.mariaApp.state.products.filter(x=>x.surface_photo_approximate).length})""")
+            assert counts=={"photos":150,"approx":1},counts
+            assert page.evaluate("ks=>window.mariaApp.state.products.filter(p=>ks.includes(p.brand+'|'+p.name)).every(p=>!p.surface_photo)",badkeys)
+            page.locator("#buyerLiving").click()
+            def choose(name):
+              if page.locator("#catalogSearch").is_hidden():page.locator("#buyerFilterToggle").click()
+              page.locator("#catalogSearch").fill(name)
+              page.locator("#products article button").first.click()
+            def floor_choose(name):
+              v=page.evaluate("window.mariaApp.state.renderVersion")
+              page.locator('[data-target="catalogSection"]').click();page.locator("#chooseFloor").click();choose(name)
+              return v
+            choose("Garapa Black PN09")
+            page.wait_for_function("window.mariaApp.state.selected.floor?.name==='Garapa Black PN09'&&window.mariaApp.state.faceUsage?.floor?.available===4")
+            floor=page.evaluate("window.mariaApp.state.faceUsage.floor");assert floor["used"]>=2 and floor["sourceAlignment"]["rotated"]==4,floor
+            page.locator("#buyerNext").click();choose("Volcanics TY4 texture matt")
+            page.wait_for_function("window.mariaApp.state.selected.wall?.name==='Volcanics TY4 texture matt'&&window.mariaApp.state.faceUsage?.wall?.available===16")
+            wall=page.evaluate("window.mariaApp.state.faceUsage.wall");assert wall["used"]>=2 and wall["sourceAlignment"]=={"rotated":0,"cropped":0},wall
+            assert page.evaluate("window.mariaApp.state.selected.wall.surface_photo.endsWith('.png')")
+            page.screenshot(path="proof/real-garapa-and-ty4.png")
+            print("ACTUAL_GARAPA4_TY4_16_NATIVE_PNG_PASS",json.dumps({"floor":floor,"wall":wall}))
+            page.locator("#chatQuestion").fill("Предложи раскладку на пол");page.locator("#sendQuestion").click()
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'")
+            before=page.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            page.locator("#designerMode").select_option("offset-third")
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='offset-third'")
+            assert page.locator("#roomPreview").evaluate("c=>c.toDataURL()")!=before
+            assert page.evaluate("window.mariaApp.state.faceUsage.wall.layout===null")
+            page.locator("#buyerNext").click()
+            page.wait_for_function("document.querySelector('#calcSection').classList.contains('active')")
+            assert "шт" in page.locator("#floorPieces").inner_text()
+            print("R6_LAYOUT_AND_ESTIMATE_PRESERVED_PASS")
+            for key,name in [(TY5,"Volcanics TY5 texture matt"),(BIG,"AA157003DS")]:
+              v=floor_choose(name)
+              page.wait_for_function("a=>window.mariaApp.state.renderVersion>a[0]&&window.mariaApp.state.selected.floor?.name===a[1]&&window.mariaApp.state.faceUsage?.floor?.available===1",arg=[v,name])
+              actual=page.evaluate("window.mariaApp.state.faceUsage.floor");assert actual["used"]==1 and actual["sourceAlignment"]["rotated"]==1,actual
+              print("ACTUAL_NEW_SINGLE_SOURCE_PASS",key,json.dumps(actual))
+            v=floor_choose("MR11")
+            page.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.selected.floor?.name==='MR11'&&window.mariaApp.state.faceUsage?.floor?.approximate===true",arg=v)
+            mr=page.evaluate("window.mariaApp.state.faceUsage.floor");assert mr["available"]==0 and mr["used"]==0 and not mr["schematic"]
+            assert page.locator("#schematicNotice").is_visible() and "Ориентировочная фотография" in page.locator("#schematicNotice").text_content()
+            assert "0 подтверждённых заводских лиц" in page.locator("#roomPreviewStatus").text_content()
+            page.screenshot(path="proof/mr11-honest-approximate.png")
+            print("ACTUAL_MR11_APPROXIMATE_ZERO_FACTORY_FACES_PASS",json.dumps(mr))
+            for name in ("MN25","MR10","MR12"):
+              v=floor_choose(name)
+              page.wait_for_function("a=>window.mariaApp.state.renderVersion>a[0]&&window.mariaApp.state.selected.floor?.name===a[1]",arg=[v,name])
+              assert page.evaluate("!window.mariaApp.state.selected.floor.surface_photo")
+              page.locator("#chatQuestion").fill("Предложи раскладку на пол");page.locator("#sendQuestion").click()
+              page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.schematic===true")
+              assert page.locator("#schematicNotice").is_visible()
+              assert page.evaluate("window.mariaApp.state.faceUsage.floor.available===0 && window.mariaApp.state.faceUsage.floor.used===0")
+            assert not any(any(url.endswith(gallery[k]["path"]) for k in badkeys) for url in requests)
+            page.screenshot(path="proof/withdrawn-showroom-schematic-only.png")
+            print("THREE_WITHDRAWN_SHOWROOM_FILES_NOT_RENDERED_PASS")
+            # Prior R6 real source + known-format schematic remain functional.
+            v=floor_choose("AA120220R")
+            page.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.selected.floor?.name==='AA120220R'&&window.mariaApp.state.faceUsage?.floor?.available===8",arg=v)
+            assert page.evaluate("window.mariaApp.state.faceUsage.floor.used>=2")
+            v=floor_choose("AA21202W")
+            page.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.selected.floor?.name.includes('AA21202W')",arg=v)
+            page.locator("#chatQuestion").fill("Предложи раскладку на пол");page.locator("#sendQuestion").click()
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.schematic===true&&window.mariaApp.state.faceUsage.floor.layout.mode==='offset-third'")
+            assert page.evaluate("window.mariaApp.state.faceUsage.floor.available===0") and page.locator("#schematicNotice").is_visible()
+            print("PUBLIC_PRIOR_R6_BOARD_AND_SCHEMATIC_REGRESSION_PASS")
+            assert not errs,errs
+            t=c.new_page();t.route("**/*",route);t.set_viewport_size({"width":390,"height":700})
+            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
+            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded");t.locator("#guideLaunch").click()
+            frame=t.frame_locator("#mariaConsultDialog iframe");frame.locator("#buyerBathroom").wait_for(state="visible")
+            assert "faces-r7&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            print("R7_HOME_AND_EMBEDDED_PASS",len(blocked))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-r7-source-real-${{ matrix.engine }}
+          path: proof/
