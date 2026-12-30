@@ -1,0 +1,87 @@
+name: Maria physical public exact route acceptance
+on:
+  push:
+    branches: [maria-physical-public-qa-20261230-1422]
+permissions:
+  contents: read
+jobs:
+  physical:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Verify actual top action, real audio and safe selection
+        run: |
+          python - <<'PY'
+          import json,os,time,hashlib,urllib.request
+          from playwright.sync_api import sync_playwright
+          URL="https://ckgspb2004.github.io/omnititan-tile-miniapp"
+          expected={"index.html":"e9d519796fc75a0c2e5d98630f81738f7c2fc7d8","maria-showroom-entry.js":"86acd8ef75e30b5ecc932450a5ffa623dee7b820","maria.html":"8cd7d40fc973cc57650432684e6bff7e20292dfb","maria.js":"42a5b6e0a736e237b4bd0eee858853a6094caed9","room-renderer.js":"12f6454fc8e178246a9ca274629621318ff086d0","assets/demo-bathroom.svg":"9ae8117ceec82f5519be8105f17ac7244ceb63a1","assets/demo-living.svg":"9592fc190a3ed09ecc9c3fb379438c6b1e0ec2cc","assets/maria-voice/voice-local.js":"4e133dcb62113030ad64be2d7bc8e4d91488c093"}
+          def blob(b): return hashlib.sha1(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()
+          for attempt in range(12):
+            found={}
+            for path,sha in expected.items():
+              try:
+                with urllib.request.urlopen(URL+"/"+path+"?v=20261230-physical-r3",timeout=10) as response:
+                  assert response.status==200
+                  found[path]=blob(response.read())
+              except Exception: pass
+            if found==expected: break
+            time.sleep(8)
+          assert found==expected, (found,expected)
+          print("EXACT_PUBLIC_8_BLOBS_PASS",json.dumps(found))
+          with sync_playwright() as p:
+            browser=getattr(p,os.environ['QA_ENGINE']).launch()
+            ctx=browser.new_context(viewport={"width":1355,"height":908} if os.environ['QA_ENGINE']=="chromium" else {"width":390,"height":844})
+            ctx.add_init_script("""window.realSignal={peak:0,frames:0};const old=AudioNode.prototype.connect;AudioNode.prototype.connect=function(dst,...args){const result=old.call(this,dst,...args);if(dst===this.context.destination&&!this.__qa){this.__qa=true;try{const ana=this.context.createAnalyser();old.call(this,ana);const buf=new Float32Array(ana.fftSize);let n=0;const timer=setInterval(()=>{ana.getFloatTimeDomainData(buf);let peak=0;for(const v of buf)peak=Math.max(peak,Math.abs(v));if(peak>.002){window.realSignal.peak=Math.max(window.realSignal.peak,peak);window.realSignal.frames++}if(++n>1200){clearInterval(timer);ana.disconnect()}},50)}catch{}}return result}""")
+            q=ctx.new_page()
+            requests=[]
+            q.on('request',lambda r:requests.append(r.url))
+            errors=[]
+            q.on("pageerror",lambda e:errors.append(str(e)))
+            q.route("**/*",lambda x:x.continue_() if x.request.url.startswith(URL) or x.request.url.startswith(('blob:','data:')) else x.abort())
+            q.goto(URL+"/index.html?v=20261230-physical-r3#home",wait_until="domcontentloaded")
+            q.wait_for_selector("#guideLaunch",timeout=60000)
+            q.locator("#guideLaunch").click()
+            q.wait_for_function("Array.from(document.querySelectorAll('iframe')).some(f=>f.src.includes('20261230-physical-r3'))")
+            q.wait_for_timeout(500)
+            q.goto(URL+"/maria.html?v=20261230-physical-r3",wait_until="domcontentloaded")
+            q.wait_for_function("window.mariaApp?.state.products.length===193",timeout=60000)
+            top=q.locator("#mariaHeadVoice"); assert top.is_visible() and top.get_attribute("aria-pressed")=="false"
+            assert q.get_by_role("button",name="Нейтральный пол").is_visible()
+            assert q.get_by_role("button",name="Светлые стены").is_visible()
+            q.wait_for_function("window.mariaApp.state.lastSpeech.length>0")
+            top.click()
+            q.wait_for_function("window.realSignal.frames>2 && window.mariaAudioPlaybackDiagnostics?.engine==='tiny-voca-ru'",timeout=110000)
+            first=q.evaluate("({signal:window.realSignal,playback:window.mariaAudioPlaybackDiagnostics})")
+            print("FIRST_GESTURE_REAL_AUDIO_PASS",json.dumps(first,ensure_ascii=False))
+            q.evaluate("""() => {const a=window.mariaApp;a.stopSpeech();const products=a.state.products.filter(p=>p.surface_photo);a.importShowroomSelection({floor:products[0].brand+'|'+products[0].name,wall:products[1].brand+'|'+products[1].name,dimensions:{},surface:'wall'})}""")
+            before=q.evaluate("JSON.stringify(window.mariaApp.state.selected)")
+            assert q.get_by_role("button",name="Рассчитать",exact=True).is_visible()
+            q.get_by_role("button",name="Светлые стены").click()
+            q.wait_for_function("window.mariaApp.state.shortlist.length>0&&window.mariaApp.state.dialog.shortlistSurface==='wall'")
+            assert before==q.evaluate("JSON.stringify(window.mariaApp.state.selected)")
+            names=q.evaluate("window.mariaApp.state.shortlist.map(p=>p.name)")
+            assert len(set(names))>=2,names
+            q.locator('[data-target="roomSection"]').click()
+            q.locator("#demoLiving").click()
+            q.wait_for_function("window.mariaApp.state.sceneSrc==='assets/demo-living.svg' && !!window.mariaApp.state.scene",timeout=30000)
+            q.locator("#demoBathroom").click()
+            q.wait_for_function("window.mariaApp.state.sceneSrc==='assets/demo-bathroom.svg' && !!window.mariaApp.state.scene",timeout=30000)
+            assert any("demo-bathroom.svg?v=20261230-physical-r3" in u for u in requests), requests[-20:]
+            assert any("demo-living.svg?v=20261230-physical-r3" in u for u in requests), requests[-20:]
+            assert not errors,errors
+            print("CONTEXTUAL_VISIBLE_ACTIONS_KEEP_EXPLICIT_PAIR_PASS",json.dumps({"wallOffers":names,"selectedUnchanged":True},ensure_ascii=False))
+            browser.close()
+          PY
