@@ -1,0 +1,80 @@
+name: Maria first speech cold-face routing QA
+on:
+  push:
+    branches: [maria-voice-cold-pcm-20261230]
+    paths: [".github/workflows/maria-voice-cold-pcm-qa.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.ref == 'refs/heads/maria-voice-cold-pcm-20261230'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+      - name: Check first actual local PCM, forced failure, delay and context loss
+        run: |
+          node <<'JS'
+          const {chromium,webkit}=require('playwright');
+          const base='http://127.0.0.1:8765/';
+          const check=(ok,code)=>{if(!ok)throw Error(code)};
+          async function scenario(engine,label,mode){
+            const b=await engine.launch({headless:true});
+            try{
+              const ctx=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+              let external=0,rig=0;
+              await ctx.route('**/*',async r=>{
+                const q=r.request(),u=q.url();
+                if(!u.startsWith(base)){external++;return r.abort()}
+                if(q.method()!=='GET')return r.abort();
+                if(u.includes('/assets/maria-live/rig.bin')){
+                  rig++;
+                  if(mode==='fail')return r.abort();
+                  if(mode==='timeout')await new Promise(x=>setTimeout(x,5000));
+                }
+                try{return await r.continue()}catch{}
+              });
+              const p=await ctx.newPage();
+              await p.goto(base+'maria.html',{waitUntil:'domcontentloaded'});
+              await p.waitForFunction(()=>window.mariaApp?.state?.products?.length===187,null,{timeout:30000});
+              check(await p.evaluate(()=>!window.mariaLiveDiagnostics),'FACE_NOT_COLD');
+              await p.locator('#mariaHeadVoice').click();
+              await p.waitForFunction(()=>window.mariaAudioPlaybackDiagnostics?.status==='playing'&&window.mariaAudioPlaybackDiagnostics.engine==='tiny-voca-ru',null,{timeout:100000});
+              const d=await p.evaluate(()=>window.mariaAudioPlaybackDiagnostics);
+              const actual=await p.evaluate(()=>({local:window.mariaLocalVoiceDiagnostics,playing:window.mariaApp.state.speaking,src:!!window.mariaApp.state.audioSource}));
+              check(actual.local?.samples>1000&&actual.local?.peak>0.001&&actual.playing&&actual.src,'NO_REAL_PCM');
+              check(rig===1,'COLD_RIG_NOT_REQUESTED_ONCE');
+              if(mode==='normal'){
+                check(d.route==='basic'&&d.faceWait==='ready'&&d.faceWaitMs<=3900,'FIRST_PCM_STARTED_BEFORE_RIG');
+                await p.waitForFunction(()=>window.mariaLiveDiagnostics?.stats?.basicSignalFrames>=3&&window.mariaLiveDiagnostics.stats.basicJawMax>.025,null,{timeout:15000});
+                const a=await p.evaluate(()=>({stats:window.mariaLiveDiagnostics.stats,mode:document.getElementById('mariaLiveCanvas')?.dataset.mode}));
+                check(a.mode==='basic','FACE_MODE');
+                console.log('COLD_FIRST_ACTUAL_PCM_FACE',label,JSON.stringify({route:d.route,faceWaitMs:d.faceWaitMs,samples:d.samples,jaw:a.stats.basicJawMax,frames:a.stats.basicSignalFrames}));
+                if(label==='CHROMIUM'){
+                  const lost=await p.evaluate(()=>{const c=document.getElementById('mariaLiveCanvas');const gl=c?.getContext('webgl2');const ext=gl?.getExtension('WEBGL_lose_context');if(!ext)return false;ext.loseContext();return true});
+                  check(lost,'CONTEXT_LOSS_EXTENSION_ABSENT');
+                  await p.waitForFunction(()=>window.mariaAudioPlaybackDiagnostics?.route==='direct-context-lost',null,{timeout:3000});
+                  const after=await p.evaluate(()=>({source:!!window.mariaApp.state.audioSource,face:!!document.getElementById('mariaLiveCanvas'),route:window.mariaAudioPlaybackDiagnostics.route}));
+                  check(after.source&&!after.face,'LOSS_DID_NOT_PRESERVE_PCM_DIRECT');
+                  console.log('ACTUAL_CONTEXT_LOSS_DIRECT_PCM_PASS',label)
+                }
+              }else{
+                check(d.route==='direct'&&d.faceWait===(mode==='fail'?'unavailable':'timeout'),'DIRECT_DEGRADATION_NOT_EXPLICIT');
+                if(mode==='timeout')check(d.faceWaitMs>=3400&&d.faceWaitMs<=4500,'WAIT_NOT_BOUNDED');
+                const labelText=await p.evaluate(()=>document.body.innerText.includes('Голос без мимики'));
+                check(labelText,'NO_HONEST_DEGRADATION_LABEL');
+                console.log('ACTUAL_PCM_DEGRADED',label,mode,JSON.stringify({route:d.route,faceWait:d.faceWait,faceWaitMs:d.faceWaitMs,samples:d.samples}));
+              }
+              check(external===0,'EXTERNAL_REQUEST_ATTEMPTED');
+              await p.evaluate(()=>window.mariaApp.stopSpeech());
+              await ctx.close();
+            }finally{await b.close()}
+          }
+          (async()=>{for(const [engine,label] of [[chromium,'CHROMIUM'],[webkit,'WEBKIT']])for(const mode of ['normal','fail','timeout'])await scenario(engine,label,mode);console.log('FIRST_SPEECH_COLD_PCM_QA_PASS')})().catch(e=>{console.error('FIRST_SPEECH_COLD_PCM_FAIL',e.message);process.exit(1)});
+          JS
