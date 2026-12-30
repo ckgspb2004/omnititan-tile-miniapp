@@ -1,0 +1,149 @@
+name: Isolated Russian Pico dynamic G2P canary
+on:
+  push:
+    branches: [maria-pico-dynamic-frontend-20261231]
+    paths: [".github/workflows/maria-pico-dynamic-frontend.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.ref == 'refs/heads/maria-pico-dynamic-frontend-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin two official licensed inputs and isolate existing frontend instrumentation
+        run: |
+          python3 - <<'PY'
+          import ast, hashlib, json, pathlib, struct, urllib.request, urllib.parse, zipfile, io
+          from urllib.error import HTTPError
+          D=pathlib.Path("_pico_canary");D.mkdir(exist_ok=False)
+          BASE="https://huggingface.co/KittenML/kitten-tts-2-pico/resolve/a5632deac7d92f6178db814d933eba746a97f2dc/"
+          class SafeRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  u=urllib.parse.urlsplit(newurl)
+                  if u.scheme!="https" or u.username or u.password or u.port not in (None,443) or u.hostname not in ("huggingface.co","us.aws.cdn.hf.co"):
+                      raise RuntimeError("UNEXPECTED_REDIRECT_HOST")
+                  if getattr(req,"_pico_redirected",False):raise RuntimeError("SECOND_REDIRECT_REFUSED")
+                  q=super().redirect_request(req,fp,code,msg,headers,newurl);q._pico_redirected=True;return q
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),SafeRedirect())
+          model="kitten_tts_2_pico_ru_int4.onnx"
+          voice="voices_ru.npz"
+          for file,size,sha in [(model,3966773,"cc9f192600bfb54d320aa3e08c0eb214d2d029adff290a6f84b2368d51ee2024"),(voice,2089956,"76f67e934c4400dbc0f10efb135e8c9011781d0f23286bd45a0a9d29a6c43c3d")]:
+              try:
+                  with op.open(BASE+file,timeout=30) as res:
+                      if res.status!=200:raise RuntimeError("NON_200")
+                      data=res.read(size+1)
+              except HTTPError as ex:
+                  print("PICO_OFFICIAL_SOURCE_BLOCKED",ex.code,file);raise SystemExit(12)
+              if len(data)!=size or hashlib.sha256(data).hexdigest()!=sha:raise RuntimeError("SOURCE_MISMATCH")
+              print("PICO_OFFICIAL_SOURCE_VERIFIED",file,size,sha,flush=True)
+              (D/file).write_bytes(data)
+          
+          with zipfile.ZipFile(D/voice) as z:
+              items=z.infolist()
+              assert len(items)==4 and sum(x.file_size for x in items)<2100000 and all(x.filename in ("olga.npy","tatiana.npy","sergei.npy","alexei.npy") for x in items)
+              b=z.read("olga.npy")
+              assert b[:8]==b"\x93NUMPY\x01\x00"
+              n=struct.unpack_from("<H",b,8)[0];assert n<1024
+              assert ast.literal_eval(b[10:10+n].decode("ascii"))=={"descr":"<f4","fortran_order":False,"shape":(510,256)}
+              raw=b[10+n:];assert len(raw)==522240
+              import math
+              assert all(math.isfinite(x) for x in struct.unpack("<130560f",raw))
+              (D/"olga-style.bin").write_bytes(raw)
+          p=pathlib.Path("assets/maria-voice/worker.js")
+          src=p.read_text()
+          old="phonemes: phones.text,"
+          assert src.count(old)==1
+          # Test-only copy shares existing resources and execution; exposes exact per-sentence token IDs and stress.
+          p.with_name("worker-pico-test.js").write_text(src.replace(old,old+" phonemeIds: phones.ids, phonemeStress: phones.stress,"))
+          (D/"index.html").write_text('<!doctype html><meta charset="utf-8"><script src="../assets/maria-voice/vendor/ort/ort.wasm.min.js"></script><script src="../maria-speech-text.js"></script><p>Isolated alternate G2P prototype.</p>')
+          print("PICO_DYNAMIC_PREP_PASS")
+          
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install chromium
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+      - name: Three new neutral phrases, exact runtime and fail-closed fallback
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright'),fs=require('node:fs'),crypto=require('node:crypto');
+          (async()=>{
+           const base='http://127.0.0.1:8765/',b=await chromium.launch({headless:true});
+           try{
+            const c=await b.newContext({serviceWorkers:'block'});let external=0;
+            await c.route('**/*',r=>{const q=r.request();if(!q.url().startsWith(base)||q.method()!=='GET'){external++;return r.abort()}return r.continue()});
+            const p=await c.newPage();await p.goto(base+'_pico_canary/index.html',{waitUntil:'load'});
+            const result=await p.evaluate(async()=>{
+             function ck(x,m){if(!x)throw Error(m)}
+             const config=await fetch('../assets/maria-voice/assets/config.json').then(x=>x.json());
+             const expected=["<pad>","<bos>","<eos>","<sp>","<unk>",",",".","?","!",";",":","\"","'","(",")","—","…","p","pʲ","b","bʲ","t","tʲ","d","dʲ","k","kʲ","ɡ","ɡʲ","f","fʲ","v","vʲ","s","sʲ","z","zʲ","ʂ","ʐ","ɕ","x","xʲ","ts","tɕ","m","mʲ","n","nʲ","l","lʲ","r","rʲ","j","a","o","e","i","u","ɨ","ɐ","ə"];
+             ck(JSON.stringify(config.symbols)===JSON.stringify(expected),'SOURCE_INVENTORY_CHANGED');
+             const vocab={" ":16,",":3,".":4,"?":6,"!":5,";":1,":":2,"\"":11,"(":12,")":13,"—":9,"…":10,"p":58,"b":44,"t":62,"d":46,"k":53,"ɡ":92,"f":48,"v":64,"s":61,"z":68,"ʂ":130,"ɕ":77,"x":66,"ʦ":20,"ʨ":21,"m":55,"n":56,"l":54,"r":60,"j":52,"a":43,"o":57,"e":47,"i":51,"u":63,"ɨ":101,"ɐ":70,"ə":83,"ʲ":164};
+             // Exact supported existing phone categories only. No substitution for unsupported retroflex voiced ʐ.
+             function map(ids,stress){
+              ck(Array.isArray(ids)&&Array.isArray(stress)&&ids.length===stress.length&&ids.length>=4&&ids[0]===1&&ids.at(-1)===2,'FRONTEND_BAD_TOKENS');
+              const out=[0],vowels=new Set(["a","o","e","i","u","ɨ","ɐ","ə"]);
+              for(let i=1;i<ids.length-1;i++){
+               const id=ids[i],s=expected[id],level=stress[i];
+               if(!Number.isInteger(id)||!s||!Number.isInteger(level)||level<0||level>2||level&&!vowels.has(s))return {ok:false,reason:'unmapped_token_or_stress'};
+               if(s==='<sp>'){out.push(16);continue}
+               let cells=s==='ts'?['ʦ']:s==='tɕ'?['ʨ']:[...s];
+               if(cells.some(x=>!Object.hasOwn(vocab,x)))return {ok:false,reason:s==='ʐ'?'retroflex_zh_unsupported':'unmapped_symbol'};
+               if(level)out.push(level===2?157:156);
+               out.push(...cells.map(x=>vocab[x]));
+              }
+              out.push(10,0);if(out.length>350)return {ok:false,reason:'too_long'};
+              return {ok:true,tokens:out};
+             }
+             ck(!map([1,38,2,2],[0,0,0,0]).ok,'UNSUPPORTED_NOT_REJECTED');
+             ck(!map([1,4,53,2],[0,0,1,0]).ok,'UNKNOWN_NOT_REJECTED');
+             ck(!map([1,17,53,2],[0,1,1,0]).ok,'BAD_STRESS_NOT_REJECTED');
+             const worker=new Worker('/assets/maria-voice/worker-pico-test.js'),t0=performance.now();
+             const ready=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('BASELINE_LOAD_TIMEOUT')),65000);worker.onerror=()=>{clearTimeout(timer);reject(Error('BASELINE_WORKER_ERROR'))};worker.onmessage=({data})=>{if(data.type==='ready'){clearTimeout(timer);resolve(data)}else if(data.type==='error'){clearTimeout(timer);reject(Error('BASELINE_LOAD_FAILED'))}};worker.postMessage({type:'load'})});
+             ck(ready.sampleRate===24000&&ready.voices.includes('F'),'BASELINE_SCHEMA');const baselineLoad=Math.round(performance.now()-t0);
+             let id=0;
+             function oldVoice(text){return new Promise((resolve,reject)=>{const i=++id,chunks=[],timer=setTimeout(()=>reject(Error('BASELINE_SYNTH_TIMEOUT')),45000);worker.onmessage=({data})=>{if(data.id!==i)return;if(data.type==='sentence')chunks.push({ipa:data.phonemes,ids:data.phonemeIds,stress:data.phonemeStress});if(data.type==='done'){clearTimeout(timer);resolve({chunks,audio:data.audio,phonemeMs:data.phonemeTime,modelMs:data.modelTime,totalMs:data.totalTime})}else if(data.type==='error'){clearTimeout(timer);reject(Error('BASELINE_SYNTH_FAILED'))}};worker.postMessage({type:'speak',id:i,text,voice:ready.voices.indexOf('F'),speed:1.02})})}
+             const ort=window.ort;ort.env.wasm.wasmPaths=new URL('/assets/maria-voice/vendor/ort/',location.origin).href;ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
+             const p0=performance.now(),session=await ort.InferenceSession.create('kitten_tts_2_pico_ru_int4.onnx',{executionProviders:['wasm'],graphOptimizationLevel:'disabled'});
+             const picoLoad=Math.round(performance.now()-p0);ck(session.inputNames.join(',')==='input_ids,style,speed','PICO_SCHEMA');
+             const pack=new Float32Array(await fetch('olga-style.bin').then(x=>x.arrayBuffer()));ck(pack.length===510*256,'STYLE_PACK');
+             async function newVoice(tokens){const row=Math.min(tokens.length-1,509),start=performance.now();const out=await session.run({input_ids:new ort.Tensor('int64',BigInt64Array.from(tokens,BigInt),[1,tokens.length]),style:new ort.Tensor('float32',pack.slice(row*256,(row+1)*256),[1,256]),speed:new ort.Tensor('float32',Float32Array.of(1),[1])});
+              const a=out.waveform.data,d=out.durations.data,ms=performance.now()-start;ck(a instanceof Float32Array&&a.length>2400&&a.length<480000&&d.length===tokens.length,'PICO_WAVEFORM');let total=0;for(const x of d){const n=Number(x);ck(Number.isInteger(n)&&n>=0&&n<=1000,'DURATION');total+=n}
+              const spf=Math.max(1,Math.round(a.length/Math.max(total,1))),trail=Math.max(0,Number(d.at(-1))-1)*spf,n=trail+spf<a.length?a.length-trail:a.length;
+              const w=a.slice(0,n),f=Math.min(120,Math.floor(n/8));for(let i=0;i<f;i++){w[i]*=i/(f-1);w[n-1-i]*=i/(f-1)}
+              return {w,ms};}
+             function wav(w){let peak=0,sq=0,active=0;const n=w.length,bytes=new Uint8Array(44+n*2),v=new DataView(bytes.buffer),tag=(i,t)=>{for(let j=0;j<t.length;j++)bytes[i+j]=t.charCodeAt(j)};
+              tag(0,'RIFF');v.setUint32(4,36+n*2,true);tag(8,'WAVE');tag(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,24000,true);v.setUint32(28,48000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);tag(36,'data');v.setUint32(40,n*2,true);
+              for(let i=0;i<n;i++){ck(Number.isFinite(w[i]),'NONFINITE');const x=Math.max(-1,Math.min(1,w[i]));peak=Math.max(peak,Math.abs(x));sq+=x*x;if(Math.abs(x)>.01)active++;v.setInt16(44+i*2,Math.round(x*32767),true)}ck(peak>.001&&active>100,'SILENT');let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));return {wav:btoa(str),samples:n,seconds:n/24000,peak,rms:Math.sqrt(sq/n),active};}
+             const fixtures=[["followup","Вам больше нравится светлый пол?"],["quantity","На пол 12,00 м²."],["brand","AGE ART или AXIMA?"]],answers=[];
+             try{
+              for(const [key,input] of fixtures){
+               const spoken=window.MariaSpeechText.normalize(input);const old=await oldVoice(spoken);
+               ck(old.chunks.length===1,'EXACT_ONE_PHRASE');const ch=old.chunks[0],projection=map(ch.ids,ch.stress);
+               const row={key,input,spoken,ipa:ch.ipa,frontend_ms:Math.round(old.phonemeMs),baseline_model_ms:Math.round(old.modelMs),baseline_total_ms:Math.round(old.totalMs),baseline:wav(old.audio),mapped:projection.ok};
+               if(projection.ok){const newer=await newVoice(projection.tokens);row.pico_model_ms=Math.round(newer.ms);row.pico=wav(newer.w);row.token_count=projection.tokens.length;}
+               else {row.fallback_reason=projection.reason;row.output='baseline_only'}
+               answers.push(row);
+              }
+             }finally{worker.terminate();await session.release()}
+             ck(answers[0].mapped&&answers[1].mapped&&!answers[2].mapped,'EXPECTED_EXACT_PROJECTION_COVERAGE');
+             ck(answers[1].spoken.includes('двенадцать квадратных метров')&&answers[2].spoken.includes('Айджард')&&answers[2].fallback_reason==='retroflex_zh_unsupported','NORMALIZATION_OR_FALLBACK');
+             return {baselineLoad,picoLoad,answers,frontend:'existing tiny-voca stress/G2P; experimental exact supported IPA projection only'};
+            });
+            if(external)throw Error('EXTERNAL_ATTEMPT');
+            for(const a of result.answers){for(const engine of ['baseline','pico'])if(a[engine]){const x=a[engine],b=Buffer.from(x.wav,'base64');delete x.wav;fs.writeFileSync('_pico_canary/'+a.key+'-'+engine+'.wav',b);x.sha256=crypto.createHash('sha256').update(b).digest('hex')}}
+            console.log('PICO_DYNAMIC_ACTUAL_PASS',JSON.stringify(result));await c.close()
+           }finally{await b.close()}
+          })().catch(e=>{console.error('PICO_DYNAMIC_STOP',e.message);process.exit(1)});
+          
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pico-dynamic-frontend-comparison
+          path: _pico_canary/*.wav
+          retention-days: 1
+          if-no-files-found: error
