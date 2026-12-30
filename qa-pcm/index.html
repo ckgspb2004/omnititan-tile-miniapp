@@ -20,7 +20,7 @@ document.querySelector('#go').onclick=async()=>{try{
   }
   if(t<1.99){requestAnimationFrame(poll);return}
   playing=false;avatar.stop();try{src.stop()}catch{}window.run.stopped=grab();window.run.stats={...avatar.stats};images.stopped=canvas.toDataURL();
-  setTimeout(()=>{avatar.render(0);window.run.later=grab();window.run.done=true;ctx.close().catch(()=>{})},180)
+  setTimeout(()=>{window.run.laterStats={...avatar.stats};avatar.render(0);window.run.later=grab();window.run.done=true;ctx.close().catch(()=>{})},180)
  }
  requestAnimationFrame(poll)
 }catch(e){window.run={error:String(e)}}};
