@@ -1,0 +1,35 @@
+name: Private native CPU Pico server capability canary
+on:
+  push:
+    branches: [maria-pico-native-server-canary-20261231]
+    paths: [".github/workflows/maria-pico-native-server-canary.yml"]
+permissions:
+  contents: read
+jobs:
+  isolated-cpu:
+    if: github.ref == 'refs/heads/maria-pico-native-server-canary-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      PYTHONNOUSERSITE: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Exact wheel-only dependencies in ephemeral hosted target
+        run: |
+          python -m pip --isolated install --index-url https://pypi.org/simple --no-cache-dir --only-binary=:all: --require-hashes --no-deps --target /tmp/pico-native-deps -r qa/pico-native-server/requirements.txt
+      - name: Official pinned model and phonemizer inputs
+        run: python3 qa/pico-native-server/stage.py
+      - name: Native two synthetic utterances and existing WAV API envelope with measured peak RSS
+        run: timeout 60s python3 qa/pico-native-server/test.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pico-native-server-canary-proof
+          path: /tmp/pico-native-proof
+          retention-days: 7
+          if-no-files-found: error
