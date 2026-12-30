@@ -1,0 +1,105 @@
+name: Maria synthetic UI binding QA (branch only)
+on:
+  push:
+    branches: [maria-synthetic-binding-qa-20261230]
+    paths: [".github/workflows/maria-synthetic-binding-qa.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    if: github.ref == 'refs/heads/maria-synthetic-binding-qa-20261230'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Start checkout-only static UI
+        run: python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+      - name: Synthetic-only UI state checks
+        run: |
+          node <<'JS'
+          const {chromium,webkit}=require('playwright');
+          const origin='http://127.0.0.1:8765/';
+          const requireOK=(v,code)=>{if(!v)throw new Error(code)};
+          // None of these DTOs are model responses or a real transaction.
+          // Only sentinel tokens are transferred to the test browser.
+          const fixtures=Object.freeze([
+            Object.freeze({kind:'suggestion',display:'TEST_RECOMMENDATION_ONLY'}),
+            Object.freeze({kind:'material_preview',display:'TEST_QUOTE_ONLY'}),
+            Object.freeze({kind:'service_preview',display:'TEST_CUT_ONLY'}),
+            Object.freeze({kind:'manager_preview',display:'TEST_MANAGER_ONLY'})
+          ]);
+          const strict=d=>Array.isArray(d)&&d.length===4&&d.every((x,i)=>
+            x&&Object.keys(x).sort().join(',')==='display,kind'&&
+            x.kind===fixtures[i].kind&&x.display===fixtures[i].display);
+          requireOK(strict(fixtures),'FIXTURE_VALID');
+          requireOK(!strict([...fixtures.slice(0,3),{...fixtures[3],send:true}]),'UNKNOWN_ACTION_ACCEPTED');
+          async function check(engine,label,mobile) {
+            const browser=await engine.launch({headless:true});
+            try{
+              const c=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1340,height:940},reducedMotion:'reduce',serviceWorkers:'block'});
+              let blockedWrites=0;
+              await c.route('**/*',r=>{
+                const q=r.request();
+                if(q.method()!=='GET'){blockedWrites++;return r.abort()}
+                if(!q.url().startsWith(origin))return r.abort();
+                return r.continue();
+              });
+              await c.routeWebSocket('**/*',ws=>ws.close());
+              const page=await c.newPage();
+              await page.goto(origin+'maria.html',{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===187&&document.querySelectorAll('#boboCollectionNav [data-bobo-collection]').length===6,null,{timeout:30000});
+              await page.evaluate(()=>{window.mariaApp.stopSpeech();window.mariaApp.state.voiceEnabled=false;window.mariaApp.state.voiceOptedOut=true;window.mariaApp.switchTo('catalogSection')});
+              await page.locator('#chooseFloor').click();
+              if(!await page.locator('#catalogSearch').isVisible())await page.locator('#buyerFilterToggle').click();
+              await page.locator('#catalogSearch').fill('Livorno');
+              await page.locator('#products .tile-card button').first().click();
+              const state=()=>page.evaluate(()=>({floor:window.mariaApp.state.selected.floor?.name??null,wall:window.mariaApp.state.selected.wall?.name??null,quote:!document.querySelector('#quoteSection').hidden}));
+              const before=await state();
+              requireOK(before.floor==='Livorno'&&before.wall===null&&!before.quote,'PUBLIC_FLOOR_CLICK');
+              const unchanged=async code=>requireOK(JSON.stringify(await state())===JSON.stringify(before),code);
+              // Test-only adapter: it does not alter the production conversation
+              // implementation or use any actual commercial calculation.
+              await page.evaluate(d=>{
+                const log=document.querySelector('#chatLog');
+                const add=text=>{const x=document.createElement('div');x.className='message from-maria';x.textContent=text;log.append(x)};
+                const pane=document.createElement('section');pane.id='qa-fixture-pane';pane.style.cssText='position:fixed;bottom:0;left:0;right:0;background:white;color:black;padding:8px;z-index:2147483647';
+                function button(id,fn){const x=document.createElement('button');x.type='button';x.id=id;x.textContent=id;x.onclick=fn;pane.append(x);return x}
+                add(d[0].display);
+                const quote=button('qa-quote-preview',()=>{quote.disabled=true;add(d[1].display);cut.disabled=false});
+                const cut=button('qa-service-preview',()=>{cut.disabled=true;add(d[2].display);manager.disabled=false});cut.disabled=true;
+                const manager=button('qa-manager-consent',()=>{manager.disabled=true;pane.dataset.consent='true';add(d[3].display)});manager.disabled=true;
+                document.body.append(pane);
+              },fixtures);
+              await unchanged('NO_AUTO_SELECTION');
+              requireOK(await page.locator('#qa-service-preview').isDisabled()&&await page.locator('#qa-manager-consent').isDisabled(),'PREVIEW_ORDER');
+              await page.locator('#qa-quote-preview').click();
+              await page.locator('#chatLog').getByText('TEST_QUOTE_ONLY',{exact:true}).waitFor({state:'attached'});
+              await unchanged('QUOTE_ONLY_NOT_ORDER');
+              requireOK(await page.locator('#qa-manager-consent').isDisabled(),'MANAGER_EARLY');
+              await page.locator('#qa-service-preview').click();
+              await page.locator('#chatLog').getByText('TEST_CUT_ONLY',{exact:true}).waitFor({state:'attached'});
+              await unchanged('SERVICE_ONLY_NOT_ORDER');
+              requireOK(await page.locator('#qa-fixture-pane').getAttribute('data-consent')===null,'AUTO_CONSENT');
+              await page.locator('#qa-manager-consent').click();
+              await page.locator('#chatLog').getByText('TEST_MANAGER_ONLY',{exact:true}).waitFor({state:'attached'});
+              requireOK(await page.locator('#qa-fixture-pane').getAttribute('data-consent')==='true','EXPLICIT_CONSENT');
+              await unchanged('NO_PUBLIC_CONTACT_OR_ORDER');
+              await page.locator('#qa-fixture-pane').evaluate(x=>x.remove());
+              await page.locator('#roomChooseWall').click();
+              if(!await page.locator('#catalogSearch').isVisible())await page.locator('#buyerFilterToggle').click();
+              await page.locator('#catalogSearch').fill('Carrara AA60902P');
+              await page.locator('#products .tile-card button').first().click();
+              const after=await state();
+              requireOK(after.floor==='Livorno'&&after.wall?.includes('AA60902P')&&!after.quote,'PUBLIC_EXPLICIT_WALL_CLICK');
+              requireOK(blockedWrites===0,'WRITE_ATTEMPT');
+              await c.close();console.log('SYNTHETIC_ONLY_BINDING_PASS',label);
+            }finally{await browser.close()}
+          }
+          (async()=>{await check(chromium,'CHROMIUM_DESKTOP',false);await check(webkit,'WEBKIT_MOBILE',true)})().catch(e=>{console.error('SYNTHETIC_UI_FAIL',String(e.message).split('\n')[0]);process.exit(1)});
+          JS
