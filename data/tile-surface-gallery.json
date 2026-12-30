@@ -117,11 +117,22 @@
     },
     "AGE ART Slim|Garapa Black PN09": {
       "status": "gallery_surface_candidate",
-      "path": "assets/tile-surfaces/fea527ebcea5f8aa.jpg",
+      "path": "assets/tile-surfaces/ca6e947f35c1d3f7.jpg",
       "source_image": "https://ageart.ru/catalog/101353_5.jpg",
       "product_source": "https://ageart.ru/katalog/garapa-black",
       "gallery_count": 6,
-      "score": 1.621
+      "score": 1.621,
+      "review": "visual-slab-photo",
+      "source_kind": "factory_board_crop",
+      "source_asset": "assets/tile-surfaces/fea527ebcea5f8aa.jpg",
+      "source_sha256": "a841c7e57ea676f99cf640a610c67c28663d523f1620484d341df6daa97e012d",
+      "source_crop": [
+        0,
+        28,
+        209,
+        448
+      ],
+      "sha256": "ca6e947f35c1d3f7e96a1b9cbc926c3e5ee1e989c8e90e5058665e7d4bd94d48"
     },
     "AGE ART Slim|Grigio PN03": {
       "status": "gallery_surface_candidate",
@@ -137,40 +148,86 @@
       "gallery_count": 2
     },
     "AGE ART Slim|MN25": {
-      "status": "gallery_surface_candidate",
+      "status": "archive_showroom_unfit",
       "path": "assets/tile-surfaces/b2291982618e856b.jpg",
       "source_image": "https://ageart.ru/catalog/101757_2.jpg",
       "product_source": "https://ageart.ru/katalog/mn25",
       "gallery_count": 2,
-      "review": "visual-slab-photo",
-      "score": 0
+      "review": "rejected-showroom-image",
+      "score": 0,
+      "prior_review": "visual-slab-photo",
+      "source_kind": "showroom_archive",
+      "reason": "Rack obscures lower-left slab; no unobstructed factory texture."
     },
     "AGE ART Slim|MR10": {
-      "status": "gallery_surface_candidate",
+      "status": "archive_showroom_unfit",
       "path": "assets/tile-surfaces/bdd636a48266ad47.jpg",
       "source_image": "https://ageart.ru/catalog/101759_2.jpg",
       "product_source": "https://ageart.ru/katalog/mr10",
       "gallery_count": 2,
-      "review": "visual-slab-photo",
-      "score": 0
+      "review": "rejected-showroom-image",
+      "score": 0,
+      "prior_review": "visual-slab-photo",
+      "source_kind": "showroom_archive",
+      "reason": "Large specular glare bands; source not fit for exact material preview."
     },
     "AGE ART Slim|MR11": {
       "status": "gallery_surface_candidate",
-      "path": "assets/tile-surfaces/7479116005fa7ab7.jpg",
+      "path": "assets/tile-surfaces/ae701ef0eeea262e.jpg",
       "source_image": "https://ageart.ru/catalog/101758_2.jpg",
       "product_source": "https://ageart.ru/katalog/mr11",
       "gallery_count": 2,
-      "review": "visual-slab-photo",
-      "score": 0
+      "review": "approximate-perspective-corrected-showroom-photo",
+      "score": 0,
+      "sha256": "ae701ef0eeea262eae9f16c81f14084fdde8d248e209d805d6750facd66a0100",
+      "source_kind": "showroom_slab_rectified",
+      "source_asset": "assets/tile-surfaces/7479116005fa7ab7.jpg",
+      "source_sha256": "bdec78d7e2f995ca5d930e8d1317181d6bf72e7bffbe7eb00879041864e96fcd",
+      "source_quad": [
+        [
+          125,
+          48
+        ],
+        [
+          519,
+          48
+        ],
+        [
+          490,
+          784
+        ],
+        [
+          139,
+          763
+        ]
+      ],
+      "output_dimensions": [
+        375,
+        750
+      ],
+      "perspective_coefficients": [
+        1.0064440865820927,
+        0.04088204573686818,
+        125,
+        -0.004089949603197586,
+        1.0752781839129286,
+        48,
+        -0.0000852072833999498,
+        0.00015982287100864404
+      ],
+      "notice": "Perspective corrected from actual showroom slab; colour and lighting approximate, not a verified factory face."
     },
     "AGE ART Slim|MR12": {
-      "status": "gallery_surface_candidate",
+      "status": "archive_showroom_unfit",
       "path": "assets/tile-surfaces/b349bd764f2f0037.jpg",
       "source_image": "https://ageart.ru/catalog/101760_2.jpg",
       "product_source": "https://ageart.ru/katalog/mr12",
       "gallery_count": 2,
-      "review": "visual-slab-photo",
-      "score": 0
+      "review": "rejected-showroom-image",
+      "score": 0,
+      "prior_review": "visual-slab-photo",
+      "source_kind": "showroom_archive",
+      "reason": "Large specular glare patches; source not fit for exact material preview."
     },
     "AGE ART Slim|Onyx Beige PST3": {
       "status": "gallery_surface_candidate",
@@ -331,19 +388,36 @@
     },
     "AGE ART Slim|Volcanics TY4 texture matt": {
       "status": "gallery_surface_candidate",
-      "path": "assets/tile-surfaces/1564bd79cb0d5b35.jpg",
+      "path": "assets/tile-surfaces/85f55df5eff4d917.png",
       "source_image": "https://ageart.ru/catalog/101732_7.jpg",
       "product_source": "https://ageart.ru/katalog/volcanics-ty4-texture-matt",
       "gallery_count": 7,
-      "score": 0.055
+      "score": 0.055,
+      "review": "visual-slab-photo",
+      "source_kind": "factory_board_crop",
+      "source_asset": "assets/tile-surfaces/dab9f8872158944f.jpg",
+      "source_sha256": "dab9f8872158944f2fac0bf65900bab7eabe78fd1f54f4ea24bbd5783a829063",
+      "source_crop": [
+        2,
+        1,
+        266,
+        133
+      ],
+      "sha256": "85f55df5eff4d917c5da1b1cb74957701f41aef475b0252f755fb215386ca298",
+      "previous_candidate_path": "assets/tile-surfaces/1564bd79cb0d5b35.jpg",
+      "previous_source_image": "https://ageart.ru/catalog/101732_7.jpg"
     },
     "AGE ART Slim|Volcanics TY5 texture matt": {
       "status": "gallery_surface_candidate",
-      "path": "assets/tile-surfaces/23c628e6f6ac8788.jpg",
-      "source_image": "https://ageart.ru/catalog/101733_3.jpg",
+      "path": "assets/tile-surfaces/a33303ab2e1e5c5d.jpg",
+      "source_image": "https://ageart.ru/catalog/101733_2.jpg",
       "product_source": "https://ageart.ru/katalog/volcanics-ty5-texture-matt",
       "gallery_count": 4,
-      "score": 2.394
+      "score": 2.394,
+      "review": "visual-slab-photo",
+      "sha256": "a33303ab2e1e5c5df082f41e429528366ba38ff2c6162097f53f11b10e46f06f",
+      "previous_candidate_path": "assets/tile-surfaces/23c628e6f6ac8788.jpg",
+      "previous_source_image": "https://ageart.ru/catalog/101733_3.jpg"
     },
     "AGE ART|AA120014DS": {
       "status": "gallery_surface_candidate",
@@ -471,8 +545,13 @@
       "gallery_count": 10
     },
     "AGE ART|AA157003DS": {
-      "status": "no_surface_candidate",
-      "gallery_count": 9
+      "status": "gallery_surface_candidate",
+      "gallery_count": 9,
+      "path": "assets/tile-surfaces/0781feb638674f93.jpg",
+      "source_image": "https://ageart.ru/catalog/101738_7.jpg",
+      "product_source": "https://ageart.ru/katalog/aa157003ds",
+      "review": "visual-slab-photo",
+      "sha256": "0781feb638674f9335f4952d003e04cd7bc4258ba32d4386725611e8fd10bd0b"
     },
     "AGE ART|AA157004DS": {
       "status": "gallery_surface_candidate",

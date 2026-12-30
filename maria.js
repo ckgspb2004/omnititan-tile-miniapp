@@ -151,7 +151,7 @@ $("chooseWall").addEventListener("click",()=>{switchSurface("wall");renderProduc
 function hideMariaQuickOffer(){const el=$("mariaQuickOffer");if(el)el.hidden=true}
 function showMariaQuickOffer(items){
  const panel=$("mariaQuickOffer"),cards=$("mariaQuickCards");if(!panel||!cards)return;
- cards.replaceChildren();const list=items.slice(0,3).filter(p=>p.surface_photo);
+ cards.replaceChildren();const list=items.slice(0,3).filter(p=>p.surface_photo&&!p.surface_photo_approximate);
  if(!list.length){panel.hidden=true;return}
  for(const p of list){
   const b=document.createElement("button");b.type="button";b.className="maria-quick-tile";b.setAttribute("aria-label","Посмотреть "+p.brand+" "+p.name+" в каталоге");
@@ -180,8 +180,8 @@ function renderProducts(){
  const target=$("products");target.replaceChildren();
  for(const p of list.slice(0,state.limit)){
   const article=document.createElement("article");article.className="tile-card";article.style.cursor="pointer";article.addEventListener("click",e=>{if(!e.target.closest("button"))selectTile(p,state.surface)});
-  const img=new Image();img.src=p.surface_photo||"assets/tile-grey.webp";img.alt=p.surface_photo?"Проверенная отдельная фотография поверхности плитки "+p.name:"Фактура "+p.name+" ещё не подтверждена";img.loading="lazy";img.onerror=()=>{img.onerror=null;img.src="assets/tile-grey.webp";img.alt="Фотография поверхности недоступна"};
-  if(!p.surface_photo){const notice=document.createElement("small");notice.className="surface-unavailable";notice.textContent="Нет подтверждённого фото поверхности";article.append(notice)}
+  const img=new Image();img.src=p.surface_photo||"assets/tile-grey.webp";img.alt=p.surface_photo_approximate?"Ориентировочный фрагмент фотографии, перспектива исправлена: "+p.name:p.surface_photo?"Проверенная отдельная фотография поверхности плитки "+p.name:"Фактура "+p.name+" ещё не подтверждена";img.loading="lazy";img.onerror=()=>{img.onerror=null;img.src="assets/tile-grey.webp";img.alt="Фотография поверхности недоступна"};
+  if(!p.surface_photo||p.surface_photo_approximate){const notice=document.createElement("small");notice.className="surface-unavailable";notice.textContent=p.surface_photo_approximate?"Ориентировочный фрагмент фото; точное лицо не подтверждено":"Нет подтверждённого фото поверхности";article.append(notice)}
   const body=document.createElement("div");body.className="tile-card-body";
   const name=document.createElement("strong");name.textContent=p.name;
   const meta=document.createElement("small");meta.textContent=p.brand+" · "+(p.format||"Формат уточняется");
@@ -203,11 +203,11 @@ function suggestWhileBrowsing(){
  if(!list.length){hint.hidden=false;hint.textContent="По этому запросу ничего не найдено. Попробуйте другой оттенок или название.";return}
  const seen=priorOffers(target),fresh=list.filter(p=>!seen.has(productKey(p)));
  if(!fresh.length){hint.hidden=false;hint.textContent="Мария: эти позиции мы уже смотрели. Можно вернуться к ним или изменить фильтр.";return}
- const photographed=fresh.filter(p=>p.surface_photo);
+ const photographed=fresh.filter(p=>p.surface_photo&&!p.surface_photo_approximate);
  const actual=variedProducts(photographed.length>=2?photographed:fresh,target,2);
  const key=JSON.stringify([$("catalogSearch").value,$("brandSelect").value,target,actual.map(productKey)]);
  const names=actual.map(p=>p.name+" ("+(p.format||"формат уточняется")+")").join("; ");
- const text="Мария: "+(actual.every(p=>p.surface_photo)?"Предлагаю сравнить по проверенным фото: ":"Предлагаю посмотреть позиции; не все фото поверхности подтверждены: ")+names+". Что примерим "+surfaceAction(target)+"?";
+ const text="Мария: "+(actual.every(p=>p.surface_photo&&!p.surface_photo_approximate)?"Предлагаю сравнить по проверенным фото: ":"Предлагаю посмотреть позиции; не все фото поверхности подтверждены: ")+names+". Что примерим "+surfaceAction(target)+"?";
  hint.hidden=false;hint.textContent=text;
  if(key===lastBrowseHintKey)return;
  browseHintTimer=setTimeout(()=>{
@@ -244,7 +244,7 @@ function selectTile(p,surface){
  switchSurface(surface);if($("designerTarget"))$("designerTarget").value=surface;syncDesignerControls();switchTo("roomSection");
  calculate();
  const next=state.selected.floor&&state.selected.wall?"Пол и стены выбраны. Рассчитать, сколько понадобится плитки?":surface==="floor"?"Пол уже выбран. Показать подходящие варианты для стен?":"Стены уже выбраны. Подобрать варианты для пола?";
- reply("Выбрала "+p.brand+" «"+p.name+"» для "+(surface==="floor"?"пола":"стен")+". "+(p.surface_photo?"Применяю отдельную фотографию поверхности из галереи товара.":"Фотография поверхности пока не подтверждена: интерьерное фото не накладываю.")+" "+next,false);
+ reply("Выбрала "+p.brand+" «"+p.name+"» для "+(surface==="floor"?"пола":"стен")+". "+(p.surface_photo_approximate?"Использую ориентировочный фрагмент фотографии с исправленной перспективой; точный рисунок заводского лица не подтверждён.":p.surface_photo?"Применяю отдельную фотографию поверхности из галереи товара.":"Фотография поверхности пока не подтверждена: интерьерное фото не накладываю.")+" "+next,false);
  refreshSalesNudge();
  speak("Выбрала "+spokenProductSize(p)+" для "+(surface==="floor"?"пола":"стен")+". "+next)
 }
@@ -256,7 +256,7 @@ function ensureRoomRenderer(){
  if(window.OmniRoomRenderer){roomRenderer=window.OmniRoomRenderer;return Promise.resolve(roomRenderer);}
  if(rendererPromise)return rendererPromise;
  rendererPromise=new Promise(resolve=>{
-  const script=document.createElement("script");script.src="room-renderer.js?v=20261230-faces-r6";script.async=true;
+  const script=document.createElement("script");script.src="room-renderer.js?v=20261230-faces-r7";script.async=true;
   let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);roomRenderer=window.OmniRoomRenderer||null;if(!roomRenderer)rendererPromise=null;resolve(roomRenderer)};
   const timer=setTimeout(finish,12000);script.onload=finish;script.onerror=finish;document.head.append(script);
  });
@@ -300,7 +300,7 @@ function recommendDesigner(type){
  if($("designerLayout"))$("designerLayout").open=true;
  syncDesignerControls();switchTo("roomSection");drawRoom();
  const explanation=ratio>=3?"Для вытянутого формата предлагаю смещение на треть длины: рисунок швов будет менее монотонным.":ratio<1.4?"Для квадратного формата выбрала прямую сетку — она сохраняет правильные пропорции и спокойный ритм.":"Для крупного прямоугольного формата начнём с прямой укладки — меньше дробности. Смещение на треть можно посмотреть отдельным вариантом.";
- reply("Для "+(type==="floor"?"пола":"стен")+" оставила именно "+p.brand+" «"+p.name+"». "+explanation+(p.surface_photo||state.textures[type]?" Направление исходной фактуры сохраняю; это дизайнерский эскиз, не новые заводские лица.":" Точной фотографии фактуры пока нет. Покажу нейтральную схему расположения плиток, а не цвет или рисунок артикула.")+" Допустимость укладки, смещения и размер шва уточним по образцу.")
+ reply("Для "+(type==="floor"?"пола":"стен")+" оставила именно "+p.brand+" «"+p.name+"». "+explanation+(p.surface_photo_approximate&&!state.textures[type]?" Используется только ориентировочная фотография с исправленной перспективой; заводское лицо не подтверждено.":p.surface_photo||state.textures[type]?" Направление исходной фактуры сохраняю; это дизайнерский эскиз, не новые заводские лица.":" Точной фотографии фактуры пока нет. Покажу нейтральную схему расположения плиток, а не цвет или рисунок артикула.")+" Допустимость укладки, смещения и размер шва уточним по образцу.")
 }
 $("designerRecommend")?.addEventListener("click",()=>recommendDesigner($("designerTarget").value));
 function designerChanged(){
@@ -356,10 +356,10 @@ async function drawRoom(){
  if(!scene){previewMessage("Не удалось открыть фото комнаты. Выберите комнату ещё раз или загрузите свою фотографию.");return;}
  if(!engine){previewMessage("Плитка выбрана, но модуль примерки не загрузился. Обновите приложение или повторите выбор комнаты.");return;}
  const geometry=state.sceneSrc==="custom"?manualGeometry:engine.preset(state.sceneSrc);
- const layer=(type,image)=>({image,format:parseFormat(state.selected[type]),sku:state.selected[type]?productKey(state.selected[type]):type,faces:[],layout:state.designLayouts[type]});
+ const layer=(type,image)=>({image,format:parseFormat(state.selected[type]),sku:state.selected[type]?productKey(state.selected[type]):type,faces:[],layout:state.designLayouts[type],approximate:Boolean(state.selected[type]?.surface_photo_approximate&&!state.textures[type])});
  const layers={floor:layer("floor",floor),wall:layer("wall",wall)};
  for(const type of ["floor","wall"]){const l=layers[type],p=state.selected[type];if(!l.image&&p&&!p.surface_photo&&!state.textures[type]&&l.format&&l.layout){const c=document.createElement("canvas");c.width=64;c.height=64;const g=c.getContext("2d");g.fillStyle="#b8b8b8";g.fillRect(0,0,64,64);l.image=c;l.schematic=true;}}
- const schemaSurfaces=["floor","wall"].filter(t=>layers[t].schematic&&geometry?.[t]?.length);if($("schematicNotice")){$("schematicNotice").hidden=!schemaSurfaces.length;$("schematicNotice").textContent="Схема раскладки — точная фактура отсутствует ("+schemaSurfaces.map(t=>t==="floor"?"пол":"стены").join(", ")+"). Нейтральный фон не является цветом плитки."}
+ const schemaSurfaces=["floor","wall"].filter(t=>layers[t].schematic&&geometry?.[t]?.length),approxSurfaces=["floor","wall"].filter(t=>layers[t].approximate&&layers[t].image&&geometry?.[t]?.length);if($("schematicNotice")){const notices=[];if(schemaSurfaces.length)notices.push("Схема раскладки — точная фактура отсутствует ("+schemaSurfaces.map(t=>t==="floor"?"пол":"стены").join(", ")+"). Нейтральный фон не является цветом плитки.");if(approxSurfaces.length)notices.push("Ориентировочная фотография — перспектива исправлена ("+approxSurfaces.map(t=>t==="floor"?"пол":"стены").join(", ")+"). Цвет и точное заводское лицо не подтверждены.");$("schematicNotice").hidden=!notices.length;$("schematicNotice").textContent=notices.join(" ")}
  if(engine.loadVerifiedFaces){
   await Promise.all(["floor","wall"].map(async type=>{
    const p=state.selected[type];
@@ -381,7 +381,7 @@ async function drawRoom(){
  if(failed)previewMessage("Не удалось применить фактуру: исходное фото сохранено. Можно повторить выбор.");
  else if(missing.length)previewMessage("Плитка выбрана, но фото фактуры не загрузилось или не подтверждено: "+missing.join(" · ")+". Исходное фото сохранено.");
  else if(state.sceneSrc==="custom"&&!manualGeometry.floor.length&&!manualGeometry.wall.length)previewMessage("Фото открыто. Отметьте четыре угла поверхности перед нанесением плитки.");
- else {syncDesignerControls();const count=["floor","wall"].filter(t=>layers[t].image&&geometry?.[t]?.length).map(t=>{if(layers[t].schematic)return (t==="floor"?"Пол":"Стены")+": схема раскладки, 0 подтверждённых лиц";const n=faceUsage?.[t]?.available||1,u=faceUsage?.[t]?.used||1;return (t==="floor"?"Пол":"Стены")+": "+(n>1?"проверено лиц — "+n+", в кадре — "+u :"1 фото фактуры; повтор рисунка")+(faceUsage?.[t]?.layout?" · дизайнерская раскладка":"")+(faceUsage?.[t]?.sourceAlignment?.rotated?" · фото согласовано с форматом":"")+(faceUsage?.[t]?.sourceAlignment?.cropped?" · пропорционально кадрировано":"")});previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Примерка готова."+(count.length?" "+count.join(" · ")+".":""):"Фото комнаты открыто. Выберите плитку.");state.faceUsage=faceUsage;if(selected.length&&((floor&&geometry?.floor?.length)||(wall&&geometry?.wall?.length)))salesEvent("visualization_completed")}
+ else {syncDesignerControls();const count=["floor","wall"].filter(t=>layers[t].image&&geometry?.[t]?.length).map(t=>{if(layers[t].schematic)return (t==="floor"?"Пол":"Стены")+": схема раскладки, 0 подтверждённых лиц";if(layers[t].approximate)return (t==="floor"?"Пол":"Стены")+": ориентировочная фотография с исправленной перспективой; 0 подтверждённых заводских лиц";const n=faceUsage?.[t]?.available||1,u=faceUsage?.[t]?.used||1;return (t==="floor"?"Пол":"Стены")+": "+(n>1?"проверено лиц — "+n+", в кадре — "+u :"1 фото фактуры; повтор рисунка")+(faceUsage?.[t]?.layout?" · дизайнерская раскладка":"")+(faceUsage?.[t]?.sourceAlignment?.rotated?" · фото согласовано с форматом":"")+(faceUsage?.[t]?.sourceAlignment?.cropped?" · пропорционально кадрировано":"")});previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Примерка готова."+(count.length?" "+count.join(" · ")+".":""):"Фото комнаты открыто. Выберите плитку.");state.faceUsage=faceUsage;if(selected.length&&((floor&&geometry?.floor?.length)||(wall&&geometry?.wall?.length)))salesEvent("visualization_completed")}
 }
 function startCalibration(kind,type){
  if(state.sceneSrc!=="custom")return;
@@ -651,7 +651,7 @@ function variedProducts(pool,target,limit=5){
 }
 function recommended(p={},excluded=new Set(),target=null){return variedProducts(eligibleProducts(p,excluded),target,5)}
 function starterProducts(pref={},excluded=new Set(),target=null){
- const pool=eligibleProducts(pref,excluded),photo=pool.filter(x=>x.surface_photo&&parseFormat(x));
+ const pool=eligibleProducts(pref,excluded),photo=pool.filter(x=>x.surface_photo&&!x.surface_photo_approximate&&parseFormat(x));
  // For a floor, the matt designation is only a visual preference. If a
  // photographed candidate has contradictory finish metadata, say so in text.
  return variedProducts(photo.length>=3?photo:pool,target,3)
@@ -670,7 +670,7 @@ function recommendationContext(target,pref,starter=false,items=[]){
 }
 function recommendationReason(p,target){
  const evidence=finishEvidence(p),format=parseFormat(p),reasons=[];
- if(p.surface_photo)reasons.push("есть отдельное фото фактуры для сравнения; число лиц проверю при примерке");else reasons.push("фото самой поверхности пока не подтверждено");
+ if(p.surface_photo_approximate)reasons.push("ориентировочная фотография с исправленной перспективой; точное лицо не подтверждено");else if(p.surface_photo)reasons.push("есть отдельное фото фактуры для сравнения; число лиц проверю при примерке");else reasons.push("фото самой поверхности пока не подтверждено");
  if(evidence.conflict)reasons.push("обозначение matt расходится с данными поверхности");
  else if(evidence.matte)reasons.push("матовое обозначение");
  else if(evidence.polished)reasons.push("полированная поверхность по каталогу");
@@ -699,7 +699,7 @@ function showRecommendations(items,intro,target=null,pref={},options={}){
  const size=pref.format&&state.shortlist[0].format?"Формат — "+state.shortlist[0].format+". ":"";
  const caveat=target==="floor"?(state.roomName==="ванной"?"Пригодность для мокрого пола уточним. ":"Пригодность для пола ещё нужно проверить. "):"";
  const question=target?"Какой "+(count===1?"вариант":"из вариантов")+" примерим "+surfaceAction(target)+"?":"С чего начнём: с пола или стен?";
- const visualEvidence=state.shortlist.slice(0,2).every(p=>p.surface_photo)?"У первых вариантов есть фото фактуры. ":"";
+ const visualEvidence=state.shortlist.slice(0,2).every(p=>p.surface_photo&&!p.surface_photo_approximate)?"У первых вариантов есть фото фактуры. ":"";
  const spoken=greeting+firstSentence+colours+size+visualEvidence+caveat+question;
  state.catalogFocus=state.shortlist.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();switchTo("catalogSection");showMariaQuickOffer(state.shortlist);
  // A new meaningful offer gets exactly one reuse of the owner-approved muted
@@ -795,7 +795,7 @@ const spokenFact=(p,k)=>{
  if(k==="format")return p.format||"формат не указан";
  if(k==="surface")return p.surface||"тип поверхности не указан";
  if(k==="pack")return Number.isInteger(Number(p.pack_pieces))&&Number(p.pack_pieces)>0?p.pack_pieces+" шт. в упаковке":"фасовка не указана";
- if(k==="photo")return p.surface_photo?"есть подтверждённое отдельное фото поверхности":"подтверждённого фото поверхности нет";
+ if(k==="photo")return p.surface_photo_approximate?"есть только ориентировочный фрагмент фото с исправленной перспективой; точное заводское лицо не подтверждено":p.surface_photo?"есть подтверждённое отдельное фото поверхности":"подтверждённого фото поверхности нет";
  return "";
 };
 function consultationField(q,raw){
@@ -1563,7 +1563,7 @@ async function init(){
   const map=tileInfo?.products||{};
   const review=await fetch("data/tile-gallery-reviewed.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null);
   const approved=new Set(review?.approved||[]);
-  for(const p of all){const key=productKey(p),entry=map[key];if(approved.has(key)&&entry?.status==="gallery_surface_candidate"&&/^assets\/tile-surfaces\/[a-f0-9]{16}\.jpg$/.test(entry.path)){p.surface_photo=entry.path;state.tileSurfaceStatus[key]=entry}}
+  for(const p of all){const key=productKey(p),entry=map[key];if(approved.has(key)&&entry?.status==="gallery_surface_candidate"&&/^assets\/tile-surfaces\/[a-f0-9]{16}\.(?:jpg|png)$/.test(entry.path)){p.surface_photo=entry.path;p.surface_photo_approximate=entry.source_kind==="showroom_slab_rectified";state.tileSurfaceStatus[key]=entry}}
   state.products=all;
   if(pendingShowroomContext){const ctx=pendingShowroomContext;pendingShowroomContext=null;importShowroomSelection(ctx)}
   $("catalogCountTop").textContent=all.length+" коллекций и артикулов";refreshSalesNudge();

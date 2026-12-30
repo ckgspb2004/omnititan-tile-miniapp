@@ -16,10 +16,7 @@
     "AGE ART Slim|Como Greige D02",
     "AGE ART Slim|Garapa Black PN09",
     "AGE ART Slim|Grigio PN03",
-    "AGE ART Slim|MN25",
-    "AGE ART Slim|MR10",
     "AGE ART Slim|MR11",
-    "AGE ART Slim|MR12",
     "AGE ART Slim|Onyx Beige PST3",
     "AGE ART Slim|Onyx Light PST62",
     "AGE ART Slim|PN23",
@@ -151,7 +148,10 @@
     "AXIMA|Керамическая плитка Вегас розовая",
     "AXIMA|Керамическая плитка Вегас серая",
     "AXIMA|Керамическая плитка Вегас синяя",
-    "AXIMA|Керамическая плитка Вегас шампань"
+    "AXIMA|Керамическая плитка Вегас шампань",
+    "AGE ART Slim|Volcanics TY4 texture matt",
+    "AGE ART Slim|Volcanics TY5 texture matt",
+    "AGE ART|AA157003DS"
   ],
   "rejected": [
     "AGE ART Slim|Alabastri Light rey PR21",
@@ -232,5 +232,22 @@
     "AXIMA|Brooklyn белый",
     "AXIMA|Manchester",
     "AXIMA|Portland"
-  ]
+  ],
+  "r7_revision": {
+    "date": "2026-12-30",
+    "new_exact_photos": [
+      "AGE ART Slim|Volcanics TY4 texture matt",
+      "AGE ART Slim|Volcanics TY5 texture matt",
+      "AGE ART|AA157003DS"
+    ],
+    "withdrawn_from_preview": [
+      "AGE ART Slim|MN25",
+      "AGE ART Slim|MR10",
+      "AGE ART Slim|MR12"
+    ],
+    "approximate_photo": [
+      "AGE ART Slim|MR11"
+    ],
+    "notes": "Prior review records retained; active approved list governs preview."
+  }
 }
