@@ -102,3 +102,13 @@
 #mariaWalkOverlay.is-keyboard #mariaIntroVideo,#mariaWalkOverlay.is-keyboard #mariaRecordedFrames,#mariaWalkOverlay.is-keyboard #mariaNativeRecordedAnimation{height:calc(100% - 42px)!important;max-height:calc(100% - 42px)!important;border-radius:6px}
 #mariaWalkOverlay.is-keyboard #mariaWalkProgress{font-size:9px;min-height:10px}
 #mariaWalkOverlay.is-keyboard-tiny{visibility:hidden!important;pointer-events:none!important}
+
+/* Mobile: keep the approved portrait in layout, never resized by live speech/keyboard.
+   Width-dependent only (not visual viewport height); pinch zoom remains enabled. */
+@media(max-width:790px){
+ .portrait-stage,.portrait-stage.show-full{height:clamp(150px,70vw,370px);min-height:0;max-height:none;}
+ input,select,textarea,.chat-composer input,.search-bar input,.search-bar select,.dimensions input,.quote-section textarea{font-size:16px!important;}
+ #mariaHeadVoice,#retryVoice,#sendQuestion,#microphone,#portraitMode{min-height:44px;}
+ #mariaTalkTop #retryVoice{display:block;width:100%;border:1px solid #5a8fb2;border-radius:10px;background:#173c5a;color:white;font-size:16px;font-weight:600;}
+ #mariaTalkTop #retryVoice[hidden]{display:none!important;}
+}
