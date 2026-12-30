@@ -1,0 +1,73 @@
+name: Maria Russian speech text targeted QA
+on:
+  push:
+    branches: [maria-speech-text-naturalization-20261231]
+    paths: [".github/workflows/maria-speech-text-qa.yml"]
+permissions:
+  contents: read
+jobs:
+  speech:
+    if: github.ref == 'refs/heads/maria-speech-text-naturalization-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Exact normalization and idempotence
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict'),fs=require('node:fs'),api=require('./maria-speech-text.js');
+          const s=fs.readFileSync('maria.js','utf8'),a=s.indexOf('function russianTileNumber'),b=s.indexOf('function spokenProductName');
+          const prepare=new Function("window",s.slice(a,b)+";return prepareTileSpeech;")({MariaSpeechText:api});
+          const fixtures=[["По текущим данным: пол 12,00 м²; 37 шт.; 4 уп. Запас 10%.","По текущим данным: пол двенадцать квадратных метров. Тридцать семь штук. Четыре упаковки. Запас десять процентов."],["Текущие площади калькулятора: пол 1,00 м², стены 22,50 м²; запас 5%.","Текущие площади калькулятора: пол один квадратный метр, стены двадцать две целых пять десятых квадратного метра. Запас пять процентов."],["Размеры 4 × 3 м, высота 2,5 м.","Размеры четыре на три метра, высота две целых пять десятых метра."],["Формат 1200×600×11 мм, площадь 8,64 м².","Формат тысяча двести на шестьсот миллиметров, толщиной одиннадцать миллиметров, площадь восемь целых шестьдесят четыре сотых квадратного метра."],["В каталоге AXIMA, AGE ART, AGE ART Slim и BOBO.","В каталоге Аксима, Айджард, Айджард Слим и Бобо."],["1. AGE ART Carrara AA60902P: 1200 × 600 мм.\n2. AXIMA Livorno: 600 × 600 мм.","Первый вариант. Айджард Каррара AA60902P: тысяча двести на шестьсот миллиметров. Второй вариант. Аксима Ливорно: шестьсот на шестьсот миллиметров."],["Цена 1 250,50 ₽ с НДС. Подготовить КП?","Цена одна тысяча двести пятьдесят рублей пятьдесят копеек с эн дэ эс. Подготовить коммерческое предложение?"],["1 шт., 2 шт., 5 шт. 11 уп., 21 уп., 22 уп.","Одна штука, две штуки, пять штук. Одиннадцать упаковок, двадцать одна упаковка, двадцать две упаковки."],["Пол 0,25 м², стены 0,125 м².","Пол ноль целых двадцать пять сотых квадратного метра, стены ноль целых сто двадцать пять тысячных квадратного метра."],["Дата 27.12.2026. Артикул AA120101T; ID 849.","Дата 27.12.2026. Артикул AA120101T. ID 849."],["AA120101T, размер 1200×600 мм.","AA120101T, размер тысяча двести на шестьсот миллиметров."],["Объём 3 м³, рез 10 пог. м.","Объём три кубических метра, рез десять погонных метров."],["Позиция AXIMAX и номер 123456.","Позиция AXIMAX и номер 123456."],["21 м², 22 м², 11 м², 101 м²","Двадцать один квадратный метр, двадцать два квадратных метра, одиннадцать квадратных метров, сто один квадратный метр"],["0,01 м² и 2,001 м²","Ноль целых одна сотая квадратного метра и две целых одна тысячная квадратного метра"],["Сумма 1 000 ₽, 2 000 ₽, 25 000 ₽.","Сумма одна тысяча рублей, две тысячи рублей, двадцать пять тысяч рублей."],["Рез 2 пог. м, толщина 10 мм.","Рез два погонных метра, толщина десять миллиметров."],["AA12345P; SKU B1200X600.","AA12345P. SKU B1200X600."],["Пол 8 кв. м; стена 10 м2.","Пол восемь квадратных метров. Стена десять квадратных метров."],["12,0%, 21%, 2,5%","Двенадцать процентов, двадцать один процент, две целых пять десятых процента"],["НДС. КП.","Эн дэ эс. Коммерческое предложение."],["1 500 × 750 мм","Тысяча пятьсот на семьсот пятьдесят миллиметров"]];
+          for(const [x,y] of fixtures){assert.equal(prepare(x),y,x);assert.equal(prepare(y),y,'idempotent '+x)}
+          for(const x of ["1200 × 600 ₽","1200 x 600 м²","3 × 4 ₽","2 × 3 мм","SKU 1200 × 600 шт.","От -5 м²","От 10–20 м²"])assert.equal(api.normalize(x),x);
+          const long=("Это предварительный расчёт материала по подтверждённым исходным размерам. ").repeat(15)+"Хотите уточнить размеры комнаты?";
+          const q=api.limit(long,500);assert(q.length<=500&&q.endsWith("Хотите уточнить размеры комнаты?"));assert(!q.includes("комнаты? Это"));
+          console.log("SPEECH_TEXT_EXACT_PASS",fixtures.length*2+7+2);
+          JS
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+      - name: Actual existing local voice of normalized calculator reply
+        run: |
+          node <<'JS'
+          const {chromium,webkit}=require('playwright'),base='http://127.0.0.1:8765/';
+          function check(v,s){if(!v)throw Error(s)}
+          async function test(engine,label){
+            const b=await engine.launch({headless:true});
+            try{
+              const c=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+              let external=0,posts=0;
+              await c.route('**/*',r=>{const q=r.request();if(!q.url().startsWith(base)){external++;return r.abort()}if(q.method()!=='GET'){posts++;return r.abort()}return r.continue()});
+              const p=await c.newPage();
+              await p.goto(base+'maria.html',{waitUntil:'domcontentloaded'});
+              await p.waitForFunction(()=>window.mariaApp?.state?.products?.length===187&&window.MariaSpeechText,null,{timeout:30000});
+              await p.evaluate(()=>{window.mariaApp.switchTo('catalogSection');window.mariaApp.state.voiceEnabled=false;window.mariaApp.state.voiceOptedOut=true});
+              await p.locator('#chooseFloor').click();
+              if(!await p.locator('#catalogSearch').isVisible())await p.locator('#buyerFilterToggle').click();
+              await p.locator('#catalogSearch').fill('Livorno');
+              await p.locator('#products .tile-card button').first().click();
+              check(await p.evaluate(()=>window.mariaApp.state.selected.floor?.name==='Livorno'),'FLOOR_SELECTION');
+              // Test-only opt-in to avoid repeating unrelated audio greeting. The actual
+              // buyer's click on Send unlocks audio and runs ordinary existing dialogue.
+              await p.evaluate(()=>{window.mariaApp.state.voiceEnabled=true;window.mariaApp.state.voiceOptedOut=false});
+              await p.locator('#chatQuestion').fill('Сколько плитки нужно на пол?');
+              await p.locator('#sendQuestion').click();
+              await p.waitForFunction(()=>window.mariaApp.state.lastSpeech?.includes('квадратных метров'),null,{timeout:10000});
+              const t=await p.evaluate(()=>({written:window.mariaApp.state.lastReply,spoken:window.mariaApp.state.lastSpeech,selected:window.mariaApp.state.selected.floor?.name,wall:window.mariaApp.state.selected.wall}));
+              check(t.written.includes('12,00 м²')&&t.written.includes('37 шт.')&&t.written.includes('10 уп'),'WRITTEN_QUANTITY_CHANGED');
+              check(t.spoken.includes('двенадцать квадратных метров')&&t.spoken.includes('тридцать семь штук')&&t.spoken.includes('десять упаковок')&&!t.spoken.includes('м²')&&!t.spoken.includes('шт.'),'SPEECH_NOT_NORMALIZED');
+              check(t.selected==='Livorno'&&t.wall===null,'SELECTION_CHANGED');
+              await p.waitForFunction(()=>window.mariaAudioPlaybackDiagnostics?.status==='playing'&&window.mariaAudioPlaybackDiagnostics.engine==='tiny-voca-ru',null,{timeout:100000});
+              const d=await p.evaluate(()=>({local:window.mariaLocalVoiceDiagnostics,audio:window.mariaAudioPlaybackDiagnostics,spoken:window.mariaApp.state.activeSpeechText}));
+              check(d.local?.samples>1000&&d.local?.peak>0.001&&d.audio.samples>1000&&d.spoken===t.spoken,'NO_REAL_NORMALIZED_PCM');
+              check(external===0&&posts===0,'EXTERNAL_TTS_ATTEMPT');
+              console.log('ACTUAL_NORMALIZED_QUANTITY_PCM_PASS',label,JSON.stringify({written:t.written,spoken:t.spoken,engine:d.audio.engine,samples:d.local.samples,rate:d.local.sampleRate,peak:d.local.peak}));
+              await p.evaluate(()=>window.mariaApp.stopSpeech());await c.close();
+            }finally{await b.close()}
+          }
+          (async()=>{await test(chromium,'CHROMIUM');await test(webkit,'WEBKIT');console.log('SPEECH_TEXT_ACTUAL_QA_PASS')})().catch(e=>{console.error('SPEECH_TEXT_QA_FAIL',e.message);process.exit(1)});
+          JS
