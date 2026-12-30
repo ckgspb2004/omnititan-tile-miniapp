@@ -1,0 +1,36 @@
+name: Read-only exact official G2P availability
+on:
+  push:
+    branches: [maria-pico-official-g2p-preflight-20261231]
+    paths: [".github/workflows/maria-pico-official-g2p-preflight.yml"]
+permissions:
+  contents: read
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/maria-pico-official-g2p-preflight-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Only official public package metadata and preinstalled compiler
+        run: |
+          python3 - <<'PY'
+          import urllib.request,urllib.error,json,shutil,subprocess
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k):return None
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+          for name,version in [("@kittentts%2fespeak-ng","1.0.0"),("@kittentts%2freact-native","2.0.0")]:
+              try:
+                  with op.open("https://registry.npmjs.org/"+name+"/"+version,timeout=12) as r:
+                      b=r.read(512000)
+                  d=json.loads(b); ds=d.get("dist",{})
+                  print("PICO_PACKAGE_META",name,version,d.get("version"),d.get("license"),ds.get("unpackedSize"),ds.get("integrity"),flush=True)
+              except urllib.error.HTTPError as e:
+                  print("PICO_PACKAGE_STATUS",name,version,e.code,flush=True)
+                  if e.code in (403,429):break
+          for command in ("emcc","espeak-ng","tsc","node","npm"):
+              p=shutil.which(command)
+              print("PICO_PREINSTALLED",command,bool(p),flush=True)
+              if p and command in ("emcc","espeak-ng"):
+                  r=subprocess.run([p,"--version"],capture_output=True,text=True,timeout=8)
+                  print("PICO_PREINSTALLED_VERSION",command,(r.stdout or r.stderr).splitlines()[0][:120],flush=True)
+          PY
