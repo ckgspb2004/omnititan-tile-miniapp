@@ -835,6 +835,46 @@ function budgetReply(q,raw,surface){
  }
  return false
 }
+// Grounded seller advice for a natural follow-up about an already visible shortlist.
+// This is a deterministic catalogue fallback, not an external model or product action.
+function shortlistAdvice(q,raw,surface,target){
+ if(dlg.awaiting!=="choice"||dlg.consultation?.kind!=="shortlist"||!state.shortlist?.length)return false;
+ const request=/^(?:(?:а|ну|так)\s+)*(?:что(?: бы ты| ты| вы)? (?:посоветовал[а-я]*|посоветуешь|порекомендуешь|порекомендуете|выбрала|выбрал|выбрали)|что (?:лучше|выбрать|взять)|ка(?:кой|кая|кое|кую) (?:из (?:них|этих вариантов|показанных вариантов) )?(?:вариант |плитку |коллекцию )?(?:лучше|взять|выбрать|посоветуешь|порекомендуешь)|ка(?:кой|кая|кое|кую) (?:вариант |плитку |коллекцию )?(?:(?:ты|вы) )?(?:бы )?(?:(?:ты|вы) )?выбрал[а-я]*|что бы (?:ты|вы) (?:взял[а-я]*|выбрал[а-я]*))(?: |$)/.test(q);
+ if(!request||/сравн|друг[а-я]*|цен[ауые]|стоим|налич|достав|дороже|дешевле|противоскольж|безопас|(?:^| )r(?:9|10|11|12)(?: |$)/.test(q))return false;
+ if(Object.keys(preferences(q,raw)).length||consultationOrdinals(q).length||explicitConsultationProducts(q).length)return false;
+ // A request for another surface must return to the normal separate-surface route,
+ // never apply or recommend the old wall shortlist for the floor (or vice versa).
+ const where=dlg.shortlistSurface||null;
+ if(surface&&(surface==="both"||where!==surface))return false;
+ if(target&&where&&target!==where)return false;
+ const pref=dlg.consultation.pref||{},items=state.shortlist;
+ const ranked=items.map((p,i)=>{
+  const f=finishEvidence(p),fmt=parseFormat(p),exact=Boolean(p.surface_photo&&!p.surface_photo_approximate);
+  const actualMatte=!f.conflict&&/матов/.test(norm(p.surface));
+  const actualPolished=!f.conflict&&f.polished;
+  const desired=pref.finish==="matte"||pref.finish==="nonGlossy"?actualMatte:pref.finish==="polished"?actualPolished:false;
+  const score=(exact?8:p.surface_photo_approximate?1:0)+(desired?4:0)+(where==="floor"&&actualMatte?2:0)+(fmt?1:0);
+  return {p,i,score,exact,fmt,actualMatte,actualPolished,desired};
+ }).sort((a,b)=>b.score-a.score||a.i-b.i);
+ const {p,i,exact,fmt,actualMatte,actualPolished,desired}=ranked[0];
+ const reasons=[];
+ if(exact)reasons.push("есть подтверждённое фото самой плитки, поэтому можно сразу сравнить рисунок в комнате");
+ else if(p.surface_photo_approximate)reasons.push("есть ориентировочное фото, но цвет и фактура в нём могут отличаться");
+ else reasons.push("точное фото фактуры не подтверждено, поэтому примерка будет схематичной");
+ if(actualMatte&&(where==="floor"||desired))reasons.push("в каталоге указана матовая поверхность");
+ else if(actualPolished&&desired)reasons.push("в каталоге указана полированная поверхность, как вы просили");
+ if(fmt&&pref.format)reasons.push("формат соответствует заданному размеру");
+ const reason=reasons.join("; ");
+ const caveat=where==="floor"?" Для пола техническую пригодность, особенно во влажной зоне, нужно подтвердить отдельно.":"";
+ const ordinalWords=["первого","второго","третьего","четвёртого","пятого"];
+ const first="Для первой примерки я бы начала с ";
+ const action="Примерим этот вариант или сравним с другим номером?";
+ // Preserve visible order, consultation context and selection. Merely advising
+ // does not select a product, create a quote, or send an external request.
+ reply(first+"варианта №"+(i+1)+": "+productLabel(p)+". Здесь "+reason+"."+caveat+" "+action,false);
+ speak(first+(ordinalWords[i]||("варианта номер "+(i+1)))+" варианта. Здесь "+reason+"."+caveat+" "+action);
+ return true
+}
 function consultationAnswer(q,raw,surface,target){
  // Respect an explicit selection or a fresh material request; read-only inquiry
  // phrases do not become a click, quantity change, quote, or external action.
@@ -957,6 +997,7 @@ function handleQuestion(raw){
  const correction=q.match(/(?:^| )не .+? а (.+)$/),fq=correction?correction[1]:q;
  const pref=preferences(fq,raw),specificPref=Object.keys(pref).some(k=>k!=="brand");
  const clearBrand=/любой бренд|бренд неважен|без ограничени[а-я]*.*бренд/.test(q),clearFormat=/любой формат|формат неважен|без ограничени[а-я]*.*формат/.test(q),clearTone=/любой цвет|любой оттенок|цвет неважен|оттенок неважен/.test(q),relax=clearBrand||clearFormat||clearTone;
+ if(!newRoom&&shortlistAdvice(q,raw,surface,target)){dlg.nextAction=savedNext;return;}
  if(consultationAnswer(q,raw,surface,target)){if(dlg.consultation?.kind!=="shortlist"||dlg.consultation===beforeConsultation)dlg.nextAction??=savedNext;return;}
  const changes=applySpokenDimensions(raw,surface);if(changes.needsAreaSurface){dlg.awaiting="dimensions";reply("Уточните, эта площадь относится к полу или стенам? Например: «площадь пола 12 м²».");return}
  const prefix=changes.updates.length?"Записала: "+changes.updates.join(", ")+". ":"";
