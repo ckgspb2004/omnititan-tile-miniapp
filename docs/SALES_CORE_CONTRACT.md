@@ -1,6 +1,6 @@
 # Sales pilot contract v1
 ## Separation
-sales-core.js is reusable, browser memory only; accepts tenant and adapter slugs.
+sales-core.js is reusable, browser memory only; accepts tenant and adapter slugs (1–48 lowercase letters, digits, hyphen, starts with letter).
 sales-tile-adapter.js renders the local status from client-observed events and
 Maria's existing tile UI calls its hooks. The core has no catalogue, lead contact,
 room, networking, storage, cookies, or provider dependency. No export by default.
@@ -32,6 +32,6 @@ order. Never accept browser-provided receipt/order, clipboard action, share resu
 opening Telegram, or contact-field completion as receipt. The UI explicitly displays
 unconnected receipt/orders; revenue/conversion/CPA are not measured. This pilot
 does not implement transport or server-side persistence and does not claim owner-only
-authorization for the client-visible diagnostic view.
+authorization for the client-visible diagnostic view. It is hidden by default and revealed only with the explicit QA link query sales_debug=1; this is not authentication.
 
 No actual test contact or external outbound communication.
