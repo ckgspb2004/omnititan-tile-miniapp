@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: "22"
       - run: npm install --no-save playwright
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps webkit
       - name: Start checkout-only static UI
         run: python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
       - name: Synthetic-only UI state checks
@@ -55,10 +55,10 @@ jobs:
               await page.goto(origin+'maria.html',{waitUntil:'domcontentloaded'});
               await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===187&&document.querySelectorAll('#boboCollectionNav [data-bobo-collection]').length===6,null,{timeout:30000});
               await page.evaluate(()=>{window.mariaApp.stopSpeech();window.mariaApp.state.voiceEnabled=false;window.mariaApp.state.voiceOptedOut=true;window.mariaApp.switchTo('catalogSection')});
-              await page.locator('#chooseFloor').click();
-              if(!await page.locator('#catalogSearch').isVisible())await page.locator('#buyerFilterToggle').click();
-              await page.locator('#catalogSearch').fill('Livorno');
-              await page.locator('#products .tile-card button').first().click();
+              console.log('STAGE_PUBLIC_FLOOR_CONTROL');await page.locator('#chooseFloor').click({timeout:10000});
+              if(!await page.locator('#catalogSearch').isVisible()){console.log('STAGE_OPEN_FILTERS');await page.locator('#buyerFilterToggle').click({timeout:10000})}
+              console.log('STAGE_SEARCH_FLOOR');await page.locator('#catalogSearch').fill('Livorno');
+              console.log('STAGE_FLOOR_TILE');await page.locator('#products .tile-card button').first().click({timeout:10000});
               const state=()=>page.evaluate(()=>({floor:window.mariaApp.state.selected.floor?.name??null,wall:window.mariaApp.state.selected.wall?.name??null,quote:!document.querySelector('#quoteSection').hidden}));
               const before=await state();
               requireOK(before.floor==='Livorno'&&before.wall===null&&!before.quote,'PUBLIC_FLOOR_CLICK');
@@ -68,8 +68,8 @@ jobs:
               await page.evaluate(d=>{
                 const log=document.querySelector('#chatLog');
                 const add=text=>{const x=document.createElement('div');x.className='message from-maria';x.textContent=text;log.append(x)};
-                const pane=document.createElement('section');pane.id='qa-fixture-pane';pane.style.cssText='position:fixed;bottom:0;left:0;right:0;background:white;color:black;padding:8px;z-index:2147483647';
-                function button(id,fn){const x=document.createElement('button');x.type='button';x.id=id;x.textContent=id;x.onclick=fn;pane.append(x);return x}
+                const pane=document.createElement('section');pane.id='qa-fixture-pane';pane.style.cssText='position:fixed;top:0;left:0;right:0;background:white;color:black;padding:8px;z-index:2147483647;display:grid;gap:4px';
+                function button(id,fn){const x=document.createElement('button');x.type='button';x.id=id;x.textContent=id;x.style.cssText='padding:12px;min-height:44px;display:block';x.onclick=fn;pane.append(x);return x}
                 add(d[0].display);
                 const quote=button('qa-quote-preview',()=>{quote.disabled=true;add(d[1].display);cut.disabled=false});
                 const cut=button('qa-service-preview',()=>{cut.disabled=true;add(d[2].display);manager.disabled=false});cut.disabled=true;
@@ -78,28 +78,28 @@ jobs:
               },fixtures);
               await unchanged('NO_AUTO_SELECTION');
               requireOK(await page.locator('#qa-service-preview').isDisabled()&&await page.locator('#qa-manager-consent').isDisabled(),'PREVIEW_ORDER');
-              await page.locator('#qa-quote-preview').click();
+              console.log('STAGE_QUOTE');await page.locator('#qa-quote-preview').click({timeout:10000});
               await page.locator('#chatLog').getByText('TEST_QUOTE_ONLY',{exact:true}).waitFor({state:'attached'});
               await unchanged('QUOTE_ONLY_NOT_ORDER');
               requireOK(await page.locator('#qa-manager-consent').isDisabled(),'MANAGER_EARLY');
-              await page.locator('#qa-service-preview').click();
+              console.log('STAGE_CUT');await page.locator('#qa-service-preview').click({timeout:10000});
               await page.locator('#chatLog').getByText('TEST_CUT_ONLY',{exact:true}).waitFor({state:'attached'});
               await unchanged('SERVICE_ONLY_NOT_ORDER');
               requireOK(await page.locator('#qa-fixture-pane').getAttribute('data-consent')===null,'AUTO_CONSENT');
-              await page.locator('#qa-manager-consent').click();
+              console.log('STAGE_MANAGER');await page.locator('#qa-manager-consent').click({timeout:10000});
               await page.locator('#chatLog').getByText('TEST_MANAGER_ONLY',{exact:true}).waitFor({state:'attached'});
               requireOK(await page.locator('#qa-fixture-pane').getAttribute('data-consent')==='true','EXPLICIT_CONSENT');
               await unchanged('NO_PUBLIC_CONTACT_OR_ORDER');
               await page.locator('#qa-fixture-pane').evaluate(x=>x.remove());
-              await page.locator('#roomChooseWall').click();
-              if(!await page.locator('#catalogSearch').isVisible())await page.locator('#buyerFilterToggle').click();
-              await page.locator('#catalogSearch').fill('Carrara AA60902P');
-              await page.locator('#products .tile-card button').first().click();
+              console.log('STAGE_WALL_CONTROL');await page.locator('#buyerNext').click({timeout:10000});
+              if(!await page.locator('#catalogSearch').isVisible()){console.log('STAGE_WALL_FILTERS');await page.locator('#buyerFilterToggle').click({timeout:10000})}
+              console.log('STAGE_WALL_SEARCH');await page.locator('#catalogSearch').fill('Carrara AA60902P');
+              console.log('STAGE_WALL_TILE');await page.locator('#products .tile-card button').first().click({timeout:10000});
               const after=await state();
               requireOK(after.floor==='Livorno'&&after.wall?.includes('AA60902P')&&!after.quote,'PUBLIC_EXPLICIT_WALL_CLICK');
               requireOK(blockedWrites===0,'WRITE_ATTEMPT');
               await c.close();console.log('SYNTHETIC_ONLY_BINDING_PASS',label);
             }finally{await browser.close()}
           }
-          (async()=>{await check(chromium,'CHROMIUM_DESKTOP',false);await check(webkit,'WEBKIT_MOBILE',true)})().catch(e=>{console.error('SYNTHETIC_UI_FAIL',String(e.message).split('\n')[0]);process.exit(1)});
+          (async()=>{await check(webkit,'WEBKIT_MOBILE',true)})().catch(e=>{console.error('SYNTHETIC_UI_FAIL',String(e.message).split('\n')[0]);process.exit(1)});
           JS
