@@ -1,0 +1,143 @@
+name: Exact SKU multi-face calibrated mobile proof
+on:
+  push:
+    branches: [maria-exact-tile-faces-20261230]
+permissions: {contents: read}
+jobs:
+  actual:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1 pillow
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Actual mobile buyer preview and exact synthetic-only admission
+        run: |
+          mkdir -p proof
+          node --check room-renderer.js
+          node --check maria.js
+          git fetch --depth=1 origin 1a9ba98f323a34fb916c19c94eb7b4798ac7d3f7
+          git show FETCH_HEAD:room-renderer.js >/tmp/old-room-renderer.js
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/face-http.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from PIL import Image,ImageDraw
+          from pathlib import Path
+          import os,json,hashlib,io
+          BASE="http://127.0.0.1:8765"
+          FLOOR="AGE ART Slim|Pure Baby Cream matt C2"
+          WALL="AXIMA|Delhi серый"
+          gallery=json.loads(Path("data/tile-surface-gallery.json").read_text())["products"]
+          synthetic={}
+          # Only test-generated images: deliberately obvious coloured patterns.
+          # Intercepted by browser harness, never in repository or catalogue.
+          for i,color in enumerate([(210,50,50),(50,190,80),(60,80,220)],1):
+            im=Image.new("RGB",(200,100),color);d=ImageDraw.Draw(im);d.rectangle((0,0,24,35),fill=(255,255,255));bio=io.BytesIO();im.save(bio,format="JPEG")
+            synthetic[f"assets/tile-surfaces/{i:016x}.jpg"]=bio.getvalue()
+          def make_row(path,digest,source,product):
+            return {"path":path,"sha256":digest,"source_image":source,"product_source":product,"review":"visual-slab-photo","rights":"approved","orientation":"fixed"}
+          def pack(key,extras):
+            g=gallery[key];primary=g["path"];return {"faces":[make_row(primary,hashlib.sha256(Path(primary).read_bytes()).hexdigest(),g["source_image"],g["product_source"])]+[make_row(path,hashlib.sha256(synthetic[path]).hexdigest(),"https://example.invalid/QA-only-"+path,g["product_source"]) for path in extras]}
+          keys=list(synthetic)
+          manifest={"version":1,"products":{FLOOR:pack(FLOOR,keys[:2]),WALL:pack(WALL,keys[2:])}}
+          old=Path("/tmp/old-room-renderer.js").read_text()
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+            page=c.new_page();external=[];errs=[]
+            page.on("pageerror",lambda e:errs.append(str(e)))
+            def route(r,meta=manifest):
+              url=r.request.url
+              if url.startswith(BASE+"/data/tile-faces-reviewed.json"):
+                r.fulfill(status=200,content_type="application/json",body=json.dumps(meta));return
+              for path,data in synthetic.items():
+                if url.startswith(BASE+"/"+path):
+                  r.fulfill(status=200,content_type="image/jpeg",body=data);return
+              if url.startswith(BASE+"/") or url.startswith(("data:","blob:")):r.continue_()
+              else:external.append(url);r.abort()
+            page.route("**/*",route)
+            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?*")
+            page.wait_for_function("window.mariaApp?.state.products.length===193")
+            page.locator("#buyerBathroom").click()
+            def select(name):
+              if page.locator("#catalogSearch").is_hidden():page.locator("#buyerFilterToggle").click()
+              page.locator("#catalogSearch").fill(name)
+              page.locator("#products article button").first.click()
+            select("Pure Baby Cream matt C2")
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.available===3")
+            assert "пол: проверено лиц — 3" in page.locator("#roomPreviewStatus").text_content().lower()
+            page.locator("#buyerNext").click()
+            select("Delhi серый")
+            page.wait_for_function("window.mariaApp.state.faceUsage?.wall?.available===2&&window.mariaApp.state.faceUsage.floor.available===3")
+            result=page.evaluate("""()=>({usage:window.mariaApp.state.faceUsage,floor:window.mariaApp.state.selected.floor.name,wall:window.mariaApp.state.selected.wall.name})""")
+            assert result["floor"]=="Pure Baby Cream matt C2" and result["wall"]=="Delhi серый",result
+            assert result["usage"]["floor"]["used"]==3 and result["usage"]["wall"]["used"]==2,result
+            page.screenshot(path="proof/maria-synthetic-only.png")
+            print("TEST_FIXTURE_ONLY_ACTUAL_BUYER_MULTI_FACE_PASS",json.dumps(result,ensure_ascii=False))
+            parity=page.evaluate("""async ({old,manifest,FLOOR,WALL})=>{
+              const current=window.OmniRoomRenderer;(0,eval)(old);const baseline=window.OmniRoomRenderer;window.OmniRoomRenderer=current;
+              const all=[...await current.loadVerifiedFaces(FLOOR,manifest.products[FLOOR].faces[0].path)];
+              const wrong=structuredClone(manifest);wrong.products[FLOOR].faces[1].sha256=wrong.products[FLOOR].faces[0].sha256;
+              if(current.approvedFaceRecords(wrong,FLOOR,manifest.products[FLOOR].faces[0].path).length)throw Error("Duplicate content admitted");
+              if(current.approvedFaceRecords(manifest,"WRONG SKU",manifest.products[FLOOR].faces[0].path).length)throw Error("SKU leakage");
+              for(let n=2;n<=32;n++)for(let col=-15;col<15;col++)for(let row=-15;row<15;row++){
+                const i=current.faceIndex(col,row,n,42);
+                if(i===current.faceIndex(col+1,row,n,42)||i===current.faceIndex(col,row+1,n,42))throw Error("Adjacent repeat");
+                if(i<0||i>=n)throw Error("Invalid face");
+              }
+              const create=(w,h)=>{let c=document.createElement("canvas");c.width=w;c.height=h;return c};
+              const flat=create(80,40);flat.getContext("2d").fillStyle="#afa8a2";flat.getContext("2d").fillRect(0,0,80,40);
+              const fmt={a:1200,b:600},checks=[];
+              for(const scenePath of ["assets/demo-bathroom.svg","assets/demo-living.svg"]){
+                const geo=current.preset(scenePath);
+                if(JSON.stringify(geo)!==JSON.stringify(baseline.preset(scenePath)))throw Error("Geometry changed");
+                const scene=await new Promise((resolve,reject)=>{let i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=scenePath});
+                const a=create(448,299),a2=create(448,299),q=create(448,299),q2=create(448,299),one={floor:{image:all[0].image,format:fmt},wall:{image:all[0].image,format:fmt}};
+                baseline.draw(a,scene,one,geo);current.draw(a2,scene,one,geo);
+                if(a.toDataURL()!==a2.toDataURL())throw Error("One-face fallback pixels differ");
+                // Solid identical fixtures prove exact seam and shading geometry
+                // is unchanged when the renderer selects varying face indices.
+                baseline.draw(q,scene,{floor:{image:flat,format:fmt},wall:{image:flat,format:fmt}},geo);
+                const equal={floor:{image:flat,format:fmt,faces:[{image:flat,orientation:"fixed"},{image:flat,orientation:"fixed"}]},wall:{image:flat,format:fmt,faces:[{image:flat,orientation:"fixed"},{image:flat,orientation:"fixed"}]}};
+                current.draw(q2,scene,equal,geo);
+                if(q.toDataURL()!==q2.toDataURL())throw Error("Seam, shading or masks differ");
+                const layers={floor:{image:all[0].image,format:fmt,sku:FLOOR,faces:all}};
+                const multi=create(448,299),repeat=create(448,299),large=create(896,598);
+                const n=current.draw(multi,scene,layers,geo);current.draw(repeat,scene,layers,geo);const bigger=current.draw(large,scene,layers,geo);
+                if(multi.toDataURL()!==repeat.toDataURL())throw Error("Non deterministic draw");
+                if(n.floor.available!==3||bigger.floor.available!==3||n.floor.used!==bigger.floor.used)throw Error("Face counts differ on resize");
+                checks.push({scene:scenePath,oneFaceExact:true,seamsExact:true,stable:true,used:n.floor.used});
+              }
+              return checks;
+            }""",{"old":old,"manifest":manifest,"FLOOR":FLOOR,"WALL":WALL})
+            print("UNCHANGED_ROOMS_SEAMS_SINGLE_FACE_PIXEL_PARITY_PASS",json.dumps(parity))
+            # Separate context proves changed-member hash fails closed; production
+            # uses its existing approved primary, not the synthetic test photos.
+            bad=json.loads(json.dumps(manifest));bad["products"][FLOOR]["faces"][1]["sha256"]="f"*64
+            f=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+            pp=f.new_page();pp.route("**/*",lambda r:route(r,bad))
+            pp.goto(BASE+"/maria.html",wait_until="domcontentloaded");pp.wait_for_function("window.mariaApp?.state.products.length===193")
+            pp.locator("#buyerBathroom").click()
+            pp.locator("#buyerFilterToggle").click();pp.locator("#catalogSearch").fill("Pure Baby Cream matt C2")
+            pp.locator("#products article button").first.click();pp.wait_for_function("window.mariaApp.state.faceUsage?.floor?.available===1")
+            assert "рисунка" in pp.locator("#roomPreviewStatus").text_content()
+            print("BAD_DIGEST_SAFE_ONE_FACE_FALLBACK_PASS")
+            assert not errs,errs
+            print("BLOCKED_NONPROJECT_REQUESTS",len(external))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-only-face-proof-${{ matrix.engine }}
+          path: proof/
