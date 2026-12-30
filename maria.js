@@ -70,24 +70,23 @@ let browseHintTimer=0,lastBrowseHintKey="";
 window.mariaPresenceDiagnostics={enabled:mariaPresenceEnabled,completedCycles:0};
 const mariaWalkHome=$("mariaWalkOverlay")?.parentElement;
 let mariaWalkActive=false,mariaWalkSeen=false,mariaWalkWelcome=false,mariaWalkPendingSpeech=null,mariaWalkTimer=0,mariaWalkGeneration=0,mariaWalkFrameRequest=0,mariaWalkFrameTimer=0,mariaWalkImageTimer=0,mariaWalkFrameMode=false;
-let mariaBody=null,mariaBodyCanvas=null,mariaBodyGeneration=0,mariaBodyLoading=null,mariaBodySpeech=false,mariaBodyTimer=0;
+let mariaBody=null,mariaBodyCanvas=null,mariaBodyGeneration=0,mariaBodyLoading=null,mariaBodySpeech=false,mariaBodyClock=null;
 function setAvatarStatus(text){$("avatarStatus").textContent=mariaPresenceEnabled&&(mariaWalkPersistent||mariaPresenceLoop)?"Записанное движение · живой голос отдельно":text}
 function setAvatarTalking(talking){avatarTalking=talking;if(!talking)avatarPipDismissed=false;refreshAvatarPip()}
 function refreshAvatarPip(){// Never relocate or enlarge the portrait during speech or scroll.
  speechPanel.classList.remove("is-pip");$("avatarPipClose").hidden=true;layoutMariaWalk();syncMariaBodyMotion()}
 function bodyStatus(text){const el=$("bodyStatus");if(el)el.textContent=text}
+// A photo projection can respond to audible speech but cannot walk or turn.
 function syncMariaBodyMotion(){
  if(!mariaBody)return;
- const eligible=!mariaWalkActive&&mariaBodySpeech&&speechPanel.classList.contains("show-full")&&!document.hidden&&(!window.matchMedia("(max-width:790px)").matches||avatarInView||speechPanel.classList.contains("is-pip"));
+ const eligible=!mariaWalkActive&&mariaBodySpeech&&typeof mariaBodyClock==="function"&&speechPanel.classList.contains("show-full")&&!document.hidden&&(!window.matchMedia("(max-width:790px)").matches||avatarInView||speechPanel.classList.contains("is-pip"));
  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
- if(eligible&&!reduced){mariaBody.start();bodyStatus("Фигура 2,5D движется во время речи")}
- else{mariaBody.stop();bodyStatus(reduced?"Статичная фигура · уменьшенное движение":"Фигура 2,5D готова к речи")}
+ if(eligible&&!reduced){mariaBody.start(mariaBodyClock);bodyStatus("Портрет 2,5D реагирует на звук речи")}
+ else{mariaBody.stop();bodyStatus(reduced?"Статичная фигура · уменьшенное движение":"Фигура 2,5D · движение только по звуку")}
 }
-function setMariaBodySpeech(active,delay=0){
- if(mariaBodyTimer){clearTimeout(mariaBodyTimer);mariaBodyTimer=0}
- mariaBodySpeech=false;
- if(active&&delay>0){mariaBodyTimer=setTimeout(()=>{mariaBodyTimer=0;if(state.speaking){mariaBodySpeech=true;syncMariaBodyMotion()}},Math.ceil(delay*1000))}
- else mariaBodySpeech=active;
+function setMariaBodySpeech(active,clock=null){
+ mariaBodyClock=active&&typeof clock==="function"?clock:null;
+ mariaBodySpeech=Boolean(mariaBodyClock);
  syncMariaBodyMotion()
 }
 function unloadMariaBody(){
@@ -108,7 +107,7 @@ function loadMariaBody(){
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();fail()},{once:true});
  mariaBodyLoading=(async()=>{
   try{
-   const m=await import("./assets/maria-body-proof/body.js?v=20261227-pip-r2");
+   const m=await import("./assets/maria-body-proof/body.js?v=20261230-pcm-r1");
    const b=await m.mountMariaBody(canvas);
    if(generation!==mariaBodyGeneration||!speechPanel.classList.contains("show-full")){try{b.destroy();canvas.remove();canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext()}catch{}return}
    mariaBody=b;window.mariaBodyDiagnostics={canvas,avatar:b};canvas.hidden=false;syncMariaBodyMotion();
@@ -1197,14 +1196,20 @@ async function playReadyMariaAudio(data,id){
   state.liveAvatarRoute=route;state.audioSource=source;state.speaking=true;
   setAvatarStatus(route?.mode==="full"?"Живая мимика · синхронно с речью":route?.mode==="basic"?"Лёгкая мимика по звуку · не точная артикуляция":"Голос готов · лицо загружается отдельно");
   setAvatarTalking(Boolean(route));
-  const start=ctx.currentTime;
+  let start=ctx.currentTime;
   window.mariaAudioPlaybackDiagnostics={status:"playing",contextState:ctx.state,engine:data.engine||"server",samples:buffer.length,sampleRate:buffer.sampleRate,route:route?.mode||"direct",startedAt:performance.now()};
   source.onended=()=>{
    const finish=()=>{if(id===state.voiceRequest&&state.audioSource===source){setMariaBodySpeech(false);stopSpeechRoute();state.audioSource=null;state.speaking=false;setAvatarTalking(false);if(window.mariaLiveDiagnostics)setAvatarStatus(avatarReadyLabel());sayStatus("Ответ завершён");window.mariaAudioPlaybackDiagnostics={...window.mariaAudioPlaybackDiagnostics,status:"ended"};for(const b of soundBars)b.style.height="4px";if(avatar&&!avatar.isPrepared())setTimeout(()=>{if(id===state.voiceRequest&&!state.speaking)warmMariaHeavy(avatar,ctx)},150)}};
    if(route?.delay)state.liveAvatarFinish=setTimeout(finish,Math.ceil(route.delay*1000)+80);else finish()
   };
-  try{source.start()}catch(e){stopSpeechRoute();state.audioSource=null;state.speaking=false;throw e}
-  setMariaBodySpeech(true,route?.delay||0);
+  try{start=ctx.currentTime;source.start(start)}catch(e){stopSpeechRoute();state.audioSource=null;state.speaking=false;throw e}
+  // Same decoded PCM and audible route clock; no independent wall-clock animation.
+  const pcmChannels=Array.from({length:buffer.numberOfChannels},(_,channel)=>buffer.getChannelData(channel));
+  const speechClock=()=>{
+   if(id!==state.voiceRequest||!state.voiceEnabled||state.audioSource!==source||!state.speaking||ctx.state!=="running")return null;
+   return {channels:pcmChannels,sampleRate:buffer.sampleRate,time:ctx.currentTime-start-(route?.delay||0)};
+  };
+  setMariaBodySpeech(true,speechClock);
   if(speechPanel.classList.contains("show-full"))loadMariaBody();
   // Audible PCM is already playing. A cold or blocked face must never delay it.
   if(!route)loadMariaLive(ctx).then(a=>{
