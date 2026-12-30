@@ -1,7 +1,7 @@
 name: Maria dedicated sales consultant QA
 on:
   push:
-    branches: [main]
+    branches: [main, maria-seller-legacy-qa-refresh-20261230]
     paths:
       - maria.html
       - maria.css
@@ -109,16 +109,19 @@ jobs:
             // The old quick action is hidden on mobile. Exercise the visible
             // customer route and assert selections persist into calculation.
             await mobile.locator('#buyerBathroom').click();
-            await mobile.waitForFunction(()=>window.mariaApp.state.surface==='floor' && window.mariaApp.state.roomName==='ванной');
-            await mobile.locator('#products .tile-card button').first().click();
+            await mobile.waitForFunction(()=>window.mariaApp.state.roomName==='ванной' && document.querySelectorAll('.buyer-seller-card').length===2 && !window.mariaApp.state.selected.floor && !window.mariaApp.state.selected.wall);
+            const floorKey=await mobile.locator('.buyer-seller-card[data-surface="floor"]').getAttribute('data-product-key');
+            const wallKey=await mobile.locator('.buyer-seller-card[data-surface="wall"]').getAttribute('data-product-key');
+            if(!floorKey||!wallKey||floorKey===wallKey)throw Error('Mobile exact independent offers missing');
+            await mobile.locator('.buyer-seller-card[data-surface="floor"] button').click();
             if(!await mobile.locator('#roomSection').evaluate(x=>x.classList.contains('active')))throw Error('Mobile selection failed');
             const floor=await mobile.evaluate(()=>window.mariaApp.state.selected.floor?.name);
+            if(!await mobile.evaluate(key=>window.mariaApp.state.selected.floor.brand+'|'+window.mariaApp.state.selected.floor.name===key&&!window.mariaApp.state.selected.wall,floorKey))throw Error('Mobile selected wrong floor or automatically chose wall');
             await mobile.locator('#buyerNext').click();
-            await mobile.waitForFunction(()=>window.mariaApp.state.surface==='wall' && document.querySelector('#catalogSection').classList.contains('active'));
-            await mobile.locator('#products .tile-card button').first().click();
+            await mobile.locator('.buyer-seller-card[data-surface="wall"] button').click();
             await mobile.waitForFunction(()=>window.mariaApp.state.selected.wall && document.querySelector('#roomSection').classList.contains('active'));
             const wall=await mobile.evaluate(()=>window.mariaApp.state.selected.wall.name);
-            if(!floor||!wall)throw Error('Mobile floor/wall choices missing');
+            if(!floor||!wall||!await mobile.evaluate(key=>window.mariaApp.state.selected.wall.brand+'|'+window.mariaApp.state.selected.wall.name===key,wallKey))throw Error('Mobile floor/wall choices missing or wrong wall');
             await mobile.locator('#buyerNext').click();
             if(!await mobile.locator('#calcSection').evaluate(x=>x.classList.contains('active')))throw Error('Mobile Maria calc command failed');
             if(!await mobile.evaluate(({floor,wall})=>window.mariaApp.state.selected.floor.name===floor&&window.mariaApp.state.selected.wall.name===wall,{floor,wall}))throw Error('Mobile estimate lost selections');
