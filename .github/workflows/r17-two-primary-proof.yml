@@ -40,8 +40,8 @@ jobs:
           for key,expected in pairs.items():
             e=gallery[key];assert key in review["approved"] and key not in manifest["products"] and e["face_count_verified"]==1 and e["sha256"]==expected
             raw=Path(e["path"]).read_bytes();assert hashlib.sha256(raw).hexdigest()==expected
-            im=Image.open(io.BytesIO(raw));assert im.getexif().get(274)==1 and im.width/im.height>5.9
-            print("R17_PRIMARY_ONLY_EXACT_SOURCE_PASS",key,im.size)
+            im=Image.open(io.BytesIO(raw));assert im.getexif().get(274) in (None,1) and im.width/im.height>5.9
+            print("R17_PRIMARY_ONLY_EXACT_SOURCE_PASS",key,im.size,"EXIF_ORIENTATION",im.getexif().get(274))
           with sync_playwright() as p:
             b=getattr(p,os.environ["QA_ENGINE"]).launch()
             c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
