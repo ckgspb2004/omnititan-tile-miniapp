@@ -1,0 +1,47 @@
+name: Reproduce guided follow-up context defects
+on:
+  push:
+    branches: [maria-natural-followup-candidate-20261231]
+permissions: {contents: read}
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps chromium
+      - name: Confirm only real follow-up defects on exact continuation candidate
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/followup-repro-http.log 2>&1 &
+          python - <<'PY'
+          import json
+          from playwright.sync_api import sync_playwright
+          BASE="http://127.0.0.1:8765"
+          def query(page,text):
+            page.locator("#chatQuestion").fill(text);page.locator("#sendQuestion").click()
+          def state(page):
+            return page.evaluate("""()=>({reply:mariaApp.state.lastReply,active:mariaApp.state.dialog.activeSurface,shortlistSurface:mariaApp.state.dialog.shortlistSurface,offer:mariaApp.state.buyerOffer?.items?.map(x=>[x.surface,x.product.brand+'|'+x.product.name]),remaining:mariaApp.buyerRemainingOffer()?.product?.name,selected:Object.fromEntries(['floor','wall'].map(x=>[x,mariaApp.state.selected[x]?.name||null]))})""")
+          with sync_playwright() as p:
+            b=p.chromium.launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+            def fresh():
+              page=c.new_page()
+              page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")) else r.abort())
+              page.goto(BASE+"/maria.html",wait_until="domcontentloaded");page.wait_for_function("window.mariaApp?.state.products.length===187")
+              page.locator("#buyerBathroom").click()
+              return page
+            page=fresh();before=state(page);query(page,"Мне не нравится, покажи светлее");after=state(page)
+            print("PAIR_UNSCOPED_LIGHT_REQUEST",json.dumps({"before":before,"after":after},ensure_ascii=False))
+            page=fresh();before=state(page);page.locator(".buyer-seller-card[data-surface=floor] button").click();mid=state(page);query(page,"Мне не нравится, покажи светлее");after=state(page)
+            print("AFTER_FLOOR_PENDING_WALL_LIGHT_REQUEST",json.dumps({"before":before,"mid":mid,"after":after},ensure_ascii=False))
+            page=fresh();before=state(page);query(page,"Покажи бежевую плитку на пол 1200 × 600");after=state(page)
+            if page.locator(".buyer-seller-card[data-surface=floor] button").count():
+              page.locator(".buyer-seller-card[data-surface=floor] button").first.click();selected=state(page)
+            else:selected={}
+            print("EXPLICIT_FLOOR_FORMAT_REQUEST",json.dumps({"before":before,"after":after,"selected":selected},ensure_ascii=False))
+            b.close()
+          PY
