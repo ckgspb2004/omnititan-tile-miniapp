@@ -1,4 +1,4 @@
-name: Precise demo room browser proof
+name: Precise demo room browser proof - isolated voice opt-out
 on:
   push:
     branches: [qa-maria-room-geometry-20261230]
