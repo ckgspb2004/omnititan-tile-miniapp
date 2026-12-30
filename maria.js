@@ -915,8 +915,11 @@ function shortlistAdvice(q,raw,surface,target){
 function buyerOfferReason(p,surface){
  const name=norm(p.name),f=finishEvidence(p),fmt=parseFormat(p);
  const tone=[["white","белый"],["beige","бежевый"],["grey","серый"],["light","светлый"]].find(([k])=>toneRules.find(r=>r[0]===k)?.[2].test(name))?.[1];
- const base=surface==="floor"?(tone?tone[0].toUpperCase()+tone.slice(1)+" оттенок по названию: спокойная основа":"Вариант фактуры для сравнения на полу"):(tone?tone[0].toUpperCase()+tone.slice(1)+" оттенок по названию: для контраста с полом":"Другая фактура для стен");
- return (p.surface_photo&&!p.surface_photo_approximate?"":"Точная фактура не подтверждена. ")+base+(fmt?(fmt.a===fmt.b?"; квадратный формат":"; прямоугольный формат"):"")+(f.conflict?". Финиш уточним.":f.matte?". Матовое обозначение.":".");
+ const living=state.roomName==="гостиной";
+ const title=tone?tone[0].toUpperCase()+tone.slice(1)+" тон по названию":"Фактура";
+ const base=surface==="floor"?title+(living?": спокойная основа крупного формата. ":": спокойная основа. "):title+(living?": мягкое сочетание. ":": визуальный контраст. ");
+ const finish=f.conflict?"Финиш уточним.":f.polished?"Полированная по каталогу.":f.matte?"Матовое обозначение.":"";
+ return (p.surface_photo&&!p.surface_photo_approximate?"":"Точная фактура не подтверждена. ")+base+finish;
 }
 function buyerPhotoCandidates(surface,blocked=new Set(),limit=1){
  const pref=dlg.preferences[surface]||{},excluded=priorOffers(surface,blocked);
@@ -924,8 +927,10 @@ function buyerPhotoCandidates(surface,blocked=new Set(),limit=1){
  const rank=p=>{
   const n=norm(p.name),f=finishEvidence(p),fmt=parseFormat(p);
   const beige=toneRules[0][2].test(n),grey=toneRules[1][2].test(n),white=toneRules[2][2].test(n),light=toneRules[4][2].test(n);
-  if(surface==="floor")return (beige?20:grey?16:light?8:0)+(f.matte&&!f.conflict?30:f.matte?5:0)+(fmt.a===fmt.b?8:0);
-  return (white?28:light?22:beige?12:grey?5:0)+(fmt.a!==fmt.b?6:0)
+  const living=state.roomName==="гостиной",area=fmt.a*fmt.b,rect=fmt.a!==fmt.b;
+  // Stylistic preference by room, not a claim of technical suitability.
+  if(surface==="floor")return (living?(grey?28:beige?21:light?10:0)+(rect?18:0)+(area>=720000?8:0):(beige?28:grey?16:light?8:0)+(rect?0:14))+(f.matte&&!f.conflict?30:f.matte?5:0);
+  return living?(beige?30:light?24:white?15:grey?8:0)+(rect?8:0)+(area>=720000?6:0):(white?30:light?22:beige?12:grey?5:0)+(rect?8:0)
  };
  const sorted=[...pool].sort((a,b)=>rank(b)-rank(a));
  const result=[],families=new Set();

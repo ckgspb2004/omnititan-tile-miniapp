@@ -36,7 +36,6 @@ jobs:
           def inspect(page,frame,room,path,firstscreen=True):
             frame.locator("#buyerBathroom").wait_for(state="visible")
             frame.locator("#buyerBathroom").wait_for()
-            frame.locator("#buyerBathroom").expect if False else None
             frame.locator("#buyerBathroom" if room=="bath" else "#buyerLiving").click()
             cards=frame.locator(".buyer-seller-card")
             assert cards.count()==2, cards.count()
@@ -95,7 +94,15 @@ jobs:
             d=b.new_context(viewport={"width":1366,"height":900},device_scale_factor=1).new_page()
             d.route("**/*",route);d.goto(BASE+"/maria.html?v=20261230-seller-ux-r1",wait_until="domcontentloaded")
             d.wait_for_function("window.mariaApp?.state.products.length===187")
-            inspect(d,d,"living","proof/desktop.png",False)
+            living=inspect(d,d,"living","proof/desktop.png",False)
+            assert all(l["key"]!=r["key"] for l,r in zip(living,rows)),(living,rows)
+            print("DISTINCT_FRESH_ROOM_PAIRS_PASS")
+            # Same unselected buyer changes room without selecting a product.
+            d.locator("#buyerBathroom").click()
+            switched=d.locator(".buyer-seller-card").evaluate_all("els=>els.map(e=>e.dataset.productKey)")
+            assert len(switched)==2 and all(x not in [v["key"] for v in living] for x in switched),switched
+            assert d.evaluate("window.mariaApp.state.selected.floor===null && window.mariaApp.state.selected.wall===null")
+            print("SAME_FLOW_ROOM_SWITCH_NEW_PAIR_PASS",switched)
             # Actual HOME embedded launch; Telegram-like environment only, not owner device.
             t=c.new_page();t.route("**/*",route);t.set_viewport_size({"width":390,"height":700})
             t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
