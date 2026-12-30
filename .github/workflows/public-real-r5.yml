@@ -1,0 +1,120 @@
+name: Public R5 actual approved tile faces and designer confirmation
+on:
+  push:
+    branches: [maria-public-r5-real-faces-20261230]
+permissions: {contents: read}
+jobs:
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Exact deployed bytes and actual customer route
+        run: |
+          mkdir -p proof
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os,json,hashlib,urllib.request,time
+          BASE="https://ckgspb2004.github.io/omnititan-tile-miniapp"
+          EXPECTED={"room-renderer.js":"54fdf5c9767850f6e40a5af9e85de18c4fab1e0f","maria.js":"677c0f9f1091f54c1de2a2f217296e3ff22281d2","index.html":"26be7d3c0afe0ebcfca3f885669494fbafd23c69","maria.html":"bef648f0e227dcbabad0ab65f5c6f4922a55bb49","maria-showroom-entry.js":"6f6a2533947c597f269ad05ab4b889cf95d7a501","data/tile-faces-reviewed.json":"c38d2da5a63cbec86376c1c5ed6b87c3ae09c8cb","assets/tile-surfaces/ef2fd16b0e740762.jpg":"72403011a7a18b83194f696ccda4220187a7ad16","assets/tile-surfaces/57207d02d42fdde1.jpg":"0a30e69c24552301290da1e2615565d91b4bde3d","assets/tile-surfaces/a88d1270a784da1d.jpg":"ac00c878f607ac786b92228195bdbba626b6c9bb","assets/tile-surfaces/8cf8bb3d29d1dc8a.jpg":"bf8e4f13aa6ec374d8297b67599ba6bf65335181"}
+          def check():
+            for name,expected in EXPECTED.items():
+              req=urllib.request.Request(BASE+"/"+name+"?qa=20261230-faces-r5",headers={"Cache-Control":"no-cache"})
+              with urllib.request.urlopen(req,timeout=25) as response:
+                data=response.read();assert response.status==200
+                actual=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+                if actual!=expected:return False
+            return True
+          for attempt in range(8):
+            if check():break
+            time.sleep(10)
+          else:raise AssertionError("PUBLIC_BLOB_MISMATCH")
+          print("PUBLIC_EXACT_TEN_BLOBS_PASS",EXPECTED)
+          # Independent exact raw SHA for every approved source raster, including
+          # both previously published primary files not counted as changed blobs.
+          with urllib.request.urlopen(BASE+"/data/tile-faces-reviewed.json") as r:trusted=json.load(r)
+          assert set(trusted["products"])=={"AGE ART|AA120103T","AGE ART|AA120211AS"}
+          for key,row in trusted["products"].items():
+            assert len(row["faces"])==3
+            for f in row["faces"]:
+              with urllib.request.urlopen(BASE+"/"+f["path"],timeout=25) as r:raw=r.read();assert r.status==200
+              assert hashlib.sha256(raw).hexdigest()==f["sha256"],f["path"]
+          print("PUBLIC_SIX_APPROVED_SOURCE_SHA256_PASS")
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+            page=c.new_page();errors=[];external=[]
+            page.on("pageerror",lambda e:errors.append(str(e)))
+            def route(r):
+              if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+              else:external.append(r.request.url);r.abort()
+            page.route("**/*",route)
+            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            top=page.locator(".buyer-home-cta");top.wait_for(state="visible")
+            assert "faces-r5" in top.get_attribute("href")
+            top.click();page.wait_for_url("**/maria.html?v=20261230-faces-r5")
+            page.wait_for_function("window.mariaApp?.state.products.length===193")
+            assert "faces-r5" in page.locator("script[src^='room-renderer.js']").get_attribute("src")
+            assert "faces-r5" in page.locator("script[src^='maria.js']").get_attribute("src")
+            page.locator("#buyerLiving").click()
+            def choose(name):
+              if page.locator("#catalogSearch").is_hidden():page.locator("#buyerFilterToggle").click()
+              page.locator("#catalogSearch").fill(name)
+              page.locator("#products article button").first.click()
+            choose("AA120103T")
+            page.wait_for_function("window.mariaApp.state.selected.floor?.name==='AA120103T'&&window.mariaApp.state.faceUsage?.floor?.available===3")
+            floor=page.evaluate("window.mariaApp.state.faceUsage.floor");assert floor["used"]==3 and floor["sourceAlignment"]=={"rotated":3,"cropped":0},floor
+            page.locator("#buyerNext").click()
+            choose("AA120211AS")
+            page.wait_for_function("window.mariaApp.state.selected.wall?.name==='AA120211AS'&&window.mariaApp.state.faceUsage?.wall?.available===3")
+            wall=page.evaluate("window.mariaApp.state.faceUsage.wall");assert wall["used"]==3 and wall["sourceAlignment"]=={"rotated":3,"cropped":3},wall
+            fits=page.evaluate("""async()=>{let out=[];for(const t of ["floor","wall"]){const s=window.mariaApp.state.selected[t],f=await OmniRoomRenderer.loadVerifiedFaces(s.brand+"|"+s.name,s.surface_photo);out.push({sku:s.name,faces:f.map(x=>{const m=OmniRoomRenderer.sourceFit(x.image,{a:1200,b:600});return {width:m.sourceWidth,height:m.sourceHeight,rotated:m.rotate90,aspect:(m.rotate90?m.sourceHeight/m.sourceWidth:m.sourceWidth/m.sourceHeight)*m.cropX/m.cropY}})})}return out}""")
+            assert all(len(x["faces"])==3 and all(z["rotated"] and abs(z["aspect"]-2)<1e-9 for z in x["faces"]) for x in fits),fits
+            print("PUBLIC_REAL_FLOOR_WALL_THREE_EACH_ASPECT_PASS",json.dumps({"floor":floor,"wall":wall,"fits":fits},ensure_ascii=False))
+            wall_patch="""()=>{const c=document.querySelector("#roomPreview"),m=c.getContext("2d").getImageData(Math.floor(c.width*.35),Math.floor(c.height*.27),Math.floor(c.width*.3),Math.floor(c.height*.1));let h=2166136261;for(const x of m.data)h=Math.imul(h^x,16777619);return h>>>0}"""
+            wall_before=page.evaluate(wall_patch)
+            orig=page.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            page.screenshot(path="proof/actual-two-real-SKU-original.png")
+            # Natural language recommendation on exact selected floor, no new SKU.
+            page.locator("#chatQuestion").fill("Предложи раскладку на пол");page.locator("#sendQuestion").click()
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'")
+            straight=page.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            assert page.evaluate(wall_patch)==wall_before
+            version=page.evaluate("window.mariaApp.state.renderVersion")
+            page.locator("#designerMode").select_option("offset-third")
+            page.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.faceUsage?.floor?.layout?.mode==='offset-third'",arg=version)
+            offset=page.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            assert offset!=straight and page.evaluate(wall_patch)==wall_before
+            assert page.evaluate("window.mariaApp.state.selected.floor.name==='AA120103T'&&window.mariaApp.state.selected.wall.name==='AA120211AS'")
+            assert page.evaluate("window.mariaApp.state.faceUsage.wall.layout===null")
+            page.locator("#roomPreview").scroll_into_view_if_needed()
+            page.screenshot(path="proof/actual-two-real-SKU-designer-third.png")
+            print("PUBLIC_DESIGNER_FLOOR_ONLY_PIXEL_CHANGE_PASS")
+            assert not errors,errors
+            t=c.new_page();t.route("**/*",route)
+            t.set_viewport_size({"width":390,"height":700})
+            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
+            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            t.locator("#guideLaunch").click()
+            frame=t.frame_locator("#mariaConsultDialog iframe")
+            frame.locator("#buyerBathroom").wait_for(state="visible")
+            assert "faces-r5&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            assert "faces-r5" in frame.locator("script[src^='room-renderer.js']").get_attribute("src")
+            print("PUBLIC_HOME_AND_TELEGRAM_LIKE_EMBEDDED_R5_PASS",len(external))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-r5-real-two-sku-${{ matrix.engine }}
+          path: proof/
