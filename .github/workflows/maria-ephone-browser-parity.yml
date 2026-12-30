@@ -1,0 +1,86 @@
+name: ephone exact Russian browser reference comparison
+on:
+  push:
+    branches: [maria-ephone-browser-parity-20261231]
+    paths: [".github/workflows/maria-ephone-browser-parity.yml"]
+permissions:
+  contents: read
+jobs:
+  reference:
+    if: github.ref == 'refs/heads/maria-ephone-browser-parity-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact public GPL prebuilt package integrity, safe extraction
+        run: |
+          python3 - <<'PY'
+          import pathlib,urllib.request,urllib.error,hashlib,base64,tarfile,io,json
+          D=pathlib.Path("_ephone_probe");D.mkdir(exist_ok=False)
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k):return None
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+          try:
+              with op.open("https://registry.npmjs.org/ephone/-/ephone-1.0.2.tgz",timeout=30) as r:
+                  assert r.status==200
+                  raw=r.read(25_000_001)
+          except urllib.error.HTTPError as e:
+              print("EPHONE_SOURCE_STOP",e.code);raise SystemExit(12)
+          assert len(raw)<25_000_001
+          assert base64.b64encode(hashlib.sha512(raw).digest()).decode()=="Ziw4PP2P2WkFOUwGk1g5ldkdGTZNFUjcrTfDS1+ltBk0qFlwM8nz8oYSykPBN1/TxOkZ63hGu6KXBQ1IGHRMgg=="
+          assert hashlib.sha1(raw).hexdigest()=="94b214437ffaeb710d33c7e29e051d9d9cfff3bf"
+          print("EPHONE_PACK_INTEGRITY_OK",len(raw),hashlib.sha256(raw).hexdigest())
+          with tarfile.open(fileobj=io.BytesIO(raw),mode="r:gz") as z:
+              items=z.getmembers();assert len(items)<=20 and sum(i.size for i in items)<32_000_000
+              for item in items:
+                  n=pathlib.PurePosixPath(item.name)
+                  assert n.parts[0]=="package" and not n.is_absolute() and ".." not in n.parts and item.isfile()
+                  if item.size==0:continue
+                  target=D.joinpath(*n.parts[1:]);target.parent.mkdir(parents=True,exist_ok=True)
+                  with z.extractfile(item) as f:b=f.read(item.size+1)
+                  assert len(b)==item.size
+                  target.write_bytes(b)
+                  print("EPHONE_MEMBER",str(n),len(b),hashlib.sha256(b).hexdigest())
+          p=json.loads((D/"package.json").read_text())
+          assert p["name"]=="ephone" and p["version"]=="1.0.2" and p["license"]=="GPL-3.0-or-later" and "sjmik/ephone-js" in p["repository"]["url"]
+          (D/"index.html").write_text('<!doctype html><meta charset="utf-8"><p>Private local phoneme compatibility test only.</p>')
+          (D/"reference.json").write_text("[{\"text\":\"Вам больше нравится светлый пол?\",\"reference\":\"vˈɑm bˈolʃy nrˈɑvʲiʦʌ svʲˈetlyj pˈol?\"},{\"text\":\"На пол двенадцать квадратных метров.\",\"reference\":\"nə pˈol dvʲinˈɑtʦʌtʲ kvadrˈɑtnyx mʲˈetrʌf.\"},{\"text\":\"Айджард или Аксима?\",\"reference\":\"ajdʒˈɑrt ˌɪlʲɪ aksʲˈima?\"},{\"text\":\"Покажу бежевую плитку.\",\"reference\":\"pʌkaʒˈu bʲˈeʒyvuju plʲˈitku.\"},{\"text\":\"Желаете тёплый оттенок?\",\"reference\":\"ʒylˈɑjitʲi tʲˈøplyj ʌtʲtʲˈenʌk?\"},{\"text\":\"Можно выбрать другую плитку?\",\"reference\":\"mˈoʒnʌ vˈybrʌtʲ druɡˈuju plʲˈitku?\"},{\"text\":\"Жёлтая и серая плитка.\",\"reference\":\"ʒˈoltʌja ɪ sʲˈerʌja plʲˈitka.\"},{\"text\":\"Где лежит плитка?\",\"reference\":\"ɡdʲˈe lʲiʒˈyt plʲˈitka?\"},{\"text\":\"Керамогранит для ванной.\",\"reference\":\"kʲirʌmʌɡranʲˈit dlʲɑ vˈɑnnʌj.\"},{\"text\":\"Закажем позже.\",\"reference\":\"zakˈɑʒym pˈoʒʒy.\"},{\"text\":\"Важный заказ.\",\"reference\":\"vˈɑʒnyj zakˈɑs.\"},{\"text\":\"Нож.\",\"reference\":\"nˈoʃ.\"}]")
+          
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install chromium
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+      - name: Compare twelve exact reference phrases locally (no synthesis/provider)
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright'),fs=require('node:fs');
+          (async()=>{const base='http://127.0.0.1:8765/',b=await chromium.launch({headless:true});try{
+           const c=await b.newContext({serviceWorkers:'block'});let external=0,requests=[];
+           await c.route('**/*',r=>{const q=r.request();if(!q.url().startsWith(base)||q.method()!=='GET'){external++;return r.abort()}requests.push(new URL(q.url()).pathname);return r.continue()});
+           const p=await c.newPage();await p.goto(base+'_ephone_probe/index.html',{waitUntil:'load'});
+           const result=await p.evaluate(async()=>{
+            const data=await fetch('reference.json').then(r=>r.json()),m=await import('./ephone.js'),start=performance.now();
+            if(typeof m.default!=='function'||!m.zlx)throw Error('RUSSIAN_PACK_ABSENT');
+            const e=await m.default(m.zlx),voices=e.getVoices();
+            if(!voices.some(v=>v.name.toLowerCase()==='ru'))throw Error('RU_VOICE_NOT_AVAILABLE');
+            e.setVoice('ru');const load=Math.round(performance.now()-start);
+            // Exact published Kitten v1 misaki and fold-extra steps only. No speculative symbol substitutions.
+            const e2m=[["a^ɪ","I"],["a^ʊ","W"],["d^z","ʣ"],["d^ʒ","ʤ"],["e^ɪ","A"],["o^ʊ","O"],["ə^ʊ","Q"],["s^s","S"],["t^s","ʦ"],["t^ʃ","ʧ"],["ɔ^ɪ","Y"]].sort((a,b)=>a[0].localeCompare(b[0]));
+            const fold=[["\u032a",""],["\u0329",""],["\u030d",""],["\u032f",""],["ɭ","l"],["ɫ","l"],["ɵ","ø"],["ε","ɛ"],["\u0005",""],["\u0006",""],["\u0007",""],["\u0008",""],["{",""],["}",""],["[",""],["]",""],["¿",""],["¡",""],["\u202f"," "]];
+            function post(raw){let s=raw.trim();for(const [a,b] of e2m)s=s.replaceAll(a,b);s=s.replaceAll('^','').replaceAll('-','').replaceAll('«','(').replaceAll('»',')');for(const [a,b] of fold)s=s.replaceAll(a,b);return s;}
+            const mapped=data.map(r=>{const t0=performance.now(),raw=e.textToIpa(r.text),candidate=post(raw);return {...r,raw,candidate,equal:candidate===r.reference,ms:Math.round((performance.now()-t0)*100)/100}});
+            return {load,voice:'ru',matched:mapped.filter(r=>r.equal).length,total:mapped.length,rows:mapped}
+           });
+           if(external)throw Error('EXTERNAL_REQUEST');result.requests=[...new Set(requests)];fs.writeFileSync('_ephone_probe/parity.json',JSON.stringify(result,null,2));console.log('EPHONE_BROWSER_REFERENCE_PARITY',JSON.stringify(result));
+           await c.close();
+          }finally{await b.close()}})().catch(e=>{console.error('EPHONE_BROWSER_STOP',e.message);process.exit(1)});
+          
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ephone-russian-parity
+          path: _ephone_probe/parity.json
+          retention-days: 1
