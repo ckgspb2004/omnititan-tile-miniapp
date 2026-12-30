@@ -14,5 +14,5 @@
  }
  function mark(kind){try{if(ledger?.mark(kind))render()}catch{}}
  window.TileSales=Object.freeze({mark,leadRef:()=>ledger?.leadRef()||null,snapshot:()=>ledger?.snapshot()||null});
- document.addEventListener("DOMContentLoaded",render,{once:true});
+ document.addEventListener("DOMContentLoaded",()=>{render();if(new URLSearchParams(location.search).get("sales_debug")==="1"&&$("salesDiagnostics"))$("salesDiagnostics").hidden=false},{once:true});
 })();
