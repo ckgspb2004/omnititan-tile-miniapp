@@ -2,7 +2,7 @@
 (()=>{
 const $=id=>document.getElementById(id);
 const formatNumber=(n,d=2)=>Number(n||0).toLocaleString("ru-RU",{minimumFractionDigits:d,maximumFractionDigits:d});
-const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floor",selected:{floor:null,wall:null},textures:{floor:null,wall:null},scene:null,sceneSrc:"assets/bathroom-preview.webp",room:null,voiceEnabled:false,voiceOptedOut:false,voiceAbort:null,deviceUtterance:null,deviceWatchdog:0,deviceVoicePreferred:false,localVoicePreferred:true,audio:null,audioSource:null,audioContext:null,voiceRequest:0,lipFrame:0,speaking:false,shortlist:[],roomName:"",welcomeShown:false,userEngaged:false,lastReply:"",lastSpeech:"",lastAudioResult:"",catalogFocus:null,areaOverrides:{floor:null,wall:null},dialog:{activeSurface:null,shortlistSurface:null,pendingChoice:null,lastProduct:null,awaiting:null,preferences:{floor:{},wall:{}},unassigned:{}}};
+const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floor",selected:{floor:null,wall:null},textures:{floor:null,wall:null},scene:null,sceneSrc:"assets/demo-bathroom.svg",room:null,voiceEnabled:false,voiceOptedOut:false,voiceAbort:null,deviceUtterance:null,deviceWatchdog:0,deviceVoicePreferred:false,localVoicePreferred:true,audio:null,audioSource:null,audioContext:null,voiceRequest:0,lipFrame:0,speaking:false,shortlist:[],roomName:"",welcomeShown:false,userEngaged:false,lastReply:"",lastSpeech:"",lastAudioResult:"",catalogFocus:null,areaOverrides:{floor:null,wall:null},dialog:{activeSurface:null,shortlistSurface:null,pendingChoice:null,lastProduct:null,awaiting:null,preferences:{floor:{},wall:{}},unassigned:{}}};
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
 const speechPanel=$("mariaPortraitBox"),soundBars=[...document.querySelectorAll("#soundBars i")];
 const imgCache=new Map();
@@ -274,8 +274,8 @@ function setRoomControls(){
  const custom=state.sceneSrc==="custom";
  if(!calibration)canvas.parentElement.style.borderRadius="";
  if($("roomManualControls"))$("roomManualControls").hidden=!custom;
- if(!custom){const bath=state.sceneSrc.endsWith("bathroom-preview.webp");
-  setCalibrationStatus(bath?"В исходном фото ванной пол виден только снизу. Наносим плитку именно на видимый пол, не на тумбу или стену. Масштаб ориентировочный, шов 2 мм.":"Гостиная: нанесение по видимым границам, мебель и стекло сохранены. Масштаб ориентировочный, шов 2 мм.");
+ if(!custom){const bath=state.sceneSrc.endsWith("demo-bathroom.svg");
+  setCalibrationStatus(bath?"Демонстрационная ванная: открытый пол и стены, мебель, зеркало, окно и сантехника защищены от наложения. Масштаб ориентировочный, шов 2 мм.":"Демонстрационная гостиная: плитка по плоскостям, мебель и окно сохранены. Масштаб ориентировочный, шов 2 мм.");
  }else if(!calibration){
   const named=["floor","wall"].filter(t=>manualGeometry[t].length).map(t=>t==="floor"?"пол":"стены");
   setCalibrationStatus(named.length?"Размечено: "+named.join(", ")+". При необходимости отметьте мебель или предметы как исключения. Масштаб по указанным размерам помещения ориентировочный.":"Отметьте четыре угла пола или стены по фотографии. До разметки плитка не наносится.");
@@ -400,8 +400,8 @@ async function loadUploadedImage(file,cb){
 }
 $("roomUpload").addEventListener("change",e=>{const id=++roomLoadId;loadUploadedImage(e.target.files?.[0],im=>{if(id!==roomLoadId)return;state.sceneSrc="custom";state.scene=im;manualGeometry={floor:[],wall:[]};calibration=null;setRoomControls();drawRoom();appendMessage("maria","Фотография комнаты добавлена. Отметьте углы пола или стены; без ручной разметки ничего не накладываю.")})});
 $("tileUpload").addEventListener("change",e=>loadUploadedImage(e.target.files?.[0],im=>{state.textures[state.surface]=im;drawRoom();appendMessage("maria","Добавила вашу фотографию поверхности плитки на "+(state.surface==="floor"?"пол":"стену")+". Это предварительная визуализация.")}));
-$("demoBathroom").addEventListener("click",()=>updateScene("assets/bathroom-preview.webp"));
-$("demoLiving").addEventListener("click",()=>updateScene("assets/hero-interior.webp"));
+$("demoBathroom").addEventListener("click",()=>updateScene("assets/demo-bathroom.svg"));
+$("demoLiving").addEventListener("click",()=>updateScene("assets/demo-living.svg"));
 $("backToCatalog").addEventListener("click",()=>switchTo("catalogSection"));
 $("roomChooseWall").addEventListener("click",()=>{switchSurface("wall");switchTo("catalogSection");renderProducts()});
 $("roomChooseFloor").addEventListener("click",()=>{switchSurface("floor");switchTo("catalogSection");renderProducts()});
