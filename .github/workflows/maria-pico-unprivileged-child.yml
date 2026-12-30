@@ -1,0 +1,56 @@
+name: Native Pico root to unprivileged child isolation test
+on:
+  push:
+    branches: [maria-pico-offline-public-inputs-20261231]
+    paths: [".github/workflows/maria-pico-unprivileged-child.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  isolated-cpu:
+    if: github.ref == 'refs/heads/maria-pico-offline-public-inputs-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      PYTHONNOUSERSITE: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pico-exact-public-upstream-inputs
+          path: /tmp/pico-offline-inputs
+          run-id: 52852052669
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Check exact public archive and install wheel bytes offline
+        run: |
+          python3 - <<'PY'
+          import json,pathlib,hashlib,shutil
+          root=pathlib.Path('/tmp/pico-offline-inputs')
+          m=(root/'MANIFEST.json').read_bytes()
+          assert hashlib.sha256(m).hexdigest()=='e0d0e3e62970aecb64665730b6d358339ab262faa4b6bb8bc3e961746c4bdb47'
+          for name,d in json.loads(m).items():
+              b=(root/name).read_bytes();assert len(b)==d['size'] and hashlib.sha256(b).hexdigest()==d['sha256']
+          shutil.copytree(root/'assets','/tmp/pico-secure-release/assets')
+          shutil.copyfile('server/maria_pico_worker.py','/tmp/pico-secure-release/maria_pico_worker.py')
+          PY
+          python -m pip --isolated install --no-index --find-links /tmp/pico-offline-inputs/wheels/common --find-links /tmp/pico-offline-inputs/wheels/cp310 --no-deps --require-hashes --no-compile --target /tmp/pico-secure-release/deps -r /tmp/pico-offline-inputs/wheels/cp310/requirements.txt
+      - name: Read-only root-owned host test inputs and native child identity
+        run: |
+          sudo -n chown -R root:root /tmp/pico-secure-release
+          sudo -n find /tmp/pico-secure-release -type d -exec chmod 555 {} +
+          sudo -n find /tmp/pico-secure-release -type f -exec chmod 444 {} +
+          py="$(readlink -f "$(command -v python)")"
+          test "$(stat -c %u "$py")" = 0 || { echo HOSTED_INTERPRETER_NOT_ROOT_OWNED; exit 1; }
+          sudo -n timeout 90s "$py" -B qa/pico-server-option/http-test.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pico-unprivileged-native-child-proof
+          path: /tmp/pico-native-http-proof
+          retention-days: 7
+          if-no-files-found: error

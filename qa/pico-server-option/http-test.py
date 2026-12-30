@@ -1,9 +1,12 @@
 import os,sys,pathlib,json,threading,urllib.request,urllib.error,base64,wave,io,tempfile,time,hashlib,subprocess
 from unittest.mock import patch
-D=pathlib.Path('/tmp/pico-native')
-os.environ.update({"MARIA_ENABLE_PICO":"0","MARIA_PICO_PYTHON":sys.executable,"MARIA_PICO_ASSETS":str(D),"MARIA_PICO_DEPS":"/tmp/pico-native-deps","MARIA_ALLOWED_ORIGIN":"https://example.invalid"})
+import pwd,stat
+assert os.geteuid()==0
+D=pathlib.Path('/tmp/pico-secure-release/assets')
+acc=pwd.getpwnam('nobody');assert acc.pw_uid>0 and acc.pw_gid>0
+os.environ.update({"MARIA_ENABLE_PICO":"0","MARIA_PICO_PYTHON":sys.executable,"MARIA_PICO_ASSETS":str(D),"MARIA_PICO_DEPS":"/tmp/pico-secure-release/deps","MARIA_PICO_USER":acc.pw_name,"MARIA_PICO_UID":str(acc.pw_uid),"MARIA_PICO_GID":str(acc.pw_gid),"MARIA_ALLOWED_ORIGIN":"https://example.invalid"})
 # Existing old Piper is mocked ONLY; actual native Pico is independently exercised.
-fixture=D/'piper-fixture.py';fixture.write_text("""#!"""+sys.executable+"""
+fixture=pathlib.Path('/tmp/pico-http-old-fixture.py');fixture.write_text("""#!"""+sys.executable+"""
 import sys,wave,math,struct
 sys.stdin.read()
 p=sys.argv[sys.argv.index('--output_file')+1]
@@ -50,11 +53,25 @@ try:
  with patch('maria_pico_adapter.subprocess.run',side_effect=subprocess.TimeoutExpired('worker',12)):
   assert send({'text':'Тест','engine':'pico-experimental'})[0]==503
  assert m.PICO.lock.acquire(blocking=False);m.PICO.lock.release()
+ # Root identity or mismatched UID rejected before model.
+ saved_id=(m.PICO.user,m.PICO.uid,m.PICO.gid);m.PICO.user,m.PICO.uid,m.PICO.gid='root','0','0'
+ try:assert send({'text':'Тест','engine':'pico-experimental'})[0]==503
+ finally:m.PICO.user,m.PICO.uid,m.PICO.gid=saved_id
+ m.PICO.uid=str(acc.pw_uid+1)
+ try:assert send({'text':'Тест','engine':'pico-experimental'})[0]==503
+ finally:m.PICO.uid=str(acc.pw_uid)
+ # Symlink output must be refused, target untouched. No actual subprocess.
+ target=pathlib.Path('/tmp/pico-http-symlink-target');target.write_bytes(b'untouched')
+ def symlink_child(argv,**kwargs):
+  pathlib.Path(argv[argv.index('--output')+1]).symlink_to(target)
+ with patch('maria_pico_adapter.subprocess.run',side_effect=symlink_child):
+  assert send({'text':'Тест','engine':'pico-experimental'})[0]==503
+ assert target.read_bytes()==b'untouched';target.unlink()
  # Model file missing also fails closed; existing old path remains valid.
  saved=m.PICO.assets;m.PICO.assets=pathlib.Path('/nonexistent-pico-assets')
  try:assert send({'text':'Тест','engine':'pico-experimental'})[0]==503
  finally:m.PICO.assets=saved
  code,dold=send({'text':'Старый резерв.'});assert code==200;checkwav(dold,22050)
- summary={'scope':'Hosted local loopback only, old Piper fixture not actual old synthesis; actual native Pico one call','actual_pico':{'ms':ms,'duration':d['duration'],'cues':len(d['cues']),'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()},'busy_429_ms':busy_ms,'disabled_default_old':True,'enabled_old_fixture':True,'invalid_rejected':True,'origin_rejected':True,'timeout_status_503':True,'lock_released':True,'missing_assets_503':True,'old_fixture_after_failure':True}
+ summary={'scope':'Hosted local loopback only, old Piper fixture not actual old synthesis; actual native Pico one call','actual_pico':{'ms':ms,'duration':d['duration'],'cues':len(d['cues']),'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()},'busy_429_ms':busy_ms,'disabled_default_old':True,'enabled_old_fixture':True,'invalid_rejected':True,'origin_rejected':True,'timeout_status_503':True,'lock_released':True,'missing_assets_503':True,'old_fixture_after_failure':True,'child_uid_nonzero':acc.pw_uid,'child_gid_nonzero':acc.pw_gid,'root_and_mismatch_rejected':True,'symlink_output_rejected':True,'root_readonly_assets':True,'child_limits':'AS512MiB CPU6/7sec nice15 wall12sec'}
  (proof/'receipt.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2));print('PICO_SERVER_HTTP_PASS',json.dumps(summary,ensure_ascii=False))
 finally:server.shutdown();server.server_close()

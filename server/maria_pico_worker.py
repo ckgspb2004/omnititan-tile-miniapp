@@ -1,5 +1,5 @@
 """One-shot local Pico worker. No listener, stdout/stderr are never request logs."""
-import argparse, hashlib, json, pathlib, sys, wave, os
+import argparse, hashlib, json, pathlib, sys, wave, os, stat
 ASSETS={
 "kitten_tts_2_pico_ru_int4.onnx":(3966773,"cc9f192600bfb54d320aa3e08c0eb214d2d029adff290a6f84b2368d51ee2024"),
 "vocab.json":(1313,"f96ba7baac25095152c28d9d23bca33685cd7411aad802f9fb1c9a3d2b06d046"),
@@ -9,16 +9,20 @@ REFS=[{"text":"Вам больше нравится светлый пол?","ref
 def ck(v):
     if not v: raise ValueError("invalid")
 def verify(root):
+    def readonly(p):
+        st=p.lstat();return st.st_uid==0 and not (stat.S_IMODE(st.st_mode)&0o222) and not p.is_symlink()
+    ck(root.is_dir() and readonly(root) and readonly(root/'kittenref'))
     for name,(size,h) in ASSETS.items():
-        p=root/name;ck(p.is_file() and not p.is_symlink() and p.stat().st_size==size)
+        p=root/name;ck(p.is_file() and readonly(p) and p.stat().st_size==size)
         ck(hashlib.sha256(p.read_bytes()).hexdigest()==h)
-    init=root/'kittenref/__init__.py';ck(init.is_file() and not init.is_symlink() and init.read_bytes()==b'')
+    init=root/'kittenref/__init__.py';ck(init.is_file() and readonly(init) and init.read_bytes()==b'')
     for name,h in SOURCE.items():
-        p=root/name;ck(p.is_file() and not p.is_symlink() and p.stat().st_size<20000)
+        p=root/name;ck(p.is_file() and readonly(p) and p.stat().st_size<20000)
         b=p.read_bytes();ck(hashlib.sha1(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==h)
 def main():
     # Bound this child only; do not change existing Piper service limits.
     import resource
+    ck(os.getuid()>0 and os.getgid()>0 and os.getuid()==os.geteuid()==int(os.environ['PICO_EXPECT_UID']) and os.getgid()==os.getegid()==int(os.environ['PICO_EXPECT_GID']) and not os.getgroups())
     def bounded(kind,soft,hard):
         a,b=resource.getrlimit(kind)
         lim=hard if b==resource.RLIM_INFINITY else min(b,hard)
