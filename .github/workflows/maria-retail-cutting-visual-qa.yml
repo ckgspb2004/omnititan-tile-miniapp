@@ -1,0 +1,73 @@
+name: Scoped cutting mobile layout actual visual proof
+on:
+  push:
+    branches: [maria-retail-final-visual-20261231]
+permissions: {contents: read}
+jobs:
+  visual:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Actual responsive cutting controls fit, no horizontal overflow
+        run: |
+          mkdir -p proof
+          python - <<'PY'
+          import os,json,threading,http.server
+          from playwright.sync_api import sync_playwright
+          server=http.server.ThreadingHTTPServer(("127.0.0.1",0),http.server.SimpleHTTPRequestHandler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          BASE="http://127.0.0.1:"+str(server.server_port)
+          blocked=[];posts=[];errors=[]
+          def route(r):
+            if r.request.method!="GET":posts.append(r.request.url);r.abort()
+            elif r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+            else:blocked.append(r.request.url);r.abort()
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,reduced_motion="reduce",service_workers="block")
+            page=c.new_page();page.route("**/*",route);page.on("pageerror",lambda e:errors.append(str(e)))
+            page.goto(BASE+"/maria.html?v=20261231-retail-review-r1",wait_until="domcontentloaded")
+            page.wait_for_function("window.mariaApp?.state.products.length===187 && window.MariaRetailUI")
+            page.locator("#buyerBathroom").click()
+            page.locator("#chatQuestion").fill("Какой прайс на резку?");page.locator("#sendQuestion").click()
+            page.locator("#cuttingEstimate").wait_for(state="visible")
+            assert page.locator("#cuttingEstimate").evaluate("e=>e.open")
+            page.locator("#cuttingService").select_option("mesh_mosaic_300x300_chip_18x18")
+            page.locator("#cuttingEstimate").scroll_into_view_if_needed()
+            page.locator("#cuttingService").scroll_into_view_if_needed()
+            def bounds():
+              return page.evaluate("""()=>{let box=document.querySelector('#cuttingEstimate').getBoundingClientRect();let o={width:innerWidth,scrollWidth:document.documentElement.scrollWidth,box:{left:box.left,right:box.right}};for(let id of ['cuttingService','cuttingQuantity','cuttingAdd']){let e=document.getElementById(id),r=e.getBoundingClientRect();o[id]={left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height,width:r.width,visible:!!(r.width&&r.height)}}return o}""")
+            d=bounds()
+            assert d["scrollWidth"]<=d["width"]+1,d
+            for id in ["cuttingService","cuttingQuantity","cuttingAdd"]:
+              r=d[id];assert r["visible"] and r["height"]>=44 and r["left"]>=d["box"]["left"] and r["right"]<=min(d["width"],d["box"]["right"])+1,d
+            assert d["cuttingQuantity"]["top"]>=d["cuttingService"]["bottom"] and d["cuttingAdd"]["top"]>=d["cuttingQuantity"]["bottom"],d
+            page.locator("#cuttingQuantity").fill("2");page.locator("#cuttingAdd").click()
+            assert "3" in page.locator("#cuttingTotal").inner_text() and "200,00" in page.locator("#cuttingTotal").inner_text()
+            page.locator("#cuttingService").scroll_into_view_if_needed();page.screenshot(path="proof/mobile-cutting-visible.png")
+            # Desktop layout fits without overflow using same actual controls.
+            page.set_viewport_size({"width":1280,"height":900});page.locator("#cuttingEstimate").scroll_into_view_if_needed()
+            desktop=bounds();assert desktop["scrollWidth"]<=desktop["width"]+1,desktop
+            for id in ["cuttingService","cuttingQuantity","cuttingAdd"]:
+              r=desktop[id];assert r["height"]>=44 and r["left"]>=desktop["box"]["left"] and r["right"]<=desktop["box"]["right"]+1,desktop
+            assert not posts and not errors,(posts,errors)
+            print("CUTTING_FULL_WIDTH_CONTROLS_PASS",json.dumps({"mobile":d,"desktop":desktop,"total":page.locator("#cuttingTotal").inner_text()},ensure_ascii=False))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retail-cutting-visual-${{ matrix.engine }}
+          path: proof/
