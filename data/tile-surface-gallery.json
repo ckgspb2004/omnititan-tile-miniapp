@@ -943,8 +943,23 @@
       "score": 0
     },
     "AXIMA|Amsterdam Коричневый": {
-      "status": "no_surface_candidate",
-      "gallery_count": 2
+      "status": "gallery_surface_candidate",
+      "gallery_count": 2,
+      "path": "assets/tile-surfaces/3c1ace42cbd51bd6.jpg",
+      "source_image": "https://ageart.ru/catalog/101697_2.jpg",
+      "product_source": "https://ageart.ru/katalog/amsterdam-korichnevyy-1710921538",
+      "review": "visual-slab-photo",
+      "score": 0,
+      "source_kind": "factory_primary_photo",
+      "sha256": "3c1ace42cbd51bd6bae61b754e3430cbc750ad452ea537b1703fd9d26e013dc1",
+      "source_sha256": "3c1ace42cbd51bd6bae61b754e3430cbc750ad452ea537b1703fd9d26e013dc1",
+      "source_dimensions": [
+        1181,
+        197
+      ],
+      "face_count_verified": 1,
+      "rights": "approved-project-scope",
+      "review_note": "Exact owned first-party gallery link and full visual QA; no independent additional factory faces."
     },
     "AXIMA|Amsterdam коричневый": {
       "status": "gallery_surface_candidate",
@@ -1027,8 +1042,23 @@
       "score": 0
     },
     "AXIMA|Bergen бежевый": {
-      "status": "no_surface_candidate",
-      "gallery_count": 2
+      "status": "gallery_surface_candidate",
+      "gallery_count": 2,
+      "path": "assets/tile-surfaces/0e2e15c7f1a7e49f.jpg",
+      "source_image": "https://ageart.ru/catalog/101701_2.jpg",
+      "product_source": "https://ageart.ru/katalog/bergen-bezhevyy",
+      "review": "visual-slab-photo",
+      "score": 0,
+      "source_kind": "factory_primary_photo",
+      "sha256": "0e2e15c7f1a7e49f83a4016d84fff3b1e6eab525a7a715ddd3197bb303b324d4",
+      "source_sha256": "0e2e15c7f1a7e49f83a4016d84fff3b1e6eab525a7a715ddd3197bb303b324d4",
+      "source_dimensions": [
+        1200,
+        200
+      ],
+      "face_count_verified": 1,
+      "rights": "approved-project-scope",
+      "review_note": "Exact owned first-party gallery link and full visual QA; no independent additional factory faces."
     },
     "AXIMA|Bergen светло-бежевый": {
       "status": "gallery_surface_candidate",
