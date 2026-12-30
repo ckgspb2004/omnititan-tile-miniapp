@@ -1375,6 +1375,79 @@
           "review": "visual-slab-photo",
           "rights": "approved",
           "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/2c1a9348f07d919f.jpg",
+          "sha256": "2c1a9348f07d919f2a8ba1bdbeca07a8ca63fa3e5e743076a40826a1edb82c0a",
+          "source_image": "https://ageart.ru/catalog/101148_5.jpg",
+          "product_source": "https://ageart.ru/katalog/bardiglio-nuvolato-light-aa120704p-1200-600",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
+    },
+    "AGE ART Slim|Como Granular Beige matt MD09": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/7046aacdece1dbe0.jpg",
+          "sha256": "f7f262b27f417d02e5f54c665a231d6f417f6eca4f4aab0aeaf21ef8a81eaab6",
+          "native_source_sha256": "ce46db9eedd3196d752d5bad7636561e2f0588879d1c1b17e87a42f017f01ab6",
+          "source_image": "https://ageart.ru/catalog/101718_5.jpg",
+          "product_source": "https://ageart.ru/katalog/md09",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/24be4e49cbbecdd6.jpg",
+          "sha256": "24be4e49cbbecdd6b4b052109380285344bcfab07210c14319985247b23d98a5",
+          "source_image": "https://ageart.ru/catalog/101718_4.jpg",
+          "product_source": "https://ageart.ru/katalog/md09",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/9ac1ffce8cd777c2.jpg",
+          "sha256": "9ac1ffce8cd777c27fbaa55ce73684aee4c8bf05a1d317748ca6e743bfc238a7",
+          "source_image": "https://ageart.ru/catalog/101718_3.jpg",
+          "product_source": "https://ageart.ru/katalog/md09",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
+    },
+    "AGE ART Slim|Como Granular Greige matt MD11": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/71b04eb0f44cdd49.jpg",
+          "sha256": "c564d640a02e2977eb3707579190d587b87b012e79d1257518ef657054747a33",
+          "native_source_sha256": "e598d29bb22405a9c0d3203b848547ab083e8882583b769e14898640b0af10a3",
+          "source_image": "https://ageart.ru/catalog/101720_5.jpg",
+          "product_source": "https://ageart.ru/katalog/md11",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/36ac03bca38f81ef.jpg",
+          "sha256": "36ac03bca38f81efa5733c32e35ac1634fcf741bdb7c5fa82d6e6571459214be",
+          "source_image": "https://ageart.ru/catalog/101720_4.jpg",
+          "product_source": "https://ageart.ru/katalog/md11",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/0a25c143c321f34e.jpg",
+          "sha256": "0a25c143c321f34ec39ea09767a589fd8b8ae73df3cd9107850e35799648ae65",
+          "source_image": "https://ageart.ru/catalog/101720_3.jpg",
+          "product_source": "https://ageart.ru/katalog/md11",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
         }
       ]
     }
