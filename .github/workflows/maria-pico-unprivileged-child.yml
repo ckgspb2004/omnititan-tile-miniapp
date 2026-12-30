@@ -1,4 +1,4 @@
-name: Native Pico root to unprivileged child isolation test
+name: Native Pico isolated root-owned interpreter child test
 on:
   push:
     branches: [maria-pico-offline-public-inputs-20261231]
@@ -45,8 +45,18 @@ jobs:
           sudo -n chown -R root:root /tmp/pico-secure-release
           sudo -n find /tmp/pico-secure-release -type d -exec chmod 555 {} +
           sudo -n find /tmp/pico-secure-release -type f -exec chmod 444 {} +
-          py="$(readlink -f "$(command -v python)")"
-          test "$(stat -c %u "$py")" = 0 || { echo HOSTED_INTERPRETER_NOT_ROOT_OWNED; exit 1; }
+          # Hosted setup-python executable is runner-owned. Copy only this official cached runtime
+          # to a new ephemeral root-owned test directory; never chmod/chown the shared original.
+          orig="$(readlink -f "$(command -v python)")"
+          src="$(dirname "$(dirname "$orig")")"
+          case "$src" in /opt/hostedtoolcache/Python/3.10.*/x64) ;; *) echo UNEXPECTED_CP310_CACHE; exit 1;; esac
+          test "$(du -sm "$src" | cut -f1)" -lt 500
+          sudo -n cp -a "$src" /tmp/pico-test-python
+          sudo -n chown -R root:root /tmp/pico-test-python
+          sudo -n chmod -R a-w /tmp/pico-test-python
+          py="$(readlink -f /tmp/pico-test-python/bin/python3.10)"
+          test "$(stat -c %u "$py")" = 0
+          "$py" --version
           sudo -n timeout 90s "$py" -B qa/pico-server-option/http-test.py
       - uses: actions/upload-artifact@v4
         with:
