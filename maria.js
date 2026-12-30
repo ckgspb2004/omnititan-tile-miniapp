@@ -256,7 +256,7 @@ function ensureRoomRenderer(){
  if(window.OmniRoomRenderer){roomRenderer=window.OmniRoomRenderer;return Promise.resolve(roomRenderer);}
  if(rendererPromise)return rendererPromise;
  rendererPromise=new Promise(resolve=>{
-  const script=document.createElement("script");script.src="room-renderer.js?v=20261230-faces-r12";script.async=true;
+  const script=document.createElement("script");script.src="room-renderer.js?v=20261230-faces-r13";script.async=true;
   let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);roomRenderer=window.OmniRoomRenderer||null;if(!roomRenderer)rendererPromise=null;resolve(roomRenderer)};
   const timer=setTimeout(finish,12000);script.onload=finish;script.onerror=finish;document.head.append(script);
  });
