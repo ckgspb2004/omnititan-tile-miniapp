@@ -109,7 +109,7 @@ jobs:
             t.goto(BASE+"/index.html#home",wait_until="domcontentloaded");t.locator("#guideLaunch").click()
             fr=t.frame_locator("#mariaConsultDialog iframe")
             fr.locator("#buyerBathroom").wait_for(state="visible")
-            assert "seller-ux-r1&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            assert "seller-pcm-r2&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
             inspect(t,fr,"bath","proof/embedded.png",True)
             print("SELLER_REAL_HOME_EMBEDDED_PASS")
             b.close()
