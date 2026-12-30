@@ -1450,6 +1450,38 @@
           "orientation": "fixed"
         }
       ]
+    },
+    "AGE ART Slim|Como Granular White matt MD10": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/027ae426e493ba04.jpg",
+          "sha256": "875111b72ba51ba280adb3c9e7c84e538b3d65278657b8b85d1cc134b5db0267",
+          "native_source_sha256": "90685dd51be469649dd289adbd081d63cbbde72f4f478486163b9cf3fdf5f243",
+          "source_image": "https://ageart.ru/catalog/101719_5.jpg",
+          "product_source": "https://ageart.ru/katalog/md10",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/0e8878354783accd.jpg",
+          "sha256": "0e8878354783accde9d9fbcc2f9ae046442308af4f4f0074730ed5ff1b8db2dc",
+          "source_image": "https://ageart.ru/catalog/101719_4.jpg",
+          "product_source": "https://ageart.ru/katalog/md10",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/1cbed3222e47231d.jpg",
+          "sha256": "1cbed3222e47231d6b2b3f963dbdc697d16528c8297a142df05e28abafcac5c2",
+          "source_image": "https://ageart.ru/catalog/101719_3.jpg",
+          "product_source": "https://ageart.ru/katalog/md10",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
     }
   }
 }
