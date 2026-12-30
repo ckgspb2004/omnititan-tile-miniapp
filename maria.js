@@ -1038,6 +1038,7 @@ function stopSpeech(){
  if(state.lipFrame)cancelAnimationFrame(state.lipFrame);
  state.lipFrame=0;state.speaking=false;
  for(const b of soundBars)b.style.height="4px";
+ window.mariaAudioPlaybackDiagnostics={status:"stopped",contextState:state.audioContext?.state||"unavailable",voiceRequest:state.voiceRequest};
  sayStatus("Озвучка остановлена")
 }
 function deviceRussianVoice(){try{return (window.speechSynthesis?.getVoices()||[]).find(v=>v.localService===true&&/^ru(?:[-_]|$)/i.test(v.lang))||null}catch{return null}}
@@ -1047,8 +1048,8 @@ function speakDevice(text,id){
  const u=new U(prepareTileSpeech(text));u.voice=voice;u.lang=voice.lang;u.rate=.94;state.deviceUtterance=u;
  const valid=()=>id===state.voiceRequest&&state.deviceUtterance===u;
  const failed=()=>{if(!valid())return;clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0;state.deviceUtterance=null;state.speaking=false;setMariaBodySpeech(false);$("retryVoice").hidden=false;sayStatus("Не удалось включить голос устройства. Нажмите «Повторить звук».")};
- u.onstart=()=>{if(valid()){clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0;state.speaking=true;setAvatarStatus("Голос устройства · без мимики");sayStatus("Мария говорит голосом устройства");setMariaBodySpeech(true);if(speechPanel.classList.contains("show-full"))loadMariaBody()}};
- u.onend=()=>{if(valid()){clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0;state.deviceUtterance=null;state.speaking=false;setMariaBodySpeech(false);sayStatus("Ответ завершён · голос устройства")}};
+ u.onstart=()=>{if(valid()){clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0;state.speaking=true;setAvatarStatus("Голос устройства · без мимики");sayStatus("Мария говорит голосом устройства");window.mariaAudioPlaybackDiagnostics={status:"device-playing",engine:"local-device",route:"speech-synthesis",receiverMeasured:false};setMariaBodySpeech(true);if(speechPanel.classList.contains("show-full"))loadMariaBody()}};
+ u.onend=()=>{if(valid()){clearTimeout(state.deviceWatchdog);state.deviceWatchdog=0;state.deviceUtterance=null;state.speaking=false;setMariaBodySpeech(false);sayStatus("Ответ завершён · голос устройства");window.mariaAudioPlaybackDiagnostics={status:"device-ended",engine:"local-device",route:"speech-synthesis",receiverMeasured:false}}};
  u.onerror=failed;
  try{sayStatus("Подключаю русский голос устройства…");synth.speak(u);if(valid()&&!state.speaking){state.deviceWatchdog=setTimeout(()=>{if(valid()&&!state.speaking){try{synth.cancel()}catch{}failed()}},4000)};return true}catch{failed();return false}
 }
