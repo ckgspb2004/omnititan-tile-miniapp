@@ -190,16 +190,27 @@ jobs:
             pp.route("**/*",lambda r:r.continue_() if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")) else r.abort())
             pp.goto(BASE+"/maria.html",wait_until="domcontentloaded")
             pp.wait_for_function("window.mariaApp?.state.products.length===193")
-            pp.locator("#buyerBathroom").click()
+            pp.locator("#buyerLiving").click()
             pp.locator("#buyerFilterToggle").click()
             pp.locator("#catalogSearch").fill("AA120103T")
             pp.locator("#products article button").first.click()
-            pp.wait_for_function("window.mariaApp.state.selected.floor?.name==='AA120103T'&&window.mariaApp.state.faceUsage?.floor?.sourceAlignment?.rotated===3&&window.mariaApp.state.faceUsage.floor.available===3&&window.mariaApp.state.faceUsage.floor.used===3")
+            pp.wait_for_function("window.mariaApp.state.selected.floor?.name==='AA120103T'&&window.mariaApp.state.faceUsage?.floor?.available>0")
+            print("ACTUAL_FLOOR_DIAGNOSTIC",json.dumps(pp.evaluate("""async()=>{const p=window.mariaApp.state.selected.floor,key=p.brand+"|"+p.name,m=await fetch("data/tile-faces-reviewed.json").then(r=>r.json());const rows=OmniRoomRenderer.approvedFaceRecords(m,key,p.surface_photo),faces=await OmniRoomRenderer.loadVerifiedFaces(key,p.surface_photo);return {usage:window.mariaApp.state.faceUsage,records:rows.length,photos:faces.map(f=>[f.image.naturalWidth,f.image.naturalHeight]),primary:p.surface_photo}}"""),ensure_ascii=False))
+            pp.screenshot(path="proof/real-AA120103T-floor.png")
+            # Await the full actual pack, then report decoded and visible counts separately.
+            pp.wait_for_function("window.mariaApp.state.faceUsage?.floor?.available===3")
+            actual=pp.evaluate("window.mariaApp.state.faceUsage.floor");print("ACTUAL_FLOOR_FULL_PACK",actual)
+            assert actual["sourceAlignment"]["rotated"]==3 and actual["used"]==3,actual
             pp.locator("#buyerNext").click()
             if pp.locator("#catalogSearch").is_hidden():pp.locator("#buyerFilterToggle").click()
             pp.locator("#catalogSearch").fill("AA120211AS")
             pp.locator("#products article button").first.click()
-            pp.wait_for_function("window.mariaApp.state.selected.wall?.name==='AA120211AS'&&window.mariaApp.state.faceUsage?.wall?.sourceAlignment?.rotated===3&&window.mariaApp.state.faceUsage.wall.available===3&&window.mariaApp.state.faceUsage.wall.used===3")
+            pp.wait_for_function("window.mariaApp.state.selected.wall?.name==='AA120211AS'&&window.mariaApp.state.faceUsage?.wall?.available>0")
+            print("ACTUAL_WALL_DIAGNOSTIC",json.dumps(pp.evaluate("window.mariaApp.state.faceUsage"),ensure_ascii=False))
+            pp.screenshot(path="proof/real-two-SKUs-original.png")
+            pp.wait_for_function("window.mariaApp.state.faceUsage?.wall?.available===3")
+            actual=pp.evaluate("window.mariaApp.state.faceUsage.wall");print("ACTUAL_WALL_FULL_PACK",actual)
+            assert actual["sourceAlignment"]["rotated"]==3 and actual["used"]==3,actual
             result=pp.evaluate("""async old=>{
               const s=window.mariaApp.state,newRenderer=OmniRoomRenderer;(0,eval)(old);const baseline=OmniRoomRenderer;window.OmniRoomRenderer=newRenderer;
               const geo=newRenderer.preset(s.sceneSrc),out=[];
@@ -229,6 +240,10 @@ jobs:
             pp.locator("#designerDirection").select_option("turn90")
             pp.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.faceUsage?.floor?.layout?.turn90",arg=oldver)
             assert corrected!=pp.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            pp.locator("#designerDirection").select_option("native")
+            pp.locator("#designerMode").select_option("offset-third")
+            pp.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode===\'offset-third\'&&!window.mariaApp.state.faceUsage.floor.layout.turn90")
+            pp.screenshot(path="proof/real-two-SKUs-designer-third.png")
             oldver=pp.evaluate("window.mariaApp.state.renderVersion")
             pp.locator("#designerMode").select_option("original")
             pp.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.faceUsage?.floor?.layout===null",arg=oldver)
