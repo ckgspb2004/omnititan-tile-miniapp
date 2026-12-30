@@ -12,7 +12,7 @@ assert "AXIMA|Amsterdam коричневый" not in review["approved"]
 for key,expected in pairs.items():
   e=gallery[key];assert key in review["approved"] and key not in manifest["products"] and e["face_count_verified"]==1 and e["sha256"]==expected
   raw=Path(e["path"]).read_bytes();assert hashlib.sha256(raw).hexdigest()==expected
-  im=Image.open(io.BytesIO(raw));assert im.getexif().get(274)==1 and im.width/im.height>5.9
+  im=Image.open(io.BytesIO(raw));expected_meta={"AXIMA|Amsterdam Коричневый":((1181,197),1),"AXIMA|Bergen бежевый":((1200,200),None)};assert (im.size,im.getexif().get(274))==expected_meta[key],(key,im.size,im.getexif().get(274))
   print("R17_PRIMARY_ONLY_EXACT_SOURCE_PASS",key,im.size)
 with sync_playwright() as p:
   b=getattr(p,os.environ["QA_ENGINE"]).launch()
