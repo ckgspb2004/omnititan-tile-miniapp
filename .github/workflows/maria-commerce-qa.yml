@@ -1,11 +1,14 @@
 name: Maria dedicated sales consultant QA
 on:
   push:
-    branches: [main]
+    branches: [main, maria-consult-speech-integrated-20261231]
     paths:
       - maria.html
       - maria.css
       - maria.js
+      - maria-speech-text.js
+      - maria-buyer-mobile.js
+      - maria-buyer-mobile.css
       - data/tile-gallery-reviewed.json
       - data/tile-surface-gallery.json
       - .github/workflows/maria-commerce-qa.yml
@@ -109,18 +112,23 @@ jobs:
             // The old quick action is hidden on mobile. Exercise the visible
             // customer route and assert selections persist into calculation.
             await mobile.locator('#buyerBathroom').click();
-            await mobile.waitForFunction(()=>window.mariaApp.state.surface==='floor' && window.mariaApp.state.roomName==='ванной');
-            await mobile.locator('#products .tile-card button').first().click();
+            await mobile.waitForFunction(()=>window.mariaApp.state.roomName==='ванной' && document.querySelectorAll('.buyer-seller-card').length===2 && !window.mariaApp.state.selected.floor && !window.mariaApp.state.selected.wall);
+            const floorKey=await mobile.locator('.buyer-seller-card[data-surface="floor"]').getAttribute('data-product-key');
+            const wallKey=await mobile.locator('.buyer-seller-card[data-surface="wall"]').getAttribute('data-product-key');
+            if(!floorKey||!wallKey||floorKey===wallKey)throw Error('Mobile independent offers missing');
+            await mobile.locator('.buyer-seller-card[data-surface="floor"] button').click();
             if(!await mobile.locator('#roomSection').evaluate(x=>x.classList.contains('active')))throw Error('Mobile selection failed');
             const floor=await mobile.evaluate(()=>window.mariaApp.state.selected.floor?.name);
-            await mobile.locator('#buyerNext').click();
-            await mobile.waitForFunction(()=>window.mariaApp.state.surface==='wall' && document.querySelector('#catalogSection').classList.contains('active'));
-            await mobile.locator('#products .tile-card button').first().click();
+            if(!await mobile.evaluate(key=>window.mariaApp.state.selected.floor.brand+'|'+window.mariaApp.state.selected.floor.name===key&&!window.mariaApp.state.selected.wall,floorKey))throw Error('Wrong floor or automatic wall');
+            await mobile.locator('#buyerPreviewApply').click();
             await mobile.waitForFunction(()=>window.mariaApp.state.selected.wall && document.querySelector('#roomSection').classList.contains('active'));
             const wall=await mobile.evaluate(()=>window.mariaApp.state.selected.wall.name);
-            if(!floor||!wall)throw Error('Mobile floor/wall choices missing');
+            if(!floor||!wall||!await mobile.evaluate(key=>window.mariaApp.state.selected.wall.brand+'|'+window.mariaApp.state.selected.wall.name===key,wallKey))throw Error('Mobile floor/wall choice missing or wrong wall');
             await mobile.locator('#buyerNext').click();
             if(!await mobile.locator('#calcSection').evaluate(x=>x.classList.contains('active')))throw Error('Mobile Maria calc command failed');
+            if(!await mobile.locator('#prepareQuote').isDisabled())throw Error('Premature manager form');
+            await mobile.locator('#buyerConfirmPreliminary').click();
+            if(!await mobile.evaluate(()=>window.mariaApp.buyerDimensionApproval()?.provisional===true)||await mobile.locator('#prepareQuote').isDisabled())throw Error('Explicit preliminary dimensions gate failed');
             if(!await mobile.evaluate(({floor,wall})=>window.mariaApp.state.selected.floor.name===floor&&window.mariaApp.state.selected.wall.name===wall,{floor,wall}))throw Error('Mobile estimate lost selections');
             if(!(await mobile.locator('#floorPieces').innerText()).includes('шт')||!(await mobile.locator('#wallPieces').innerText()).includes('шт'))throw Error('Mobile quantity output missing');
             if(errs.length)throw Error('Mobile JavaScript failures: '+errs.join(' | '));
