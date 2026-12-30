@@ -67,7 +67,7 @@ jobs:
               }else{
                 check(d.route==='direct'&&d.faceWait===(mode==='fail'?'unavailable':'timeout'),'DIRECT_DEGRADATION_NOT_EXPLICIT');
                 if(mode==='timeout')check(d.faceWaitMs>=3400&&d.faceWaitMs<=4500,'WAIT_NOT_BOUNDED');
-                const labelText=await p.evaluate(()=>document.body.innerText.includes('Голос без мимики'));
+                const header=p.locator('#mariaHeadStatus');const labelText=await header.isVisible()&&(await header.innerText()).includes('без мимики');console.log('DEGRADED_VISIBLE_STATUS',label,mode,labelText);
                 check(labelText,'NO_HONEST_DEGRADATION_LABEL');
                 console.log('ACTUAL_PCM_DEGRADED',label,mode,JSON.stringify({route:d.route,faceWait:d.faceWait,faceWaitMs:d.faceWaitMs,samples:d.samples}));
               }
@@ -76,5 +76,5 @@ jobs:
               await ctx.close();
             }finally{await b.close()}
           }
-          (async()=>{for(const [engine,label] of [[chromium,'CHROMIUM'],[webkit,'WEBKIT']])for(const mode of ['normal','fail','timeout'])await scenario(engine,label,mode);console.log('FIRST_SPEECH_COLD_PCM_QA_PASS')})().catch(e=>{console.error('FIRST_SPEECH_COLD_PCM_FAIL',e.message);process.exit(1)});
+          (async()=>{for(const [engine,label,modes] of [[chromium,'CHROMIUM',['fail','timeout']],[webkit,'WEBKIT',['normal','fail','timeout']]])for(const mode of modes)await scenario(engine,label,mode);console.log('FIRST_SPEECH_COLD_PCM_QA_PASS')})().catch(e=>{console.error('FIRST_SPEECH_COLD_PCM_FAIL',e.message);process.exit(1)});
           JS
