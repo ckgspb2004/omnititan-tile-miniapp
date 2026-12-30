@@ -29,7 +29,7 @@ function start(onStatus){
  const s={worker:new Worker(WORKER_URL),status:onStatus,job:null,readyResolve:null,readyReject:null,startupTimer:0,jobTimer:0};
  active=s;
  s.ready=new Promise((resolve,reject)=>{s.readyResolve=resolve;s.readyReject=reject});
- s.startupTimer=setTimeout(()=>discard(s,Error("LOCAL_VOICE_LOAD_TIMEOUT")),14000);
+ s.startupTimer=setTimeout(()=>discard(s,Error("LOCAL_VOICE_LOAD_TIMEOUT")),65000);
  s.worker.onerror=()=>discard(s,Error("LOCAL_VOICE_WORKER_ERROR"));
  s.worker.onmessageerror=()=>discard(s,Error("LOCAL_VOICE_MESSAGE_ERROR"));
  s.worker.onmessage=({data})=>{
@@ -77,7 +77,7 @@ async function run(text,{signal,onStatus}){
  onStatus("Новый голос готовит ответ…");
  const id=++nextId;const started=performance.now();
  const result=await new Promise((resolve,reject)=>{
-  s.job={id,resolve,reject};s.jobTimer=setTimeout(()=>discard(s,Error("LOCAL_VOICE_SYNTH_TIMEOUT")),9000);
+  s.job={id,resolve,reject};s.jobTimer=setTimeout(()=>discard(s,Error("LOCAL_VOICE_SYNTH_TIMEOUT")),45000);
   try{s.worker.postMessage({type:"speak",id,text,voice:s.voice,speed:1.02})}catch(e){discard(s,e)}
  });
  checkAbort(signal);
