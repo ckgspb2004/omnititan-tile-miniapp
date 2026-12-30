@@ -15,8 +15,8 @@ async function proof(page,id,tag){
 async function run(browserType,mobile){
  const browser=await browserType.launch({headless:true,...(!mobile?{args:["--no-sandbox","--disable-dev-shm-usage","--disable-background-networking"]}:{})});
  const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1365,height:920},deviceScaleFactor:mobile?2:1,isMobile:mobile,hasTouch:mobile,reducedMotion:"reduce"});
- const errors=[],network=[],page=await ctx.newPage();page.setDefaultTimeout(12000);page.on("pageerror",e=>errors.push(e.message));
- await ctx.route("**/*",async r=>{const u=new URL(r.request().url());network.push({host:u.host,method:r.request().method()});if(u.origin!==new URL(base).origin||!u.pathname.startsWith("/omnititan-tile-miniapp/")||r.request().method()!=="GET")return r.abort();const rel=u.pathname.slice("/omnititan-tile-miniapp/".length)||"index.html";const ext=path.extname(rel);if(!types[ext]||rel.includes("..")||!fs.existsSync(rel))return r.abort();return r.fulfill({contentType:types[ext],body:fs.readFileSync(rel)});});
+ const errors=[],network=[],page=await ctx.newPage();page.setDefaultTimeout(12000);page.on("pageerror",e=>errors.push(e.stack||e.message));
+ await ctx.route("**/*",async r=>{const u=new URL(r.request().url());network.push({host:u.host,method:r.request().method()});if(u.origin!==new URL(base).origin||!u.pathname.startsWith("/omnititan-tile-miniapp/")||r.request().method()!=="GET")return r.abort();const rel=u.pathname.slice("/omnititan-tile-miniapp/".length)||"index.html";const ext=path.extname(rel);if(rel.includes("..")||!fs.existsSync(rel)||!fs.statSync(rel).isFile())return r.abort();return r.fulfill({contentType:types[ext]||({".mjs":"application/javascript",".wasm":"application/wasm",".mp4":"video/mp4",".wav":"audio/wav"}[ext]||"application/octet-stream"),body:fs.readFileSync(rel)});});
  const variant=mobile?"mobile-webkit":"desktop-chromium";
  try{
   // HOME: actual public entry and actual product-detail floor & wall buttons.
@@ -48,7 +48,7 @@ async function run(browserType,mobile){
   // Dedicated consultant: actual public page loads exact 193/150 and distinct floor/wall buttons.
   await page.goto(base+"maria.html?v=20261230-room-geometry-r1");
   await page.waitForFunction(()=>window.mariaApp?.state.products.length===193&&Object.keys(window.mariaApp.state.tileSurfaceStatus).length===150&&window.mariaApp.state.renderVersion>0);
-  await page.evaluate(()=>window.mariaApp.switchTo("roomSection"));
+  await page.evaluate(()=>{window.mariaApp.state.voiceOptedOut=true;window.mariaApp.state.voiceEnabled=false;window.mariaApp.switchTo("roomSection")});
   const pickMaria=async(name,surface)=>{
    await page.locator(surface==="floor"?"#roomChooseFloor":"#roomChooseWall").click();
    await page.locator("#catalogSearch").fill(name);
