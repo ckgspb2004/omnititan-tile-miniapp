@@ -538,17 +538,18 @@ function preferences(q,raw){
  const brightness=/(?:^| )(?:светл[а-я]*|посветл[а-я]*|light)(?: |$)/.test(q)?"light":/(?:^| )(?:темн[а-я]*|потемн[а-я]*|dark)(?: |$)/.test(q)?"dark":null;
  if(relative&&tone&&(tone[0]==="light"||tone[0]==="dark"))tone=null;
  const style=styleRules.find(x=>x[1].test(q));
- const finish=/матов|(?:^| )matt(?: |$)|без глянц|не глянц/.test(q)?"matte":/полирован|глянц/.test(q)?"polished":null;
+ const finish=/матов|(?:^| )matt(?: |$)/.test(q)?"matte":/без глянц|не глянц|не полирован/.test(q)?"nonGlossy":/полирован|глянц/.test(q)?"polished":null;
  const fmt=tileFormat(raw,q);
  return { ...(tone?{tone:tone[0]}:{}), ...(brightness&&(relative||tone&&tone[0]!=="light"&&tone[0]!=="dark")?{brightness}:{}), ...(style?{style:style[0]}:{}), ...(finish?{finish}:{}), ...(fmt?{format:fmt}:{}), ...(brandOf(q)?{brand:brandOf(q)}:{}) }
 }
 function preferenceLabel(p){
- const a=[];if(p.tone)a.push(toneRules.find(x=>x[0]===p.tone)?.[3]);if(p.brightness)a.push(p.brightness==="light"?"светлый оттенок":"тёмный оттенок");if(p.style)a.push(styleRules.find(x=>x[0]===p.style)?.[3]);if(p.finish)a.push(p.finish==="matte"?"с матовым обозначением":"с полированной поверхностью в данных");if(p.format)a.push(p.format.replace("x"," × ")+" мм");if(p.brand)a.push(p.brand);return a.filter(Boolean).join(", ")
+ const a=[];if(p.tone)a.push(toneRules.find(x=>x[0]===p.tone)?.[3]);if(p.brightness)a.push(p.brightness==="light"?"светлый оттенок":"тёмный оттенок");if(p.style)a.push(styleRules.find(x=>x[0]===p.style)?.[3]);if(p.finish)a.push(p.finish==="matte"?"с матовым обозначением":p.finish==="nonGlossy"?"без подтверждённого глянца":"с полированной поверхностью в данных");if(p.format)a.push(p.format.replace("x"," × ")+" мм");if(p.brand)a.push(p.brand);return a.filter(Boolean).join(", ")
 }
 // The current catalogue contains finish/format, but no confirmed use class.
 // A matt label can conflict with the finish field. Rank visual choices, never
 // assert that a tile is certified for a floor, wet area, or a wall.
 const offerSeen={floor:new Set(),wall:new Set(),general:new Set()};
+const offerSkipped={floor:new Set(),wall:new Set(),general:new Set()};
 function offerBucket(target){return target==="floor"?"floor":target==="wall"?"wall":"general"}
 function priorOffers(target,extra=new Set(),cross=true){
  const key=offerBucket(target),out=new Set(extra);
@@ -574,13 +575,16 @@ function eligibleProducts(p={},excluded=new Set()){
   if(p.style&&!styleRules.find(y=>y[0]===p.style)?.[2].test(name))return false;
   if(p.finish==="matte"&&!finish.matte)return false;
   if(p.finish==="polished"&&!finish.polished)return false;
+  if(p.finish==="nonGlossy"&&(!finish.matte||finish.conflict))return false;
   if(p.format&&(!fmt||[fmt.a,fmt.b].sort((a,b)=>a-b).join("x")!==p.format))return false;
   return true
  })
 }
 function surfaceScore(x,target){
  const f=finishEvidence(x),fmt=parseFormat(x),rect=fmt&&fmt.a!==fmt.b;
- return (x.surface_photo?12:0)+(target==="floor"?(f.matte?24:0)+(rect?0:2):target==="wall"?(f.polished?14:0)+(rect?6:0):0)
+ const floorTone=dlg.preferences.floor.tone, floorName=norm(state.selected.floor?.name),quietFloor=["beige","white","light","grey"].includes(floorTone)||toneRules.slice(0,3).some(y=>y[2].test(floorName));
+ const quietWall=target==="wall"&&quietFloor&&toneRules.slice(0,3).some(y=>y[2].test(norm(x.name)))?9:0;
+ return quietWall+(x.surface_photo?12:0)+(target==="floor"?(f.matte?24:0)+(rect?0:2):target==="wall"?(f.polished?14:0)+(rect?6:0):0)
 }
 function variedProducts(pool,target,limit=5){
  const sorted=[...pool].sort((a,b)=>surfaceScore(b,target)-surfaceScore(a,target));
@@ -822,9 +826,15 @@ function consultationAnswer(q,raw,surface,target){
   if(t){dlg.activeSurface=t;switchSurface(t)}
   const pref=last?.kind==="shortlist"&&last.surface===t?last.pref:t?dlg.preferences[t]:dlg.unassigned;
   const shown=priorOffers(t,new Set(distinctProducts([...state.shortlist,...(last?.products||[]),state.selected[t]]).map(productKey)));
-  const current=pref||{};
-  if(dlg.starterOffer){consultStarter("Вот другие коллекции, которые ещё не показывала.",t,current,shown);return true}
-  showRecommendations(recommended(current,shown,t),"Посмотрим другие позиции с теми же условиями"+(t?" для "+surfaceName(t):"")+".",t,current);return true
+  const current=pref||{},sameSurface=last?.surface===t;
+  if(sameSurface)for(const p of last?.products||[])offerSkipped[offerBucket(t)].add(productKey(p));
+  // Prefer different collection families while keeping explicit user constraints.
+  const pool=eligibleProducts(current,shown);
+  const families=new Set(sameSurface?(last?.products||[]).map(collectionFamily):[]);
+  const newFamilies=pool.filter(p=>!families.has(collectionFamily(p)));
+  const items=variedProducts(newFamilies.length?newFamilies:pool,t,dlg.starterOffer?3:5);
+  const intro=(sameSurface?"Покажу другие коллекции с теми же условиями":"Подбираю отдельно")+(t?" для "+surfaceName(t):"")+".";
+  showRecommendations(items,intro,t,current,{starter:dlg.starterOffer});return true
  }
  if(!compare&&!field&&!suitability&&!(commerce&&(/(?:перв|втор|трет|четверт|пят)[а-я]*|у нее|у него|у этой|у этого/.test(q))))return false;
  const ref=consultationReference(q,surface,compare);const items=ref.items;
@@ -863,7 +873,15 @@ function continueSalesStep(q){
   const where=state.selected.floor&&!state.selected.wall?"wall":state.selected.wall&&!state.selected.floor?"floor":null;
   if(!where){dlg.nextAction=null;return false}
   dlg.activeSurface=where;switchSurface(where);const pref=dlg.preferences[where]||{};
-  showRecommendations(recommended(pref,priorOffers(where),where),"Подберу отдельные варианты для "+surfaceName(where)+(state.roomName?" "+state.roomName:" вашего интерьера")+".",where,pref);return true
+  const fresh=recommended(pref,priorOffers(where),where);
+  if(fresh.length){showRecommendations(fresh,"Подберу отдельные варианты для "+surfaceName(where)+(state.roomName?" "+state.roomName:" вашего интерьера")+".",where,pref);return true}
+  // The buyer accepted the invitation to return to an unfinished surface:
+  // only explicitly return to earlier, non-skipped matching variants.
+  const opposite=where==="floor"?"wall":"floor",excluded=new Set(offerSkipped[where]);
+  if(state.selected[opposite])excluded.add(productKey(state.selected[opposite]));
+  const earlier=recommended(pref,excluded,where).filter(p=>offerSeen[where].has(productKey(p)));
+  if(earlier.length){showRecommendations(earlier,"Вернёмся к ранее показанным вариантам для "+surfaceName(where)+", которые соответствуют вашим условиям. Новых точных совпадений нет.",where,pref);return true}
+  showRecommendations([],"Для "+surfaceName(where)+" новых точных совпадений не осталось.",where,pref);return true
  }
  if(action==="estimate"){calculationReply("Посчитаем по размерам комнаты. ");return true}
  if(action==="quote"){prepareSalesQuote();return true}
