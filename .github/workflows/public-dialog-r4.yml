@@ -1,0 +1,101 @@
+name: Public Maria r4 buyer conversation verification
+on:
+  push:
+    branches: [maria-public-dialog-r4-20261230]
+permissions: {contents: read}
+jobs:
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Exact live bytes and customer dialogue
+        run: |
+          mkdir -p proof
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os,json,hashlib,urllib.request,time,re
+          BASE="https://ckgspb2004.github.io/omnititan-tile-miniapp"
+          EXPECTED={"index.html":"124a8cbf679622023b30b3b534064bfbff04713e","maria-showroom-entry.js":"2c00febd676759b1171f75ef4581ac3deeed5fe8","maria.html":"a44e9558dc6bba02f048de49e5ba245588cd0b44","maria.js":"7ebf3f134ea63fab7eb2ed2146ad0bc17f441d8f"}
+          def check():
+            for name,expected in EXPECTED.items():
+              req=urllib.request.Request(BASE+"/"+name+"?qa=20261230-dialog-r4",headers={"Cache-Control":"no-cache"})
+              with urllib.request.urlopen(req,timeout=25) as response:
+                data=response.read();assert response.status==200
+                actual=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+                if actual!=expected:return False
+            return True
+          for attempt in range(8):
+            if check():break
+            time.sleep(10)
+          else:raise AssertionError("PUBLIC_BLOB_MISMATCH")
+          print("PUBLIC_EXACT_FOUR_BLOBS_PASS",EXPECTED)
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+            page=c.new_page();errors=[];external=[]
+            page.on("pageerror",lambda e:errors.append(str(e)))
+            def route(r):
+              if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+              else:external.append(r.request.url);r.abort()
+            page.route("**/*",route)
+            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            top=page.locator(".buyer-home-cta");top.wait_for(state="visible")
+            assert "dialog-r4" in top.get_attribute("href")
+            top.click();page.wait_for_url("**/maria.html?v=20261230-dialog-r4")
+            page.wait_for_function("window.mariaApp?.state.products.length===193")
+            assert "dialog-r4" in page.locator("script[src^='maria.js']").get_attribute("src")
+            trace=[]
+            def turn(text):
+              old=page.evaluate("window.mariaApp.state.lastReply")
+              page.locator("#chatQuestion").fill(text);page.locator("#sendQuestion").click()
+              page.wait_for_function("old=>window.mariaApp.state.lastReply!==old",arg=old)
+              state=page.evaluate("""()=>{const s=window.mariaApp.state,d=s.dialog; return {reply:s.lastReply,shortlist:s.shortlist.map(x=>x.brand+'|'+x.name),surface:d.shortlistSurface,pref:d.consultation?.pref||{},floor:s.selected.floor?.name||null,wall:s.selected.wall?.name||null,next:d.nextAction||null,budget:d.budgets||{}}}""")
+              trace.append({"text":text,**state});return state
+            f=turn("Подбери бежевую матовую плитку на пол")
+            assert f["surface"]=="floor" and f["pref"].get("tone")=="beige" and f["shortlist"]
+            w=turn("Другие варианты на стены")
+            assert w["surface"]=="wall" and not w["pref"] and w["shortlist"] and not set(w["shortlist"])&set(f["shortlist"])
+            w2=turn("Не эту, покажи другую")
+            assert w2["surface"]=="wall" and w2["shortlist"] and not set(w2["shortlist"])&set(w["shortlist"])
+            chosen=turn("Первый на стены");assert chosen["wall"] and chosen["next"]=="remaining-surface"
+            facts=turn("Какая у неё толщина?");assert facts["next"]=="remaining-surface" and "мм" in facts["reply"]
+            go=turn("Давайте")
+            assert go["surface"]=="floor" and go["shortlist"]==f["shortlist"] and go["pref"]==f["pref"] and chosen["wall"]==go["wall"]
+            picked=turn("Первый на пол");assert picked["floor"] and picked["wall"]==chosen["wall"] and picked["next"]=="estimate"
+            budget=turn("Бюджет до 1 500 рублей за м²");assert budget["budget"].get("general")=={"amount":1500,"unit":"area"} and "нет подтверждённых цен" in budget["reply"]
+            turn("Подготовь заявку")
+            quote=page.locator("#quoteText").input_value()
+            assert "Бюджет покупателя: до 1" in quote and "500 ₽/м²" in quote
+            assert "не отправляется автоматически" in page.locator("#quoteStatus").text_content().lower()
+            assert not errors,errors
+            page.screenshot(path="proof/direct-consultation.png",full_page=True)
+            print("PUBLIC_R4_REAL_DIALOGUE_PASS",json.dumps(trace,ensure_ascii=False))
+            t=c.new_page();t.route("**/*",route)
+            t.set_viewport_size({"width":390,"height":700})
+            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
+            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            t.locator("#guideLaunch").click()
+            frame=t.frame_locator("#mariaConsultDialog iframe")
+            frame.locator("#buyerBathroom").wait_for(state="visible")
+            assert "dialog-r4&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            assert "dialog-r4" in frame.locator("script[src^='maria.js']").get_attribute("src")
+            t.screenshot(path="proof/embedded-entry.png")
+            print("PUBLIC_HOME_AND_EMBEDDED_R4_PASS","Blocked nonproject requests:",len(external))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-r4-dialog-${{ matrix.engine }}
+          path: proof/
