@@ -34,6 +34,8 @@
     "AGE ART Slim|Volcanics MR07 травертин texture matt",
     "AGE ART Slim|Volcanics TY1 texture matt",
     "AGE ART Slim|Volcanics TY2 texture matt",
+    "AGE ART Slim|Volcanics TY4 texture matt",
+    "AGE ART Slim|Volcanics TY5 texture matt",
     "AGE ART|AA120014DS",
     "AGE ART|AA120015DS",
     "AGE ART|AA120103T",
@@ -43,6 +45,7 @@
     "AGE ART|AA120223R",
     "AGE ART|AA120615DS",
     "AGE ART|AA120617DS",
+    "AGE ART|AA157003DS",
     "AGE ART|AA157004DS",
     "AGE ART|AA157006DS",
     "AGE ART|AA157007DS",
@@ -77,6 +80,7 @@
     "AXIMA|Alicante бежевый",
     "AXIMA|Alicante коричневый",
     "AXIMA|Alicante светло-серый",
+    "AXIMA|Amsterdam Коричневый",
     "AXIMA|Amsterdam кофейный",
     "AXIMA|Amsterdam светло-бежевый",
     "AXIMA|Argos серо-коричневый",
@@ -86,6 +90,7 @@
     "AXIMA|Bari Белый",
     "AXIMA|Bari Синий",
     "AXIMA|Basel светло-бежевая",
+    "AXIMA|Bergen бежевый",
     "AXIMA|Berlin антрацит",
     "AXIMA|Berlin бежевый",
     "AXIMA|Berlin коричневый",
@@ -148,10 +153,7 @@
     "AXIMA|Керамическая плитка Вегас розовая",
     "AXIMA|Керамическая плитка Вегас серая",
     "AXIMA|Керамическая плитка Вегас синяя",
-    "AXIMA|Керамическая плитка Вегас шампань",
-    "AGE ART Slim|Volcanics TY4 texture matt",
-    "AGE ART Slim|Volcanics TY5 texture matt",
-    "AGE ART|AA157003DS"
+    "AXIMA|Керамическая плитка Вегас шампань"
   ],
   "rejected": [
     "AGE ART Slim|Alabastri Light rey PR21",
@@ -249,5 +251,13 @@
       "AGE ART Slim|MR11"
     ],
     "notes": "Prior review records retained; active approved list governs preview."
+  },
+  "r17_revision": {
+    "date": "2026-12-30",
+    "new_exact_photos": [
+      "AXIMA|Amsterdam Коричневый",
+      "AXIMA|Bergen бежевый"
+    ],
+    "source_review": "Exact original supplier gallery slab images; primary-only, no multiface claim. Same named different-format row unchanged."
   }
 }
