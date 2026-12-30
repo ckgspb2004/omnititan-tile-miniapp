@@ -51,3 +51,41 @@
  #retryVoice:not([hidden]){min-height:44px!important}
  .quote-section{border-radius:14px;padding:12px}
 }
+
+/* Seller-first path is shared by direct desktop and embedded mobile. */
+.buyer-seller-steps{display:grid;gap:7px;padding:10px;border:1px solid #355570;border-radius:12px;background:#142b3f;margin:8px 0}
+.buyer-seller-steps>strong{font-size:17px;color:#eef7ff}
+.buyer-room-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.buyer-room-options button,.buyer-seller-actions button{min-height:44px;border:1px solid #76aacf;border-radius:8px;background:#193b57;color:#fff;font-weight:700;padding:8px;font-size:14px}
+.buyer-room-options button[aria-pressed=true]{background:#1375b4;border-color:#92d3ff}
+#buyerCurrentChoice,#buyerSellerNote{font-size:12px;color:#bbd5e9;line-height:1.3}
+#buyerSellerPlan:not([hidden]){display:grid;gap:8px;border-top:1px solid #46657e;padding-top:8px}
+#buyerSellerPlan[hidden],#buyerPlanEstimate[hidden]{display:none!important}
+.buyer-seller-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.buyer-seller-card{display:grid;grid-template-rows:auto 54px auto auto 1fr auto;gap:3px;min-width:0;padding:6px;border:1px solid #426582;background:#0e2236;border-radius:9px}
+.buyer-seller-card img{width:100%;height:54px;object-fit:cover;border-radius:5px}
+.buyer-seller-surface{font-size:12px;color:#9dd9fc}
+.buyer-seller-name{font-size:13px;line-height:1.2;color:#eff8ff;overflow-wrap:anywhere}
+.buyer-seller-card small{font-size:10px;line-height:1.2;color:#b7d1e6}
+.buyer-seller-card p{font-size:11px;line-height:1.25;margin:2px 0;color:#d7e7f0}
+.buyer-seller-card button{min-height:44px;border:1px solid #80c4f0;background:#087fc3;color:white;border-radius:7px;font-size:13px;font-weight:700;padding:6px}
+.buyer-seller-actions{display:flex;flex-wrap:wrap;gap:6px}
+.buyer-seller-actions button{flex:1;min-width:110px;font-size:12px}
+#buyerPlanEstimate:not([hidden]){background:#087fc3;flex-basis:100%}
+.buyer-avatar-info{margin:10px 0;color:#aac8de;font-size:12px}.buyer-avatar-info summary{cursor:pointer}.buyer-avatar-info button{margin-top:5px}
+@media(max-width:790px){
+ .intro{display:none!important}
+ .assistant-head{grid-template-columns:100px minmax(0,1fr)!important;grid-template-rows:1fr!important;align-items:center;padding:6px!important;min-height:132px}
+ #portraitStage,#portraitStage.show-full{grid-row:1!important;width:96px!important;height:128px!important;min-height:128px!important;max-height:128px!important}
+ .assistant-info{display:none!important}
+ #mariaHeadStatus{min-height:16px;max-height:28px}
+ #buyerSteps{margin:0!important;order:1;gap:5px!important}
+ #buyerSellerPlan:not([hidden]){gap:5px;padding-top:5px}
+ #buyerSellerTitle{font-size:14px}
+ .buyer-seller-card{padding:5px;grid-template-rows:auto 48px auto auto 1fr auto}
+ .buyer-seller-card img{height:48px}
+ .buyer-seller-card p{font-size:11px;line-height:1.2}
+ .buyer-seller-actions button{min-height:44px}
+ #buyerLatest.expanded #buyerReply{display:block;overflow:visible;-webkit-line-clamp:unset;white-space:pre-line}
+ .buyer-avatar-info{order:7;padding:8px;border:1px solid #355570;border-radius:9px}
+}
