@@ -1,0 +1,81 @@
+name: Exact licensed generic rig transfer (isolated)
+on:
+  push:
+    branches: [generic-rocketbox-private-mesh-transfer-20261230]
+    paths: ['.github/workflows/generic-rocketbox-private-mesh-transfer.yml']
+permissions:
+  contents: read
+jobs:
+  exact-transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch once and verify exact public assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object qa-rocketbox/fetch_exact.py)" = bc28bca54b503620ff72f63a234e059a3fd1b476
+          python3 qa-rocketbox/fetch_exact.py
+          test "$(stat -c %s qa-rocketbox/Female_Adult_01.low.glb)" = 577888
+          test "$(stat -c %s qa-rocketbox/rocketbox-anims-female.glb)" = 1379596
+          printf '%s  %s\n' '59688b3b00268469ddb0c6c4b9986ced70d87eb551f94f1f1ebcbb22d0e09772' qa-rocketbox/Female_Adult_01.low.glb '325d452b39c233d428043fa6ba1b9a17338217e5a92532fdf411c66e390c2a76' qa-rocketbox/rocketbox-anims-female.glb | sha256sum -c -
+          mkdir -p transfer
+          cp qa-rocketbox/Female_Adult_01.low.glb qa-rocketbox/rocketbox-anims-female.glb qa-rocketbox/proof/asset-contract.json qa-rocketbox/fetch_exact.py transfer/
+          cat >transfer/LICENSE-MICROSOFT-ROCKETBOX.txt <<'EOF'
+          MIT License
+          
+          Copyright (c) 2020 Microsoft
+          
+          Permission is hereby granted, free of charge, to any person obtaining a copy
+          of this software and associated documentation files (the "Software"), to deal
+          in the Software without restriction, including without limitation the rights
+          to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+          copies of the Software, and to permit persons to whom the Software is
+          furnished to do so, subject to the following conditions:
+          
+          The above copyright notice and this permission notice shall be included in all
+          copies or substantial portions of the Software.
+          
+          THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+          IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+          FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+          AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+          LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+          OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+          SOFTWARE.
+          EOF
+          cat >transfer/LICENSE-CONVERTER.txt <<'EOF'
+          MIT License
+          
+          Copyright (c) 2026 bassem chagra
+          
+          Permission is hereby granted, free of charge, to any person obtaining a copy
+          of this software and associated documentation files (the "Software"), to deal
+          in the Software without restriction, including without limitation the rights
+          to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+          copies of the Software, and to permit persons to whom the Software is
+          furnished to do so, subject to the following conditions:
+          
+          The above copyright notice and this permission notice shall be included in all
+          copies or substantial portions of the Software.
+          
+          THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+          IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+          FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+          AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+          LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+          OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+          SOFTWARE.
+          EOF
+          test "$(git hash-object transfer/LICENSE-MICROSOFT-ROCKETBOX.txt)" = 9bcfb3ece5301a55d3a41bbd00a029ab27d61d13
+          test "$(git hash-object transfer/LICENSE-CONVERTER.txt)" = 08b836469ae29cb1c5883bc66496fcf6918fed52
+          printf '%s\n' 'Generic stand-in only, NOT Maria. Public Microsoft Rocketbox MIT assets and converter MIT license.' 'Source: https://ch-bas.github.io/rocketbox-threejs/' 'Microsoft license source blob 9bcfb3ece5301a55d3a41bbd00a029ab27d61d13, https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md' 'Converter license source blob 08b836469ae29cb1c5883bc66496fcf6918fed52, https://github.com/ch-bas/rocketbox-threejs/blob/main/LICENSE' >transfer/NOTICE.txt
+          (cd transfer; sha256sum *.glb *.txt asset-contract.json fetch_exact.py >SHA256SUMS; sha256sum -c SHA256SUMS)
+          echo EXACT_RIG_TRANSFER_VERIFIED
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generic-rocketbox-private-mesh-transfer
+          path: transfer/
+          if-no-files-found: error
+          retention-days: 7
