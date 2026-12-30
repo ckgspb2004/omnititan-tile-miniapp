@@ -1,0 +1,319 @@
+name: Integrated room and real voice, direct and embedded Maria
+on:
+  push:
+    branches: [qa-maria-integrated-room-voice-20261230]
+    paths: ['.github/workflows/maria-integrated-room-voice-qa.yml']
+permissions:
+  contents: read
+jobs:
+  actual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact candidate and immutable assets
+        run: |
+          test "$(git hash-object maria.html)" = cf15697b0c1f90e04dd05e572b4e102f45178614
+          test "$(git hash-object maria.js)" = 236ceb5faaf4cc0f4402bcc2cda257eb6219c021
+          test "$(git hash-object index.html)" = f92f1a13feb76f8512f913890fb0bc407878c10c
+          test "$(git hash-object assets/maria-live/live.js)" = f388e4dd36720c1719e53197419289a6abaebcdf
+          test "$(git hash-object maria-showroom-entry.js)" = 2be9276b04bf3d32110b1d4c3b95cb3cd4c73a02
+          test "$(git hash-object assets/demo-bathroom.svg)" = f23d85542bfa06db4b4cb149f97ec58b629f84d7
+          test "$(git hash-object assets/demo-living.svg)" = dc27686744fefe3f8fe24b7882363025abe80e62
+          test "$(git hash-object room-renderer.js)" = e79808680c2235d7338406cb572028646922649f
+          node --check maria.js
+      - run: python -m pip install playwright==1.66.1 pillow==13.0.0
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Actual PCM destination signal and visual QA with no remote sends
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,time
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          from functools import partial
+          from threading import Thread
+          from PIL import Image
+          from io import BytesIO
+          from playwright.sync_api import sync_playwright
+          engine=os.environ["QA_ENGINE"]
+          mobile=engine=="webkit"
+          server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=os.environ["GITHUB_WORKSPACE"]))
+          Thread(target=server.serve_forever,daemon=True).start()
+          origin=f"http://127.0.0.1:{server.server_port}"
+          mock="""window.__audioPeak=0;window.__audioSamples=0;window.__destConnections=0;window.__denyResume=false;
+          const nativePlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(this.id==="mariaIntroVideo")return Promise.reject(new DOMException("Test WebView recorded video policy","NotAllowedError"));return nativePlay.call(this)};
+          const AC=window.AudioContext||window.webkitAudioContext;const resume=AC.prototype.resume;AC.prototype.resume=function(){if(window.__denyResume)return Promise.reject(new DOMException("Test audio policy","NotAllowedError"));return resume.call(this)};
+          const connect=AudioNode.prototype.connect;
+          const taps=[];
+          AudioNode.prototype.connect=function(dest,...args){
+           const r=connect.call(this,dest,...args);
+           if(dest===this.context.destination&&this.context.createAnalyser){window.__destConnections++;const a=this.context.createAnalyser();a.fftSize=1024;const g=this.context.createGain();g.gain.value=0;connect.call(this,a);connect.call(a,g);connect.call(g,dest);taps.push(a)}
+           return r
+          };
+          setInterval(()=>{for(const a of taps){const b=new Float32Array(a.fftSize);a.getFloatTimeDomainData(b);let p=0;for(const x of b)p+=x*x;const rms=Math.sqrt(p/b.length);window.__audioPeak=Math.max(window.__audioPeak,rms);if(rms>.012)window.__audioSamples++}},35)
+          """
+          def wait(p,x,timeout=45000):p.wait_for_function(x,timeout=timeout)
+          def reset_audio(p):p.evaluate("window.__audioPeak=0;window.__audioSamples=0")
+          def peak(p):return p.evaluate("({peak:window.__audioPeak,signalFrames:window.__audioSamples,connections:window.__destConnections,context:mariaApp.state.audioContext?.state,playback:window.mariaAudioPlaybackDiagnostics})")
+          def ask(p,t):p.locator("#chatQuestion").fill(t);p.locator("#sendQuestion").click()
+          def snapshot(p):return p.evaluate("({floor:mariaApp.state.selected.floor?.name,wall:mariaApp.state.selected.wall?.name,target:mariaApp.state.dialog.shortlistSurface,next:mariaApp.state.dialog.nextAction,shortlist:mariaApp.state.shortlist.map(x=>x.brand+'|'+x.name),reply:mariaApp.state.lastReply})")
+          def pix(p,selector,region=None):
+           raw=p.locator(selector).screenshot(animations="allow",timeout=10000)
+           im=Image.open(BytesIO(raw)).convert("RGB")
+           if region:im=im.crop(tuple(round(x*y) for x,y in zip(region,[im.width,im.height,im.width,im.height])))
+           return hashlib.sha256(im.tobytes()).hexdigest()
+          with sync_playwright() as pw:
+           b=getattr(pw,engine).launch(headless=True)
+           c=b.new_context(viewport={"width":390 if mobile else 1340,"height":844 if mobile else 940},device_scale_factor=2 if mobile else 1,is_mobile=mobile,has_touch=mobile)
+           c.add_init_script(mock);flags={"blockFace":True,"blockedFace":0};ext=[];unsafe=[];err=[]
+           def route(r):
+            u=r.request.url
+            if u=="https://telegram.org/js/telegram-web-app.js":r.abort()
+           elif "/api/maria/speech" in u or r.request.method!="GET":unsafe.append(u);r.abort()
+            elif u.startswith(origin+"/") or u.startswith("blob:"+origin+"/"):
+             if "/assets/maria-live/vendor/callable/js/web.js" in u:r.abort()
+             elif "/assets/maria-live/live.js" in u and flags["blockFace"]:flags["blockedFace"]+=1;r.abort()
+             else:r.continue_()
+            else:ext.append(u);r.abort()
+           c.route("**/*",route);p=c.new_page();p.set_default_timeout(15000);p.on("pageerror",lambda e:err.append(str(e)))
+           try:
+            p.goto(origin+"/#home",wait_until="domcontentloaded")
+            wait(p,"typeof products!=='undefined'&&products.length===193")
+            assert p.locator(".maria-focus-cta a").get_attribute("href")=="maria.html?v=20261230-integrated-r1"
+            p.locator(".maria-focus-cta a").click()
+            p.wait_for_url("**/maria.html?v=20261230-integrated-r1")
+            wait(p,"mariaApp.state.products.length===193 && mariaApp.state.welcomeShown && mariaApp.state.shortlist.length===3")
+            assert p.locator("#mariaWalkOverlay").is_hidden()
+            assert not p.evaluate("mariaApp.state.voiceEnabled")
+            assert "Голос пока выключен" in p.locator("#voiceStatus").inner_text()
+            p.locator("#playIntro").click()
+            wait(p,"window.mariaRecordedWalkDiagnostics?.mode==='native-animated-webp' && !document.querySelector('#mariaNativeRecordedAnimation').hidden")
+            before=[pix(p,"#mariaNativeRecordedAnimation")];p.wait_for_timeout(600);before.append(pix(p,"#mariaNativeRecordedAnimation"));assert len(set(before))==2
+            p.locator("#mariaWalkVoice").click()
+            assert p.locator("#mariaWalkOverlay").is_hidden()
+            wait(p,"window.mariaAudioPlaybackDiagnostics?.status==='playing' && window.__audioSamples>3",65000)
+            audio1=peak(p)
+            assert flags["blockedFace"]>0 and audio1["context"]=="running" and audio1["peak"]>.012 and audio1["playback"]["route"]=="direct" and audio1["playback"]["engine"]=="tiny-voca-ru",audio1
+            assert p.evaluate("window.mariaLocalVoiceDiagnostics.samples>24000")
+            print("MARIA_AUDIO_FIRST_WITH_FACE_BLOCKED_PASS",engine,json.dumps(audio1),flush=True)
+            wait(p,"window.mariaAudioPlaybackDiagnostics?.status==='ended'",45000)
+            # Model already warmed. Manufacture a browser resume denial; test retained exact WAV and actual user click.
+            p.evaluate("async()=>{await mariaApp.state.audioContext.suspend();window.__denyResume=true}")
+            reset_audio(p)
+            ask(p,"Подбери плитку для пола ванной комнаты")
+            wait(p,"window.mariaAudioPlaybackDiagnostics?.status==='blocked' && !!mariaApp.state.readySpeech && !document.querySelector('#retryVoice').hidden",45000)
+            assert p.evaluate("mariaApp.state.audioContext.state==='suspended'")
+            saved=p.evaluate("({id:window.mariaLocalVoiceDiagnostics.id,samples:window.mariaLocalVoiceDiagnostics.samples,peak:window.mariaLocalVoiceDiagnostics.peak})")
+            flags["blockFace"]=False
+            p.evaluate("window.__denyResume=false")
+            p.locator("#retryVoice").click()
+            wait(p,"window.mariaAudioPlaybackDiagnostics?.status==='playing' && window.__audioSamples>3",45000)
+            audio2=peak(p)
+            assert audio2["peak"]>.012 and audio2["context"]=="running"
+            assert p.evaluate("window.mariaLocalVoiceDiagnostics.id")==saved["id"],"cached waveform was resynthesized"
+            print("MARIA_CACHED_GESTURE_RETRY_ACTUAL_SIGNAL_PASS",engine,json.dumps({"audio":audio2,"waveform":saved}),flush=True)
+            # Actual rig should become available; because ES modules can cache a failed import in this document,
+            # reload to clean browsing context while retaining unchanged production resources.
+            p.locator("#toggleVoice").click()
+            p.reload(wait_until="domcontentloaded")
+            wait(p,"mariaApp.state.products.length===193 && mariaApp.state.welcomeShown")
+            ask(p,"Подбери плитку для пола ванной комнаты")
+            wait(p,"window.mariaAudioPlaybackDiagnostics?.status==='playing' && window.__audioSamples>3",65000)
+            wait(p,"window.mariaLiveDiagnostics?.stats?.basicSignalFrames>3 && window.mariaLiveDiagnostics.stats.basicJawMax>0.05",30000)
+            rig=p.evaluate("({jaw:mariaLiveDiagnostics.stats.basicJawMax,signalFrames:mariaLiveDiagnostics.stats.basicSignalFrames,mode:mariaLiveDiagnostics.stats.mode,triangles:window.mariaBodyDiagnostics?.avatar?.triangles||0})")
+            assert rig["signalFrames"]>3 and rig["jaw"]>0.05
+            wait(p,"window.mariaBodyDiagnostics?.avatar?.triangles>100 && !document.querySelector('#mariaBodyCanvas').hidden",15000)
+            # Compare real visible body pixels in the torso/arms region, outside sound bars.
+            b1=pix(p,"#mariaBodyCanvas",(0.15,.28,.85,.76));p.wait_for_timeout(350);b2=pix(p,"#mariaBodyCanvas",(0.15,.28,.85,.76))
+            assert b1!=b2,"actual 2.5D body pixels not changing"
+            print("MARIA_ACTUAL_AUDIO_DRIVEN_RIG_AND_BODY_PASS",engine,json.dumps(rig),flush=True)
+            # Native recorded motion is opt-in, not substituted for speaking rig.
+            assert p.locator("#mariaWalkOverlay").is_hidden()
+            p.locator("#toggleVoice").click()
+            assert not p.evaluate("mariaApp.state.voiceEnabled")
+            ask(p,"Мне нужна плитка для кухни")
+            clarifier=snapshot(p)["reply"]
+            assert ("С чего начнём для кухни" in clarifier and "пол или стены" in clarifier and "оттенок" in clarifier),clarifier
+            ask(p,"На пол")
+            floorlist=snapshot(p)
+            reasons=lambda x:[line for line in x["reply"].splitlines() if line[:1].isdigit() and " — " in line and ("фото фактуры" in line or "обозначение" in line or "поверхность" in line or "формат" in line)]
+            assert floorlist["target"]=="floor" and len(reasons(floorlist))>=2,floorlist
+            # Choose one of the actual offered products with verified surface photo.
+            i=p.evaluate("mariaApp.state.shortlist.findIndex(x=>!!x.surface_photo)+1");assert i>0
+            prev=p.evaluate("mariaApp.state.renderVersion")
+            ask(p,"Выбираю "+str(i))
+            chosen=snapshot(p);assert chosen["floor"] and not chosen.get("wall") and chosen["next"]=="remaining-surface",chosen
+            wait(p,"mariaApp.state.renderVersion>"+str(prev))
+            floorPixels=p.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            ask(p,"да")
+            walllist=snapshot(p);assert walllist["target"]=="wall" and len(reasons(walllist))>=2 and not set(walllist["shortlist"])&set(floorlist["shortlist"]),walllist
+            i=p.evaluate("mariaApp.state.shortlist.findIndex(x=>!!x.surface_photo)+1");assert i>0
+            prev=p.evaluate("mariaApp.state.renderVersion")
+            ask(p,"Выбираю "+str(i))
+            chosen=snapshot(p);assert chosen["floor"] and chosen["wall"] and chosen["next"]=="estimate",chosen
+            wait(p,"mariaApp.state.renderVersion>"+str(prev))
+            wallPixels=p.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            assert wallPixels!=floorPixels,"same preview after both selected"
+            assert p.locator("#quoteSection").is_hidden()
+            ask(p,"да")
+            estimate=snapshot(p);assert estimate["next"]=="quote" and p.locator("#calcSection").evaluate("x=>x.classList.contains('active')"),estimate
+            assert "шт" in p.locator("#floorPieces").inner_text() and "шт" in p.locator("#wallPieces").inner_text()
+            assert p.locator("#quoteSection").is_hidden(),"quote prepared before consent"
+            ask(p,"да")
+            assert p.locator("#quoteSection").is_visible() and p.locator("#quotePhone").is_visible() and p.locator("#quotePhone").input_value()==""
+            quote=p.locator("#quoteText").input_value()
+            assert chosen["floor"] in quote and chosen["wall"] in quote and "шт." in quote and "цену с НДС" in quote
+            assert "Заявка ещё не отправлена" in snapshot(p)["reply"]
+            # Third distinct real utterance, derived from selected materials and their quantity, not a 5-second recording.
+            ask(p,"Сколько плитки нужно по текущему выбору?")
+            reset_audio(p)
+            p.locator("#toggleVoice").click()
+            wait(p,"window.mariaAudioPlaybackDiagnostics?.status==='playing' && window.__audioSamples>3",65000)
+            audio3=peak(p)
+            assert audio3["context"]=="running" and audio3["peak"]>.012 and audio3["playback"]["engine"]=="tiny-voca-ru"
+            seconds=[round(x["playback"]["samples"]/x["playback"]["sampleRate"],2) for x in [audio1,audio2,audio3]]
+            assert min(abs(seconds[i]-seconds[j]) for i in range(3) for j in range(i))>.1,seconds
+            print("MARIA_THREE_VARIED_ACTUAL_AUDIO_DURATIONS_PASS",engine,json.dumps({"seconds":seconds,"thirdSignal":audio3}),flush=True)
+            p.locator("#toggleVoice").click()
+            # Actual HOME product controls → embedded consultant. Inherited selection is not recreated.
+            p.goto(origin+"/#home",wait_until="domcontentloaded")
+            wait(p,"typeof products!=='undefined'&&products.length===193&&tileSurfaceImages.size===150")
+            for name,where in [("Concrete Dark Grey AA60772L","floor"),("Carrara AA60902P","wall")]:
+             p.locator("#catalogueSearch").fill(name)
+             p.locator('.product[aria-label="Открыть товар AGE ART '+name+'"]').click()
+             p.locator("#tileDetailFloor" if where=="floor" else "#tileDetailWall").click()
+             p.wait_for_function("({where})=>regionStates[where].image?.naturalWidth>0&&regionStates[where].enabled",arg={"where":where},timeout=15000)
+            p.locator("#guideLaunch").click()
+            assert p.locator("#mariaConsultDialog").is_visible()
+            p.wait_for_function("Array.from(document.querySelectorAll('#mariaConsultDialog iframe')).some(f=>f.src.includes('v=20261230-integrated-r1&embedded=1'))")
+            p.wait_for_function("document.querySelector('#mariaConsultDialog iframe').contentWindow?.mariaApp?.state?.products?.length===193",timeout=45000)
+            f=next(x for x in p.frames if "embedded=1" in x.url)
+            f.wait_for_function("mariaApp.state.selected.floor?.name==='Concrete Dark Grey AA60772L'&&mariaApp.state.selected.wall?.name==='Carrara AA60902P'",timeout=20000)
+            assert f.locator("#roomSection").evaluate("x=>x.classList.contains('active')")
+            ask(f,"Что мы выбрали?")
+            f.wait_for_function("window.mariaAudioPlaybackDiagnostics?.status==='playing' && window.__audioSamples>3",timeout=65000)
+            emb=f.evaluate("({peak:window.__audioPeak,signal:window.__audioSamples,context:mariaApp.state.audioContext.state,reply:mariaApp.state.lastReply})")
+            assert emb["peak"]>.012 and emb["context"]=="running" and "Concrete Dark Grey AA60772L" in emb["reply"] and "Carrara AA60902P" in emb["reply"],emb
+            f.locator("#toggleVoice").click()
+            ask(f,"Подготовь КП")
+            assert f.locator("#quoteSection").is_visible()
+            embeddedQuote=f.locator("#quoteText").input_value()
+            assert "Concrete Dark Grey AA60772L" in embeddedQuote and "Carrara AA60902P" in embeddedQuote and f.locator("#quotePhone").input_value()==""
+            p.locator("#mariaConsultDialog button").first.click()
+            assert p.locator("#mariaConsultDialog").is_hidden()
+            print("MARIA_INTEGRATED_EMBEDDED_USER_GESTURE_AUDIO_PASS",engine,json.dumps({"signalPeak":emb["peak"],"signalFrames":emb["signal"],"context":emb["context"],"inheritedFloor":True,"inheritedWall":True,"actualQuote":True,"realSends":0}),flush=True)
+            assert not err and not unsafe and not ext,(err,unsafe,ext)
+            print("MARIA_CONTEXTUAL_SALES_USER_GESTURES_PASS",engine,json.dumps({"catalogue":193,"floor":chosen["floor"],"wall":chosen["wall"],"separateOffers":True,"clarifier":True,"perItemReasons":True,"actualPreviewChanged":True,"explicitConsentBeforeQuote":True,"threeDifferentAudioDurations":seconds,"affirmativePath":["remaining-surface","estimate","quote"],"actualQuoteForm":True,"externalRequests":len(ext),"realSends":len(unsafe),"errors":len(err)},ensure_ascii=False),flush=True)
+           finally:c.close();b.close()
+          server.shutdown()
+          PY
+  room:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.66.1
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Exact integrated bytes and actual protected pixel tests HOME and Maria
+        run: |
+          test "$(git hash-object index.html)" = f92f1a13feb76f8512f913890fb0bc407878c10c
+          test "$(git hash-object maria.html)" = cf15697b0c1f90e04dd05e572b4e102f45178614
+          test "$(git hash-object maria.js)" = 236ceb5faaf4cc0f4402bcc2cda257eb6219c021
+          test "$(git hash-object maria-showroom-entry.js)" = 2be9276b04bf3d32110b1d4c3b95cb3cd4c73a02
+          test "$(git hash-object assets/demo-bathroom.svg)" = f23d85542bfa06db4b4cb149f97ec58b629f84d7
+          test "$(git hash-object assets/demo-living.svg)" = dc27686744fefe3f8fe24b7882363025abe80e62
+          test "$(git hash-object room-renderer.js)" = e79808680c2235d7338406cb572028646922649f
+          node <<'JS'
+          const fs=require("fs"),path=require("path"),{chromium,webkit}=require("playwright");
+          const assert=(b,m)=>{if(!b)throw Error(m)},base="https://ckgspb2004.github.io/omnititan-tile-miniapp/";
+          const types={".html":"text/html",".js":"application/javascript",".css":"text/css",".json":"application/json",".svg":"image/svg+xml",".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".woff2":"font/woff2"};
+          const expected={living:{floor:[.45,.8,.62,.9],wall:[.24,.22,.36,.32],protected:[[.43,.51,.53,.57],[.76,.23,.82,.42],[.43,.05,.55,.11]]},bath:{floor:[.46,.81,.63,.93],wall:[.51,.25,.61,.36],protected:[[.26,.50,.43,.55],[.31,.26,.42,.36],[.65,.52,.76,.59],[.055,.2,.1,.4],[.45,.05,.55,.08]]}};
+          async function snap(page,id,key){
+           await page.evaluate(({id,key})=>{const c=document.getElementById(id);window.__roomPixels??={};window.__roomPixels[key]={w:c.width,h:c.height,data:c.getContext("2d").getImageData(0,0,c.width,c.height).data}},{id,key});
+          }
+          async function changed(page,a,b,box){return page.evaluate(({a,b,box})=>{const A=window.__roomPixels[a],B=window.__roomPixels[b];if(!A||!B||A.w!==B.w||A.h!==B.h)throw Error("snapshot mismatch");let yes=0,n=0;for(let y=Math.ceil(A.h*box[1]);y<Math.floor(A.h*box[3]);y++)for(let x=Math.ceil(A.w*box[0]);x<Math.floor(A.w*box[2]);x++){const i=(y*A.w+x)*4,d=Math.abs(A.data[i]-B.data[i])+Math.abs(A.data[i+1]-B.data[i+1])+Math.abs(A.data[i+2]-B.data[i+2]);if(d>14)yes++;n++;}return yes/n;},{a,b,box});}
+          async function proof(page,id,tag){
+           await page.locator("#"+id).scrollIntoViewIfNeeded();
+           await page.locator("#"+id).screenshot({path:"screens/"+tag+".jpg",type:"jpeg",quality:85,animations:"disabled"});
+           const data=await page.evaluate(id=>{const c=document.getElementById(id),s=document.createElement("canvas");s.width=480;s.height=Math.round(480*c.height/c.width);s.getContext("2d").drawImage(c,0,0,s.width,s.height);return s.toDataURL("image/jpeg",.66).split(",")[1]},id);
+           for(let i=0;i<data.length;i+=3500)console.log("SHOT "+tag+" "+(i/3500)+" "+data.slice(i,i+3500));
+          }
+          async function run(browserType,mobile){
+           const browser=await browserType.launch({headless:true,...(!mobile?{args:["--no-sandbox","--disable-dev-shm-usage","--disable-background-networking"]}:{})});
+           const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1365,height:920},deviceScaleFactor:mobile?2:1,isMobile:mobile,hasTouch:mobile,reducedMotion:"reduce"});
+           const errors=[],network=[],page=await ctx.newPage();page.setDefaultTimeout(12000);page.on("pageerror",e=>errors.push(e.stack||e.message));
+           await ctx.route("**/*",async r=>{const u=new URL(r.request().url());network.push({host:u.host,method:r.request().method()});if(u.origin!==new URL(base).origin||!u.pathname.startsWith("/omnititan-tile-miniapp/")||r.request().method()!=="GET")return r.abort();const rel=u.pathname.slice("/omnititan-tile-miniapp/".length)||"index.html";const ext=path.extname(rel);if(rel.includes("..")||!fs.existsSync(rel)||!fs.statSync(rel).isFile())return r.abort();return r.fulfill({contentType:types[ext]||({".mjs":"application/javascript",".wasm":"application/wasm",".mp4":"video/mp4",".wav":"audio/wav"}[ext]||"application/octet-stream"),body:fs.readFileSync(rel)});});
+           const variant=mobile?"mobile-webkit":"desktop-chromium";
+           try{
+            // HOME: actual public entry and actual product-detail floor & wall buttons.
+            await page.goto(base+"#home");await page.waitForFunction(()=>typeof products!=="undefined"&&products.length===193&&tileSurfaceImages.size===150);
+            const pickHome=async(name,where)=>{
+             const label="Открыть товар AGE ART "+name;
+             await page.locator("#catalogueSearch").fill(name);
+             await page.locator('.product[aria-label="'+label+'"]').click();
+             await page.locator(where==="floor"?"#tileDetailFloor":"#tileDetailWall").click();
+             await page.waitForFunction(({where})=>regionStates[where].image?.naturalWidth>0&&regionStates[where].enabled,{where});
+            };
+            await page.locator("#demoButton").click();await page.waitForFunction(()=>demoRoomSource.endsWith("demo-living.svg")&&image?.naturalWidth===1536);
+            await snap(page,"preview","h0");await pickHome("Concrete Dark Grey AA60772L","floor");await snap(page,"preview","h1");
+            await pickHome("Carrara AA60902P","wall");await snap(page,"preview","h2");
+            let f=await changed(page,"h0","h1",expected.living.floor),w0=await changed(page,"h0","h1",expected.living.wall),w=await changed(page,"h1","h2",expected.living.wall),f0=await changed(page,"h1","h2",expected.living.floor),holes=[];
+            for (const box of expected.living.protected)holes.push(await changed(page,"h0","h2",box));
+            assert(f>.8&&w>.8&&w0<.01&&f0<.01&&holes.every(x=>x<.01),"HOME independence "+JSON.stringify({f,w,w0,f0,holes}));
+            assert(await page.evaluate(()=>regionStates.floor.key==="AGE ART|Concrete Dark Grey AA60772L"&&regionStates.wall.key==="AGE ART|Carrara AA60902P"),"HOME distinct SKUs");
+            assert(await page.locator("#scale").isDisabled()&&await page.locator("#maskBrush").isDisabled(),"demo fixed mask controls");
+            console.log(JSON.stringify({variant,entry:"HOME",room:"living",f,w,w0,f0,holes,products:193,verified:150}));
+            await proof(page,"preview",variant+"-home-living");
+            // Switching to bath keeps selected exact tile images and changes independent scene.
+            await page.locator("#demoBathroom").click();await page.waitForFunction(()=>demoRoomSource.endsWith("demo-bathroom.svg")&&image?.naturalWidth===1536);
+            await proof(page,"preview",variant+"-home-bath");
+            // Real custom photo still supports manual controls, not automated unverified geometry.
+            await page.locator("#photo").setInputFiles({name:"qa-room.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64")});
+            await page.waitForFunction(()=>demoRoomSource===""&&image?.naturalWidth===1);
+            assert(await page.locator("#maskBrush").isEnabled()&&await page.locator("#scale").isEnabled(),"custom controls");
+            // Dedicated consultant: actual public page loads exact 193/150 and distinct floor/wall buttons.
+            await page.goto(base+"maria.html?v=20261230-integrated-r1");
+            await page.waitForFunction(()=>window.mariaApp?.state.products.length===193&&Object.keys(window.mariaApp.state.tileSurfaceStatus).length===150&&window.mariaApp.state.renderVersion>0);
+            await page.evaluate(()=>{window.mariaApp.state.voiceOptedOut=true;window.mariaApp.state.voiceEnabled=false;window.mariaApp.switchTo("roomSection")});
+            const pickMaria=async(name,surface)=>{
+             await page.locator(surface==="floor"?"#roomChooseFloor":"#roomChooseWall").click();
+             await page.locator("#catalogSearch").fill(name);
+             const prev=await page.evaluate(()=>window.mariaApp.state.renderVersion||0);
+             await page.getByRole("button",{name:"Примерить AGE ART "+name+" на "+(surface==="floor"?"пол":"стены"),exact:true}).click();
+             await page.waitForFunction(({prev,surface,name})=>window.mariaApp.state.renderVersion>prev&&window.mariaApp.state.selected[surface]?.name===name&&document.getElementById("roomPreviewStatus").textContent.includes("Примерка готова"),{prev,surface,name});
+            };
+            assert(await page.evaluate(()=>window.mariaApp.state.sceneSrc.endsWith("demo-bathroom.svg")),"bathroom default");
+            await snap(page,"roomPreview","m0");await pickMaria("Concrete Dark Grey AA60772L","floor");await snap(page,"roomPreview","m1");await pickMaria("Carrara AA60902P","wall");await snap(page,"roomPreview","m2");
+            f=await changed(page,"m0","m1",expected.bath.floor);w0=await changed(page,"m0","m1",expected.bath.wall);w=await changed(page,"m1","m2",expected.bath.wall);f0=await changed(page,"m1","m2",expected.bath.floor);holes=[];
+            for(const box of expected.bath.protected)holes.push(await changed(page,"m0","m2",box));
+            assert(f>.8&&w>.8&&w0<.01&&f0<.01&&holes.every(x=>x<.01),"MARIA independence "+JSON.stringify({f,w,w0,f0,holes}));
+            console.log(JSON.stringify({variant,entry:"MARIA",room:"bath",f,w,w0,f0,holes,products:193,verified:150}));
+            await proof(page,"roomPreview",variant+"-maria-bath");
+            const ver=await page.evaluate(()=>window.mariaApp.state.renderVersion);
+            await page.locator("#demoLiving").click();await page.waitForFunction(v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.sceneSrc.endsWith("demo-living.svg")&&document.getElementById("roomPreviewStatus").textContent.includes("Примерка готова"),ver);
+            await proof(page,"roomPreview",variant+"-maria-living");
+            assert(errors.length===0,"PAGE ERRORS "+errors.join(";"));assert(network.every(e=>e.method==="GET"),"unexpected method");
+            console.log(JSON.stringify({variant,status:"ROOM_REAL_BROWSER_PASS",pageErrors:errors.length,externalRequestsFulfilled:0,protectedRegions:true,sourceImages:"original generated room backgrounds",selected:"two distinct verified gallery tile images"}));
+           }finally{await browser.close();}
+          }
+          (async()=>{fs.mkdirSync("screens",{recursive:true});await run(chromium,false);await run(webkit,true)})().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-room-pixel-screens
+          path: screens/
+          if-no-files-found: warn
+          retention-days: 5
