@@ -1,4 +1,4 @@
-name: Private native CPU Pico server capability canary
+name: Private native CPU Pico server capability canary (exact wheel pin)
 on:
   push:
     branches: [maria-pico-native-server-canary-20261231]
