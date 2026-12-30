@@ -1,0 +1,45 @@
+name: Bounded MIT ICT Head Light transfer only
+on:
+  push:
+    branches: [ict-light-source-transfer-20261231]
+    paths: ['.github/workflows/ict-light-source-transfer.yml']
+permissions:
+  contents: read
+jobs:
+  exact-public-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Fetch exact public MIT Light files once
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, urllib.request, hashlib, json
+          root=pathlib.Path('ict-light-transfer');root.mkdir(exist_ok=False)
+          files=[{"name":"eyeBlink_L.obj","sha":"558766e17c65c329632c5fbe77741bdcaea50e1e","size":2558269},{"name":"eyeBlink_R.obj","sha":"8f77c2ad8d653a5cc7fab2df4f7261af4c3473ce","size":2558238},{"name":"generic_neutral_mesh.obj","sha":"95f024e9aaf27db239f3fe43957e988b993cd1ca","size":2555599},{"name":"identity000.obj","sha":"63b34c3b216b3396a59addb5df0fe725f47701a6","size":2559425},{"name":"identity001.obj","sha":"0b1f8e1ebffb03be9dc525a676e846fb9579b823","size":2558978},{"name":"identity002.obj","sha":"dd90138d3b80a7f094ea09f31d715f4e3296d636","size":2559778},{"name":"identity003.obj","sha":"9d29deee9b06b6701fc1260089eeaf0f53f0d1d7","size":2559601},{"name":"identity004.obj","sha":"5efb8a521b701526070ae24c5c602f14aca9c04b","size":2559142},{"name":"identity005.obj","sha":"ea69539e34562832856e04e6e17f4d1ecc3e329f","size":2559787},{"name":"identity006.obj","sha":"212b3d5caa9fb5adddb189a4271f0baa8fbcca37","size":2559268},{"name":"identity007.obj","sha":"3d9f4c1ac5a40d1d49801336fea7e66a07e0efdd","size":2559156},{"name":"jawOpen.obj","sha":"c8c8e01e9fa77d8493ca769216211214ba4a29c8","size":2558596},{"name":"vertex_indices.json","sha":"1a3c7749855e05a889087c49c2886c932d8f94dc","size":164052}]
+          files.append({'name':'LICENSE','sha':'b48fef2f199ff2009537e07175b87ec334f23ec4','size':1096})
+          total=sum(x['size'] for x in files); assert total<=32*1024*1024,total
+          ref='da5f95a607f5e6b37755b38d3385d7f2853732e5'
+          base='https://raw.githubusercontent.com/USC-ICT/ICT-FaceKit/'+ref+'/'
+          receipt=[]
+          for x in files:
+           path=x['name'] if x['name']=='LICENSE' else 'FaceXModel/'+x['name']
+           req=urllib.request.Request(base+path,headers={'User-Agent':'Bounded ICT Face Model Light MIT verification'})
+           with urllib.request.urlopen(req,timeout=20) as r:
+            assert r.status==200 and r.geturl().startswith(base),(r.status,r.geturl())
+            body=r.read(x['size']+1)
+           assert len(body)==x['size'], (x['name'],len(body))
+           git=hashlib.sha1(b'blob '+str(len(body)).encode()+b'\0'+body).hexdigest()
+           assert git==x['sha'],(x['name'],git)
+           dest=root/x['name'];dest.write_bytes(body)
+           rec={**x,'sha256':hashlib.sha256(body).hexdigest()};receipt.append(rec);print('ICT_LIGHT_EXACT',rec,flush=True)
+          (root/'source-receipt.json').write_text(json.dumps({'repo':'USC-ICT/ICT-FaceKit','commit':ref,'license':'MIT Light only','files':receipt},indent=2))
+          print('BOUNDED_ICT_LIGHT_SOURCE_PASS',total,flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ict-light-bounded-public-source
+          path: ict-light-transfer/
+          if-no-files-found: error
+          retention-days: 7
