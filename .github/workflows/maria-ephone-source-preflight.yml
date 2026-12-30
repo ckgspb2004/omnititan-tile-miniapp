@@ -1,0 +1,35 @@
+name: Exact Russian ephone package preflight
+on:
+  push:
+    branches: [maria-ephone-source-preflight-20261231]
+    paths: [".github/workflows/maria-ephone-source-preflight.yml"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/maria-ephone-source-preflight-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Public registry metadata only
+        run: |
+          python3 - <<'PY'
+          import urllib.request,urllib.error,json,urllib.parse
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k):return None
+          op=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+          url="https://registry.npmjs.org/ephone/1.0.2"
+          try:
+              with op.open(url,timeout=12) as r:d=json.loads(r.read(262144))
+          except urllib.error.HTTPError as e:
+              print("EPHONE_PUBLIC_REGISTRY_STOP",e.code);raise SystemExit(1)
+          dist=d.get("dist",{})
+          print("EPHONE_METADATA",json.dumps({k:d.get(k) for k in ("name","version","license","gitHead","repository","dependencies","exports")},ensure_ascii=False))
+          print("EPHONE_DIST",json.dumps({k:dist.get(k) for k in ("integrity","shasum","tarball","unpackedSize","fileCount")}))
+          u=urllib.parse.urlsplit(dist.get("tarball",""))
+          assert u.scheme=="https" and u.hostname=="registry.npmjs.org" and not u.query and not u.username
+          req=urllib.request.Request(dist["tarball"],method="HEAD")
+          try:
+              with op.open(req,timeout=12) as r:print("EPHONE_ARCHIVE_SIZE",r.headers.get("Content-Length"),r.status)
+          except urllib.error.HTTPError as e:print("EPHONE_HEAD_STOP",e.code)
+          PY
