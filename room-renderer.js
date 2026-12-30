@@ -70,34 +70,76 @@ function sample(im){
  const data=x.getImageData(0,0,x.canvas.width,x.canvas.height);imageDataCache.set(im,data);return data;
 }
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
-function renderPlane(dst,light,tex,fmt,p,scenePixels){
+// Align actual slab raster to physical SKU aspect. A portrait slab photo is
+// routinely supplied for a landscape 1200x600 designation. Rotate the raster
+// axes before sampling; any remaining aspect difference is cropped proportionally
+// around the centre, never stretched. Layout orientation is applied separately.
+function sourceFit(image,fmt){
+ const w=Number(image?.naturalWidth||image?.width),h=Number(image?.naturalHeight||image?.height),target=Number(fmt?.a)/Number(fmt?.b);
+ if(!(w>0&&h>0&&target>0))return {rotate90:false,cropX:1,cropY:1};
+ const native=w/h,rotate90=Math.abs(Math.log((1/native)/target))+1e-10<Math.abs(Math.log(native/target)),oriented=rotate90?1/native:native;
+ const cropX=oriented>target?target/oriented:1,cropY=oriented<target?oriented/target:1;
+ return {rotate90,cropX,cropY,sourceWidth:w,sourceHeight:h,physicalAspect:target};
+}
+function sourceUV(fit,tx,ty){
+ const x=(tx-.5)*fit.cropX+.5,y=(ty-.5)*fit.cropY+.5;
+ return fit.rotate90?[y,1-x]:[x,y]
+}
+// Each grid cell belongs to exactly one actual source face. Parity creates
+// disjoint adjacent palettes; the seeded coordinate hash varies choices within
+// each palette. No rotated/cropped copy counts as another source.
+function hashString(s){let h=2166136261;for(let i=0;i<String(s).length;i++)h=Math.imul(h^String(s).charCodeAt(i),16777619);return h>>>0}
+function cellHash(col,row,seed){let h=(seed^Math.imul(col|0,0x9e3779b1)^Math.imul(row|0,0x85ebca77))>>>0;h=Math.imul(h^(h>>>16),0x7feb352d);h=Math.imul(h^(h>>>15),0x846ca68b);return (h^(h>>>16))>>>0}
+function faceIndex(col,row,n,seed=0){
+ if(n<=1)return 0;
+ const parity=((col+row+(seed&1))&1),split=Math.ceil(n/2),offset=parity?split:0,size=parity?n-split:split;
+ return offset+cellHash(col,row,seed)%size
+}
+function validLayout(fmt,layout){
+ if(!layout||!fmt||!["straight","offset-third"].includes(layout.mode))return null;
+ const rectangular=Math.max(fmt.a,fmt.b)/Math.min(fmt.a,fmt.b)>=1.4;
+ return {mode:layout.mode==="offset-third"&&rectangular?"offset-third":"straight",turn90:layout.turn90===true,joint:layout.joint===3?3:2};
+}
+function renderPlane(dst,light,faces,fmt,p,scenePixels,seed,used,layout){
  const {width:w,height:h}=dst,hom=inverseHomography(p.quad);if(!hom||!fmt||fmt.a<1||fmt.b<1)return;
  const mx=Number(p.metres[0]),my=Number(p.metres[1]);if(!(mx>0&&my>0))return;
  const mask=context(w,h);mask.fillStyle="#fff";mask.beginPath();path(mask,p.mask,w,h);mask.fill();
  mask.globalCompositeOperation="destination-out";for(const hole of p.holes||[]){mask.beginPath();path(mask,hole,w,h);mask.fill();}
- const md=mask.getImageData(0,0,w,h).data,td=tex.data;
+ const md=mask.getImageData(0,0,w,h).data;
  let sum=0,weight=0;
  for(let i=0;i<md.length;i+=4)if(md[i+3]>200){sum+=light[i]*.2126+light[i+1]*.7152+light[i+2]*.0722;weight++;}
  const mean=sum/Math.max(1,weight);
- const pitchX=fmt.a+2,pitchY=fmt.b+2;
+ const design=validLayout(fmt,layout),jointWidth=design?.joint||2,a=design?.turn90?fmt.b:fmt.a,b=design?.turn90?fmt.a:fmt.b;
+ const pitchX=a+jointWidth,pitchY=b+jointWidth;
+ const mod=(v,d)=>((v%d)+d)%d;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=4*(y*w+x);let alpha=md[i+3]/255;if(!alpha)continue;
   // Only fine dark branches inside the known plant footprint are retained; the light wall beneath remains tiled.
   for(const detail of p.preserveDark||[]){const [x1,y1,x2,y2]=detail.rect;if(x/w>=x1&&x/w<=x2&&y/h>=y1&&y/h<=y2){const l=scenePixels[i]*.2126+scenePixels[i+1]*.7152+scenePixels[i+2]*.0722;alpha*=clamp((l-detail.threshold)/detail.fade,0,1);}}
   if(!alpha)continue;
   const uv=mapUV(hom,(x+.5)/w,(y+.5)/h);if(!uv)continue;
-  const ax=((uv[0]*mx*1000%pitchX)+pitchX)%pitchX;
-  const ay=((uv[1]*my*1000%pitchY)+pitchY)%pitchY;
+  let gx=uv[0]*mx*1000,gy=uv[1]*my*1000;
+  if(design?.mode==="offset-third"){
+   // Shift along the long edge, not a distorted or stretched source photo.
+   if(a>=b)gx-=mod(Math.floor(gy/pitchY),3)*pitchX/3;
+   else gy-=mod(Math.floor(gx/pitchX),3)*pitchY/3;
+  }
+  const ax=mod(gx,pitchX),ay=mod(gy,pitchY);
   // 2 mm nominal joint; lightly filtered coverage avoids a one-pixel jagged seam.
   const dx=Math.min(ax,pitchX-ax),dy=Math.min(ay,pitchY-ay);
   const ux=mapUV(hom,(x+1.5)/w,(y+.5)/h)||uv,uy=mapUV(hom,(x+.5)/w,(y+1.5)/h)||uv;
   const footX=Math.min(150,Math.max(.3,Math.abs(ux[0]-uv[0])*mx*1000,Math.abs(uy[0]-uv[0])*mx*1000));
   const footY=Math.min(150,Math.max(.3,Math.abs(ux[1]-uv[1])*my*1000,Math.abs(uy[1]-uv[1])*my*1000));
-  const joint=1-clamp(Math.min((dx-Math.max(1,footX*.40))/footX+.5,(dy-Math.max(1,footY*.40))/footY+.5),0,1);
-  let tx=clamp((ax-1)/fmt.a,0,.99999),ty=clamp((ay-1)/fmt.b,0,.99999);
-  // Alternate 180-degree orientation; every face remains the same verified SKU image.
-  const col=Math.floor(uv[0]*mx*1000/pitchX),row=Math.floor(uv[1]*my*1000/pitchY);
-  if((col+row)&1){tx=1-tx;ty=1-ty;}
+  const joint=1-clamp(Math.min((dx-Math.max(jointWidth/2,footX*.40))/footX+.5,(dy-Math.max(jointWidth/2,footY*.40))/footY+.5),0,1);
+  let tx=clamp((ax-jointWidth/2)/a,0,.99999),ty=clamp((ay-jointWidth/2)/b,0,.99999);
+  const col=Math.floor(gx/pitchX),row=Math.floor(gy/pitchY);
+  const index=faceIndex(col,row,faces.length,seed),face=faces[index],tex=face.data,td=tex.data;used.add(index);
+  // Existing single-image fallback keeps its prior visual layout; actual faces
+  // keep native orientation unless the source review explicitly permits rotation.
+  if(!design&&face.orientation==="rotate180"&&((col+row)&1)){tx=1-tx;ty=1-ty;}
+  if(design?.turn90){const x0=tx;tx=ty;ty=1-x0;}
+  const fx=face.fit.cropX===1?tx:(tx-.5)*face.fit.cropX+.5,fy=face.fit.cropY===1?ty:(ty-.5)*face.fit.cropY+.5;
+  if(face.fit.rotate90){tx=fy;ty=1-fx;}else{tx=fx;ty=fy;}
   const px=Math.min(tex.width-1,Math.floor(tx*tex.width)),py=Math.min(tex.height-1,Math.floor(ty*tex.height)),ti=4*(py*tex.width+px);
   const lum=light[i]*.2126+light[i+1]*.7152+light[i+2]*.0722;
   const shade=clamp(1+(lum-mean)/180,.72,1.22);
@@ -109,21 +151,82 @@ function renderPlane(dst,light,tex,fmt,p,scenePixels){
 }
 function draw(canvas,scene,layers,geometry){
  const ctx=canvas.getContext("2d",{willReadFrequently:true}),w=canvas.width,h=canvas.height;
+ const summary={floor:{available:0,used:0},wall:{available:0,used:0}};
  ctx.clearRect(0,0,w,h);
- if(!scene){ctx.fillStyle="#284359";ctx.fillRect(0,0,w,h);return;}
+ if(!scene){ctx.fillStyle="#284359";ctx.fillRect(0,0,w,h);return summary;}
  ctx.drawImage(scene,0,0,w,h);
- if(!geometry||!["floor","wall"].some(type=>layers[type]?.image&&layers[type]?.format&&geometry[type]?.length))return;
+ if(!geometry||!["floor","wall"].some(type=>layers[type]?.image&&layers[type]?.format&&geometry[type]?.length))return summary;
  const overlay=context(w,h),out=overlay.createImageData(w,h);
  const small=context(48,Math.max(16,Math.round(48*h/w)));small.drawImage(scene,0,0,small.canvas.width,small.canvas.height);
  const full=context(w,h);full.imageSmoothingEnabled=true;full.drawImage(small.canvas,0,0,w,h);
  const light=full.getImageData(0,0,w,h).data,scenePixels=ctx.getImageData(0,0,w,h).data;
  for(const type of ["wall","floor"]){
   const layer=layers[type];if(!layer?.image||!layer.format)continue;
-  const t=sample(layer.image);for(const plane of geometry[type]||[])renderPlane(out,light,t,layer.format,plane,scenePixels);
+  const available=Array.isArray(layer.faces)&&layer.faces.length>1?layer.faces.filter(f=>f.image&&["fixed","rotate180"].includes(f.orientation)):[];
+  const distinct=available.length>1?available:[{image:layer.image,orientation:"rotate180"}];
+  const faces=distinct.map(f=>({data:sample(f.image),orientation:f.orientation,fit:sourceFit(f.image,layer.format)})),used=new Set();
+  summary[type].available=faces.length;
+  (geometry[type]||[]).forEach((plane,i)=>renderPlane(out,light,faces,layer.format,plane,scenePixels,hashString((layer.sku||type)+"|"+type+"|"+i),used,layer.layout));
+  summary[type].used=used.size;summary[type].layout=validLayout(layer.format,layer.layout);summary[type].sourceAlignment={rotated:faces.filter(f=>f.fit.rotate90).length,cropped:faces.filter(f=>f.fit.cropX<.9999||f.fit.cropY<.9999).length};
  }
- overlay.putImageData(out,0,0);ctx.drawImage(overlay.canvas,0,0);
+ overlay.putImageData(out,0,0);ctx.drawImage(overlay.canvas,0,0);return summary;
 }
 function makeManual(q,metres,holes=[]){return validQuad(q)?{quad:q.map(p=>p.slice()),mask:q.map(p=>p.slice()),holes:holes.map(poly=>poly.map(p=>p.slice())),metres}:null;}
-const api={preset,validQuad,inverseHomography,mapUV,draw,makeManual};
+// Source admission: only locally hosted, individually reviewed source photos,
+// exact SKU key and existing primary, exact SHA256, distinct paths/bytes/source
+// URLs. Nothing is fetched from a manufacturer at runtime.
+const facePath=/^assets\/tile-surfaces\/[a-f0-9]{16}\.jpg$/;
+const faceDigest=/^[a-f0-9]{64}$/;
+let manifestPromise=null;
+const faceLoadCache=new Map();
+function allowedFaceRecord(r){
+ return r&&facePath.test(r.path)&&faceDigest.test(r.sha256)&&r.review==="visual-slab-photo"&&r.rights==="approved"&&/^(?:fixed|rotate180)$/.test(r.orientation)&&typeof r.source_image==="string"&&r.source_image.startsWith("https://")&&typeof r.product_source==="string"&&r.product_source.startsWith("https://");
+}
+function approvedFaceRecords(manifest,key,primary){
+ if(manifest?.version!==1||!Object.prototype.hasOwnProperty.call(manifest.products||{},key)||!facePath.test(primary))return [];
+ const rows=manifest.products[key]?.faces;
+ if(!Array.isArray(rows)||rows.length<2||rows.length>32||rows[0]?.path!==primary||!rows.every(allowedFaceRecord))return [];
+ for(const field of ["path","sha256","source_image"])if(new Set(rows.map(r=>r[field])).size!==rows.length)return [];
+ return rows;
+}
+function faceManifest(){
+ if(!manifestPromise)manifestPromise=fetch("data/tile-faces-reviewed.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null);
+ return manifestPromise;
+}
+async function verifiedImage(record){
+ if(!root.crypto?.subtle)return null;
+ const response=await fetch(record.path,{cache:"force-cache"});
+ if(!response.ok)return null;
+ const bytes=await response.arrayBuffer();
+ if(bytes.byteLength===0||bytes.byteLength>8*1024*1024)return null;
+ const digest=[...new Uint8Array(await root.crypto.subtle.digest("SHA-256",bytes))].map(n=>n.toString(16).padStart(2,"0")).join("");
+ if(digest!==record.sha256)return null;
+ const url=URL.createObjectURL(new Blob([bytes],{type:"image/jpeg"}));
+ try{
+  const im=await new Promise(resolve=>{const img=new Image();let done=false;const finish=x=>{if(done)return;done=true;clearTimeout(timer);img.onload=null;img.onerror=null;resolve(x)};const timer=setTimeout(()=>finish(null),8000);img.onload=()=>finish(img.naturalWidth&&img.naturalHeight?img:null);img.onerror=()=>finish(null);img.src=url});
+  return im?{image:im,orientation:record.orientation,sha256:record.sha256}:null;
+ }finally{URL.revokeObjectURL(url)}
+}
+async function loadVerifiedFaces(key,primary){
+ if(!primary)return [];
+ const cacheKey=key+"|"+primary;
+ if(faceLoadCache.has(cacheKey))return faceLoadCache.get(cacheKey);
+ const task=(async()=>{
+  try{
+   const records=approvedFaceRecords(await faceManifest(),key,primary);
+   if(!records.length)return [];
+   const faces=[];
+   // Sequential decode limits memory and network bursts on an ordinary phone.
+   // Reject the entire pack on any missing or changed member; retain the
+   // previously approved single-image fallback rather than silently mixing.
+   for(const record of records){const face=await verifiedImage(record);if(!face)return [];faces.push(face)}
+   return faces;
+  }catch{return []}
+ })();
+ faceLoadCache.set(cacheKey,task);
+ while(faceLoadCache.size>4)faceLoadCache.delete(faceLoadCache.keys().next().value);
+ return task;
+}
+const api={preset,validQuad,inverseHomography,mapUV,draw,makeManual,faceIndex,approvedFaceRecords,loadVerifiedFaces,validLayout,sourceFit,sourceUV};
 root.OmniRoomRenderer=api;if(typeof module!=="undefined")module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);
