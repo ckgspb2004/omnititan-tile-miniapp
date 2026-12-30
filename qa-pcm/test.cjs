@@ -1,0 +1,30 @@
+const {chromium,webkit,devices}=require('playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto');
+const engineName=process.env.ENGINE;
+const sha=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+assert.equal(sha('qa-pcm/real.wav'),'3f019334ace979b735b3b3d12080eab9258b628f24f897bb9a9bd7a6b9f1c75f');
+(async()=>{
+ const engine=engineName==='chromium'?chromium:webkit;
+ const browser=await engine.launch({headless:true,...(engineName==='chromium'?{args:['--enable-unsafe-swiftshader']}: {})});
+ const page=await browser.newPage(engineName==='webkit'?devices['iPhone 13']:{viewport:{width:900,height:1100}});
+ const errors=[],external=[];page.on('pageerror',e=>errors.push(String(e)));page.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:19437/'))external.push(r.url())});
+ await page.goto('http://127.0.0.1:19437/qa-pcm/index.html');await page.waitForFunction(()=>window.ready,{},{timeout:30000});
+ const before=await page.locator('canvas').boundingBox();await page.locator('#go').click();
+ await page.waitForFunction(()=>window.run?.done||window.run?.error,{},{timeout:30000});
+ const r=await page.evaluate(()=>window.run);if(r.error)throw Error(r.error);
+ const after=await page.locator('canvas').boundingBox();assert.deepEqual(after,before,'layout changed while speaking');
+ const group=(lo,hi)=>r.records.filter(x=>x.t>=lo&&x.t<=hi);
+ const pre=group(-.3,.15),first=group(.27,.75),gap=group(1.15,1.3),second=group(1.5,1.85);
+ assert(pre.length&&pre.every(x=>x.pose===0&&x.body===r.baseline.body&&x.rms<.0001),'pre delay not neutral');
+ assert(first.some(x=>x.rms>.05&&x.pose>.1&&x.body!==r.baseline.body),'first actual audible speech did not change body pixels');
+ assert(gap.length&&gap.every(x=>x.rms<.0001&&x.pose===0&&x.body===r.baseline.body),'silent gap not neutral');
+ assert(second.some(x=>x.rms>.05&&x.pose>.1&&x.body!==r.baseline.body),'second actual audible speech did not change body pixels');
+ assert(r.records.every(x=>x.face===r.baseline.face&&x.outer===r.baseline.outer),'approved facial/background pixels changed');
+ assert.equal(r.stopped.body,r.baseline.body,'stop not neutral');assert.equal(r.later.body,r.baseline.body,'stale animation after stop');assert(r.stats.signalFrames>5&&r.stats.silentFrames>5);
+ await page.emulateMedia({reducedMotion:'reduce'});const reduced=await page.evaluate(async()=>{avatar.start(()=>({channels:[new Float32Array(1000).fill(.4)],sampleRate:1000,time:.5}));await new Promise(r=>setTimeout(r,250));avatar.render(0);return {stats:avatar.stats,body:grab().body}});assert.equal(reduced.body,r.baseline.body);assert.equal(reduced.stats.frames,r.stats.frames);
+ assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+ fs.mkdirSync('qa-pcm/proof',{recursive:true});for(const [name,data] of Object.entries(r.images))fs.writeFileSync('qa-pcm/proof/'+name+'.png',Buffer.from(data.split(',')[1],'base64'));
+ delete r.images;fs.writeFileSync('qa-pcm/proof/receipt.json',JSON.stringify({engine:engineName,sourceSha:sha('qa-pcm/real.wav'),before,after,pre:pre.length,first:first.length,gap:gap.length,second:second.length,results:r},null,2));
+ console.log('PCM_ACTUAL_BROWSER_PASS',engineName,JSON.stringify({pre:pre.length,first:first.length,gap:gap.length,second:second.length,actualChanged:first.filter(x=>x.body!==r.baseline.body).length,stats:r.stats,maxAudibleRms:Math.max(...r.records.map(x=>x.rms)),rate:r.rate,samples:r.samples,exactSourceSha:sha('qa-pcm/real.wav'),layout:after,stop:true,reduced:true,external:external.length}));
+ await browser.close()
+})().catch(e=>{console.error(e);process.exit(1)});
