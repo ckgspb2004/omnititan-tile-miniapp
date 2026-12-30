@@ -554,6 +554,7 @@ function calculate(){
   return "С запасом: "+res.pieces+" шт."+ (res.packages!==null?" · "+res.packages+" уп.":"")+" · заказать "+formatNumber(res.orderArea)+" м²";
  }
  $("floorPieces").textContent=label(f);$("wallPieces").textContent=label(w);
+ window.MariaRetailUI?.render(state.selected,{floor:f,wall:w});
  return {dimensions:d,floor:f,wall:w}
 }
 for(const id of ["length","width","height","openings","reserve"])$(id).addEventListener("input",()=>{if(id==="length"||id==="width"){state.areaOverrides.floor=null;state.areaOverrides.wall=null}else if(id==="height"||id==="openings")state.areaOverrides.wall=null;buyerInvalidateQuote();calculate()});
@@ -569,10 +570,12 @@ function makeQuote(){
   lines.push("Площадь: "+formatNumber(d[key])+" м²"+(c?"; с запасом: "+c.pieces+" шт.; "+(c.packages===null?"упаковка уточняется":c.packages+" уп.")+"; к заказу "+formatNumber(c.orderArea)+" м²":""));
  }
  for(const [key,budget] of Object.entries(dlg.budgets||{})){lines.push((key==="floor"?"Бюджет для пола":key==="wall"?"Бюджет для стен":"Бюджет покупателя")+": до "+budgetText(budget)+".")}
+ lines.push(...(window.MariaRetailUI?.quoteLines()||[]));
  lines.push("","Прошу подтвердить цену с НДС, наличие, тон и калибр, срок поставки и доставку.","Подбор и изображения предварительные. Заявка сформирована в OMNITITANALEX.");
  const ref=window.TileSales?.leadRef();if(ref)lines.push("Номер запроса: "+ref);
  $("quoteText").value=lines.join("\n");clearManualQuote();$("quoteStatus").textContent=quoteReadyStatus;$("quoteSection").hidden=false;$("quoteSection").scrollIntoView({behavior:state.buyerJourney?"instant":"smooth",block:"start"});return true
 }
+document.addEventListener("maria-cutting-changed",()=>{$("quoteSection").hidden=true;clearManualQuote()});
 $("prepareQuote").addEventListener("click",()=>state.buyerJourney?prepareSalesQuote():makeQuote());
 const quoteReadyStatus="Заявка не отправляется автоматически. Укажите телефон, скопируйте готовый запрос и вставьте его в Telegram-бота или воспользуйтесь меню «Поделиться».";
 function clearManualQuote(){
@@ -844,7 +847,7 @@ function consultationReference(q,surface,comparison=false){
  const named=explicitConsultationProducts(q);if(named.length)return {items:named,explicit:true,basis:named};
  if(!/\d\s*(?:мм|см|м2|м²|метр|процент|шт|упаков)/.test(q)){
   const ords=consultationOrdinals(q);
-  if(ords.length){const list=dlg.consultation?.kind==="comparison"?dlg.consultation.products:dlg.consultation?.kind==="fact"?dlg.consultation.referenceList:state.shortlist;return {items:ords.map(i=>list?.[i-1]).filter(Boolean),explicit:true,basis:list||[],invalid:ords.some(i=>!list?.[i-1])}}
+  if(ords.length){const list=dlg.consultation?.kind==="comparison"?dlg.consultation.products:dlg.consultation?.kind==="fact"?dlg.consultation.referenceList:(state.shortlist.length?state.shortlist:state.buyerJourney?(state.buyerOffer?.items||[]).map(x=>x.product):[]);return {items:ords.map(i=>list?.[i-1]).filter(Boolean),explicit:true,basis:list||[],invalid:ords.some(i=>!list?.[i-1])}}
  }
  if(surface==="both")return {items:distinctProducts([state.selected.floor,state.selected.wall]),explicit:true};
  if(surface&&state.selected[surface])return {items:[state.selected[surface]],explicit:true};
@@ -895,7 +898,7 @@ function budgetReply(q,raw,surface){
  const budget=statedBudget(raw,q),key=surface&&surface!=="both"?surface:"general";
  if(budget){
   dlg.budgets={...(dlg.budgets||{}),[key]:budget};dlg.budgetPending=budget.unit?null:key;
-  reply("Запомнила "+(key==="general"?"ваш бюджет":"бюджет для "+surfaceName(key))+": до "+budgetText(budget)+". "+(budget.unit?"":"Это за квадратный метр или за весь заказ? ")+"В каталоге нет подтверждённых цен. Сохраню ограничение для запроса менеджеру, не обещая, что выбранные позиции в него укладываются.");return true
+  reply("Запомнила "+(key==="general"?"ваш бюджет":"бюджет для "+surfaceName(key))+": до "+budgetText(budget)+". "+(budget.unit?"":"Это за квадратный метр или за весь заказ? ")+"Сравним с розничным ориентиром сайта, а действующую цену подтвердит менеджер. Сохраню ограничение для запроса.");return true
  }
  if(dlg.budgetPending&&/^(?:(?:это |да )?за |на )?(?:м2|м|квадратный метр|квадрат|метр|весь заказ|все|всю плитку|всего)$/.test(q)){
   const key=dlg.budgetPending,b=dlg.budgets?.[key];if(!b)return false;
@@ -904,7 +907,7 @@ function budgetReply(q,raw,surface){
  }
  if(/^(?:дорого|слишком дорого|подешевле|дешевле|можно дешевле|есть подешевле|а подешевле|а дешевле)(?: |$)/.test(q)&&!/перв|втор|трет|четверт|пят/.test(q)){
   const b=dlg.budgets?.[key]||dlg.budgets?.general;
-  reply((b?"Помню ограничение: до "+budgetText(b)+". ":"Какой бюджет за квадратный метр вам комфортен? ")+"Цены в каталоге не подтверждены, поэтому не назову коллекцию дешевле без проверки. Могу предложить другие визуальные варианты и подготовить запрос по вашему бюджету.");return true
+  reply((b?"Помню ограничение: до "+budgetText(b)+". ":"Какой бюджет за квадратный метр вам комфортен? ")+"Могу сравнить розничные цены сайта от 30.12.2026, но действующую цену, наличие и особые условия уточнит менеджер. Предложу варианты после проверки.");return true
  }
  return false
 }
@@ -1124,7 +1127,7 @@ function consultationAnswer(q,raw,surface,target){
  if(ref.invalid){reply("В последнем списке нет такого номера. Назовите номер существующей позиции или её артикул.");return true}
  if(commerce){
   const names=items.length===1?productLabel(items[0]):"";
-  reply((names?names+". ":"")+"Цены, наличие и сроки я не вижу в подтверждённых данных. Их проверит менеджер; могу рассчитать количество, не выдумывая стоимость.");return true
+  const exact=items.length===1?window.MariaRetailUI?.priceSentence(items[0]):"";reply(exact||((names?names+". ":"")+"Для этой позиции подтверждённая розничная цена пока не найдена. Её, наличие и сроки уточнит менеджер; могу рассчитать количество."));return true
  }
  if(!items.length){reply("Сначала выберем конкретную коллекцию. Назовите её или покажите номер из списка — тогда сверю реальные характеристики.");return true}
  if(compare){
@@ -1132,7 +1135,7 @@ function consultationAnswer(q,raw,surface,target){
   const selectedField=field&&field!=="all"?field:null;
   const facts=p=>selectedField?spokenFact(p,selectedField):[spokenFact(p,"format"),spokenFact(p,"thickness"),spokenFact(p,"surface"),spokenFact(p,"pack")].join(", ");
   dlg.consultation={kind:"comparison",products:[...items],field:selectedField,surface:surface&&surface!=="both"?surface:null};
-  reply("Сравним по каталогу:\n1. "+productLabel(items[0])+": "+facts(items[0])+".\n2. "+productLabel(items[1])+": "+facts(items[1])+".\n"+(selectedField?"":"Цена и класс противоскольжения не подтверждены. ")+"Выбор зависит от нужной поверхности. Назовите номер и поверхность для примерки.");return true
+  reply("Сравним по каталогу:\n1. "+productLabel(items[0])+": "+facts(items[0])+".\n2. "+productLabel(items[1])+": "+facts(items[1])+".\n"+(selectedField?"":"Класс противоскольжения не подтверждён; розничные цены сверим отдельно. ")+"Выбор зависит от нужной поверхности. Назовите номер и поверхность для примерки.");return true
  }
  if(items.length!==1){reply("Уточните, о какой коллекции речь: "+items.slice(0,5).map((p,i)=>(i+1)+". "+productLabel(p)).join("; ")+".");return true}
  const p=items[0];
@@ -1189,6 +1192,7 @@ function handleQuestion(raw){
  if(state.buyerJourney&&/^(?:да )?(?:размеры верны|размеры правильные|подтверждаю размеры|это мои размеры)(?: пожалуйста)?$/.test(q)){buyerConfirmDimensions(false);return}
  if(state.buyerJourney&&/^(?:оставь|оставьте|подтверждаю|давай|давайте)?\s*(?:пока )?(?:примерные размеры|приблизительные размеры)(?: пожалуйста)?$/.test(q)){buyerConfirmDimensions(true);return}
  const savedNext=dlg.nextAction;dlg.nextAction=null;
+ if(/(?:скидк|особые условия|отсрочк|кредит|рассрочк|торг)/.test(q)){dlg.nextAction=savedNext;reply("Обычная скидка составляет три процента от двухсот пятидесяти квадратных метров плитки к заказу. Другие условия, дополнительную скидку и оплату согласует менеджер. На резку и доставку эта скидка не распространяется.");return}
  if(/^(?:подготовь|подготовьте|сделай|сделайте|составь|составьте|сформируй|сформируйте|оформи|оформите|давай|давайте) (?:мне )?(?:кп|коммерческое предложение|заявку|запрос)(?: |$)/.test(q)||/^(?:хочу|готов|готова) (?:оформить заявку|заказать|оставить заявку)(?: |$)/.test(q)){prepareSalesQuote();return}
  if(/^(?:покажи(?:те)? (?:себя|как ты (?:ходишь|идешь|двигаешься)|видеоприветствие|видео марии|мария в движении)|пройдись|покажись в движении)(?: пожалуйста)?$/.test(q)){
   mariaWalkWelcome=false;reply("Покажу записанную сцену в шоуруме. После неё снова можем подбирать и примерять плитку.",false);playMariaWalk();return
@@ -1248,7 +1252,8 @@ function handleQuestion(raw){
   reply("Выберите один из вариантов для "+surfaceName(surface)+". "+recommendationContext(surface,shared,false,state.shortlist));return}
  if(changes.updates.length&&!specificPref&&!pref.brand){calculationReply(prefix,target);return}
  const names=matchingProducts(fq,pref.brand);
- if(price&&!quantity&&!specificPref){switchTo("calcSection");const item=names.length===1?names[0]:dlg.lastProduct;dlg.nextAction=savedNext||(state.selected.floor||state.selected.wall?"quote":null);reply(prefix+"Актуальные цены, наличие, тон и калибр подтверждает менеджер. "+(item?"Позиция: "+item.brand+" «"+item.name+"». ":"")+(dlg.nextAction==="remaining-surface"?"Продолжим подбор на оставшуюся поверхность?":dlg.nextAction==="estimate"?"Рассчитать количество по выбранным материалам?":dlg.nextAction==="quote"?"Подготовить запрос по выбранным материалам?":"Могу сначала примерить материал и рассчитать количество для вашего помещения.") );return}
+ if(/резк[аиуе]|фаск[аиуе]|плинтус|подступен|ступен[ьи]|мозаик/.test(q)&&/цен|стоим|прайс|резк[аиуе]/.test(q)&&!quantity){switchTo("calcSection");$("cuttingEstimate").open=true;$("cuttingEstimate").scrollIntoView({block:"start",behavior:"instant"});reply("Открою ориентировочный прайс услуг резки. Выберите операцию и укажите объём в погонных метрах или штуках. Минимальный заказ — три тысячи рублей. Итог и возможность обработки уточним с менеджером.");return}
+ if(price&&!quantity&&!specificPref){switchTo("calcSection");const item=names.length===1?names[0]:dlg.lastProduct;dlg.nextAction=savedNext||(state.selected.floor||state.selected.wall?"quote":null);reply(prefix+(item&&window.MariaRetailUI?.priceSentence(item)?window.MariaRetailUI.priceSentence(item)+" ":"Актуальные цены, наличие, тон и калибр подтверждает менеджер. ")+(item?"Позиция: "+item.brand+" «"+item.name+"». ":"")+(dlg.nextAction==="remaining-surface"?"Продолжим подбор на оставшуюся поверхность?":dlg.nextAction==="estimate"?"Рассчитать количество по выбранным материалам?":dlg.nextAction==="quote"?"Подготовить запрос по выбранным материалам?":"Могу сначала примерить материал и рассчитать количество для вашего помещения.") );return}
  if(names.length&&(/коллекц|артикул|найд|покажи|хочу|выб|плит|axima|аксима|age|эйдж|slim|слим|bobo|бобо/.test(q)||surface||tokenSku(q).some(t=>/[a-z]/.test(t)&&/\d/.test(t)))){
   if(names.length===1&&target&&(!specificPref||!pref.finish)){selectTile(names[0],target);return}
   showRecommendations(names,prefix+"Нашла позиции по названию или артикулу:",target,pref);return

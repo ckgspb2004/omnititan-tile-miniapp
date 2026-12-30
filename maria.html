@@ -9,15 +9,25 @@
 <meta name="description" content="Мария — консультант по керамограниту OMNITITANALEX. Подбор коллекций, примерка на стены и пол, расчёт плитки и заявка.">
 <title>Мария — подбор керамогранита | OMNITITANALEX</title>
 <link rel="stylesheet" href="maria.css?v=20261230-mobile-r3">
-<link rel="stylesheet" href="maria-buyer-mobile.css?v=20261231-consult-speech-r1">
+<link rel="stylesheet" href="maria-buyer-mobile.css?v=20261231-retail-review-r1">
 <script src="room-renderer.js?v=20261230-faces-r21" defer></script>
 <script src="sales-core.js?v=20261230-pilot-r2" defer></script>
 <script src="sales-tile-adapter.js?v=20261230-pilot-r2" defer></script>
-<script src="maria-speech-text.js?v=20261231-consult-speech-r1" defer></script>
-<script src="maria.js?v=20261231-consult-speech-r1" defer></script>
-<script src="maria-buyer-mobile.js?v=20261231-consult-speech-r1" defer></script>
+<script src="maria-speech-text.js?v=20261231-retail-review-r1" defer></script>
+<script src="maria-retail-preview.js?v=20261231-retail-review-r1" defer></script>
+<script src="maria-retail-ui.js?v=20261231-retail-review-r1" defer></script>
+<script src="maria.js?v=20261231-retail-review-r1" defer></script>
+<script src="maria-buyer-mobile.js?v=20261231-retail-review-r1" defer></script>
 <script src="maria-presence.js?v=20261227-r3" defer></script>
-</head>
+<style id="maria-retail-preview-layout">
+#cuttingEstimate .dimensions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:8px 0}
+#cuttingEstimate .dimensions label{display:flex;flex-direction:column;min-width:0;gap:4px}
+#cuttingEstimate select,#cuttingEstimate input{box-sizing:border-box;width:100%;min-width:0;max-width:100%;font:inherit;font-size:16px;min-height:44px}
+#cuttingEstimate button{min-height:44px;max-width:100%;white-space:normal}
+#cuttingEstimate #cuttingLines span{min-width:0;overflow-wrap:anywhere}
+#cuttingEstimate #cuttingLines>div{margin:4px 0}
+#retailPreviewLines p{margin:6px 0;overflow-wrap:anywhere}
+</style></head>
 <body>
 <header class="mast">
  <a class="logo" href="./"><span class="logo-mark">O</span><span>OMNITITANALEX<small>Цифровой шоурум керамогранита</small></span></a>
@@ -108,6 +118,8 @@
    <div id="buyerDimensionConfirmations" class="buyer-dimension-confirmations" hidden><button type="button" id="buyerConfirmActual">Размеры верны</button><button type="button" id="buyerConfirmPreliminary">Пока приблизительные</button><small id="buyerDimensionStatus" role="status">Подтвердите размеры для расчёта.</small></div>
    <div class="estimates"><div><span>Пол</span><strong id="floorArea">—</strong><p id="floorPieces">Выберите плитку</p></div><div><span>Стены</span><strong id="wallArea">—</strong><p id="wallPieces">Выберите плитку</p></div></div>
    <p class="fineprint">Количество округляется вверх до полных штук и упаковок, если в каталоге указана фасовка. Итоговая цена, тон, калибр и наличие — после подтверждения менеджером.</p>
+   <section id="retailPreview" hidden style="margin:12px 0;padding:12px;border:1px solid #31536d;border-radius:12px"><h3>Предварительная стоимость плитки</h3><div id="retailPreviewLines" role="status"></div><p class="fineprint">Розничные цены, зафиксированные на сайте ageart.ru 30.12.2026; уточняем действующую цену, НДС, наличие и особые условия с менеджером. Не включены доставка и резка.</p></section>
+   <details id="cuttingEstimate" style="margin:12px 0;padding:12px;border:1px solid #31536d;border-radius:12px"><summary>Нужна резка или изготовление деталей?</summary><p>Отдельный ориентир по <a href="https://ageart.ru/rezka" target="_blank" rel="noopener noreferrer">прайсу услуг</a> от 30.12.2026, стоимость от. Минимальный заказ 3 000 ₽. Скидка на материал не применяется к услугам.</p><div class="dimensions"><label>Операция<select id="cuttingService"></select></label><label><span id="cuttingQuantityLabel">Объём</span><input id="cuttingQuantity" type="number" inputmode="decimal" min="0.001"></label></div><button type="button" id="cuttingAdd">Добавить операцию</button><p id="cuttingInputStatus" role="status"></p><div id="cuttingLines"></div><p id="cuttingTotal" role="status"></p><p class="fineprint">Менеджер уточнит допустимую толщину, размеры, чертёж, количество, итоговую цену и возможность изготовления.</p></details>
    <p id="buyerEstimateGuide" hidden class="buyer-estimate-guide">После проверки количества можно запросить цену и наличие у менеджера.</p><button type="button" class="primary-action" id="prepareQuote">Подготовить запрос менеджеру</button>
   </section>
  </section>
