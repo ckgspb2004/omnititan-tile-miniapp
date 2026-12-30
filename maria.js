@@ -256,7 +256,7 @@ function ensureRoomRenderer(){
  if(window.OmniRoomRenderer){roomRenderer=window.OmniRoomRenderer;return Promise.resolve(roomRenderer);}
  if(rendererPromise)return rendererPromise;
  rendererPromise=new Promise(resolve=>{
-  const script=document.createElement("script");script.src="room-renderer.js?v="+UI_BUILD;script.async=true;
+  const script=document.createElement("script");script.src="room-renderer.js?v=20261230-faces-r5";script.async=true;
   let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);roomRenderer=window.OmniRoomRenderer||null;if(!roomRenderer)rendererPromise=null;resolve(roomRenderer)};
   const timer=setTimeout(finish,12000);script.onload=finish;script.onerror=finish;document.head.append(script);
  });
@@ -318,9 +318,17 @@ async function drawRoom(){
  if(!scene){previewMessage("Не удалось открыть фото комнаты. Выберите комнату ещё раз или загрузите свою фотографию.");return;}
  if(!engine){previewMessage("Плитка выбрана, но модуль примерки не загрузился. Обновите приложение или повторите выбор комнаты.");return;}
  const geometry=state.sceneSrc==="custom"?manualGeometry:engine.preset(state.sceneSrc);
- const layers={floor:{image:floor,format:parseFormat(state.selected.floor)},wall:{image:wall,format:parseFormat(state.selected.wall)}};
- let failed=false;
- try{engine.draw(canvas,scene,layers,geometry);}
+ const layer=(type,image)=>({image,format:parseFormat(state.selected[type]),sku:state.selected[type]?productKey(state.selected[type]):type,faces:[]});
+ const layers={floor:layer("floor",floor),wall:layer("wall",wall)};
+ if(engine.loadVerifiedFaces){
+  await Promise.all(["floor","wall"].map(async type=>{
+   const p=state.selected[type];
+   if(layers[type].image&&p?.surface_photo&&!state.textures[type])layers[type].faces=await engine.loadVerifiedFaces(productKey(p),p.surface_photo);
+  }));
+  if(token!==drawToken)return;
+ }
+ let failed=false,faceUsage=null;
+ try{faceUsage=engine.draw(canvas,scene,layers,geometry);}
  catch(e){const ctx=canvas.getContext("2d");ctx.drawImage(scene,0,0,canvas.width,canvas.height);failed=true;console.warn("Room preview failed",e);}
  if(calibration?.points.length){
   const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;ctx.save();ctx.lineWidth=2;ctx.strokeStyle="#54bfff";ctx.fillStyle="#54bfff";
@@ -333,7 +341,7 @@ async function drawRoom(){
  if(failed)previewMessage("Не удалось применить фактуру: исходное фото сохранено. Можно повторить выбор.");
  else if(missing.length)previewMessage("Плитка выбрана, но фото фактуры не загрузилось или не подтверждено: "+missing.join(" · ")+". Исходное фото сохранено.");
  else if(state.sceneSrc==="custom"&&!manualGeometry.floor.length&&!manualGeometry.wall.length)previewMessage("Фото открыто. Отметьте четыре угла поверхности перед нанесением плитки.");
- else {previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Примерка готова.":"Фото комнаты открыто. Выберите плитку.");if(selected.length&&((floor&&geometry?.floor?.length)||(wall&&geometry?.wall?.length)))salesEvent("visualization_completed")}
+ else {const count=["floor","wall"].filter(t=>layers[t].image&&geometry?.[t]?.length).map(t=>{const n=faceUsage?.[t]?.available||1,u=faceUsage?.[t]?.used||1;return (t==="floor"?"Пол":"Стены")+": "+(n>1?"проверено лиц — "+n+", в кадре — "+u:"1 фото фактуры; повтор рисунка")});previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Примерка готова."+(count.length?" "+count.join(" · ")+".":""):"Фото комнаты открыто. Выберите плитку.");state.faceUsage=faceUsage;if(selected.length&&((floor&&geometry?.floor?.length)||(wall&&geometry?.wall?.length)))salesEvent("visualization_completed")}
 }
 function startCalibration(kind,type){
  if(state.sceneSrc!=="custom")return;
@@ -622,7 +630,7 @@ function recommendationContext(target,pref,starter=false,items=[]){
 }
 function recommendationReason(p,target){
  const evidence=finishEvidence(p),format=parseFormat(p),reasons=[];
- if(p.surface_photo)reasons.push("есть отдельное фото фактуры для сравнения");else reasons.push("фото самой поверхности пока не подтверждено");
+ if(p.surface_photo)reasons.push("есть отдельное фото фактуры для сравнения; число лиц проверю при примерке");else reasons.push("фото самой поверхности пока не подтверждено");
  if(evidence.conflict)reasons.push("обозначение matt расходится с данными поверхности");
  else if(evidence.matte)reasons.push("матовое обозначение");
  else if(evidence.polished)reasons.push("полированная поверхность по каталогу");
