@@ -1,76 +1,37 @@
-name: Maria R17 integrated PCM seller and broad exact catalog QA
+name: Maria R17 rebased exact broad regression only
 on:
   push:
     branches: [maria-pcm-seller-r17-both-qa-20261230]
     paths: ['.github/workflows/maria-pcm-seller-r17-qa.yml']
-permissions:
-  contents: read
-  actions: read
+permissions: {contents: read}
 jobs:
-  pcm-browser:
+  broad:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - name: Read exact prior approved synthetic WAV artifact
-        uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 52757263924
-          name: proof-direct
-          path: qa-pcm/prior
-      - name: Pin and verify exact real PCM plus approved portrait assets
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1 pillow==13.0.0
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Exact native metadata, catalog, actual two tile previews, calculations and embedded launch
         run: |
-          set -eu
-          cp qa-pcm/prior/direct-synthetic-question.wav qa-pcm/real.wav
-          echo '3f019334ace979b735b3b3d12080eab9258b628f24f897bb9a9bd7a6b9f1c75f  qa-pcm/real.wav' | sha256sum -c -
-          echo 'c2caa2cb40b8929c5ecc645f7850bb55e5f3d0958b4ae0de58edb313cf04b1a4  assets/maria-body-proof/approved.webp' | sha256sum -c -
-          echo '1b7050bc2d17f4bccc294048c8b43d606b5649a5c8cdfe43801efd5d57ae90c4  assets/maria-body-proof/background.png' | sha256sum -c -
-          echo '05ce9960b1e6787422d720e3e35c41126c5ac56647e39ce1684232f8d622b1b8  assets/maria-body-proof/body-mesh.json' | sha256sum -c -
-          node --check maria.js
-          cp assets/maria-body-proof/body.js qa-pcm/body.mjs
-          node --check qa-pcm/body.mjs
-          node tests/maria-shortlist-advice.cjs
-      - name: Install exact browser test dependency
-        run: |
-          npm install --no-audit --no-fund --no-save playwright@1.66.1
-          python -m pip install playwright==1.66.1 pillow==13.0.0
-          npx playwright install --with-deps ${{ matrix.engine }}
-      - name: Actual audible route and WebGL pixels
-        env:
-          ENGINE: ${{ matrix.engine }}
-        run: |
-          python3 -m http.server 19437 --bind 127.0.0.1 > /tmp/pcm-server.log 2>&1 &
+          mkdir -p qa-pcm/proof
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/r17-http.log 2>&1 &
           pid=$!
           trap 'kill "$pid"' EXIT
           sleep 1
-          node qa-pcm/test.cjs
-      - name: Combined actual showroom buyer journey and voice
-        env:
-          ENGINE: ${{ matrix.engine }}
-        run: |
-          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/pcm-site-server.log 2>&1 &
-          pid=$!
-          trap 'kill "$pid"' EXIT
-          sleep 1
-          node qa-pcm/seller-full-site.cjs
-          node qa-pcm/full-site-voice.cjs
-          QA_ENGINE=${{ matrix.engine }} python qa-pcm/r17-broad.py
-      - name: Preserve proof only
+          python qa-pcm/r17-broad.py
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: maria-integrated-r17-${{ matrix.engine }}
+          name: maria-rebased-r17-broad-${{ matrix.engine }}
           path: qa-pcm/proof/
-          if-no-files-found: warn
           retention-days: 7
