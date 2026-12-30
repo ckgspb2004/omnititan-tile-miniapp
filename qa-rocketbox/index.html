@@ -1,0 +1,44 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Generic MIT rig test only — not Maria</title><style>body{font:16px sans-serif;background:#152231;color:white}canvas{display:block}</style><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body><strong>GENERIC MIT ROCKETBOX TEST — NOT MARIA</strong><script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+const fail=m=>{throw Error(m)},ok=(v,m)=>{if(!v)fail(m)};
+try{
+ const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(480,640);renderer.setPixelRatio(1);renderer.setClearColor(0x1e293b);document.body.appendChild(renderer.domElement);
+ const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xffffff,0x8c99a9,2.2));const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(2,3,4);scene.add(light);
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+ const [g,a]=await Promise.all([loader.loadAsync('./Female_Adult_01.low.glb'),loader.loadAsync('./rocketbox-anims-female.glb')]);
+ const person=g.scene;scene.add(person);person.updateMatrixWorld(true);
+ const camera=new THREE.PerspectiveCamera(37,480/640,.01,50);
+ const ground=new THREE.GridHelper(4,8,0x4b657f,0x34465a);scene.add(ground);
+ const lookup=(q)=>{const n=q.toLowerCase().replaceAll('_',' ');let found;person.traverse(o=>{if(o.name.toLowerCase().replaceAll('_',' ')===n)found=o});ok(found,'missing '+q);return found};
+ const req=['Bip01 Pelvis','Bip01 L Thigh','Bip01 L Calf','Bip01 L Foot','Bip01 R Thigh','Bip01 R Calf','Bip01 R Foot','Bip01 Head'];
+ const bones=Object.fromEntries(req.map(n=>[n,lookup(n)]));
+ const poses=[],screens={};const vec=o=>o.getWorldPosition(new THREE.Vector3());const q=o=>o.quaternion.toArray();
+ const walk=a.animations.find(c=>c.name==='walk'),idle=a.animations.find(c=>c.name==='idle');ok(walk&&idle&&walk.duration>.8,'missing actual walk/idle');
+ const mixer=new THREE.AnimationMixer(person);const action=mixer.clipAction(walk);action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;action.play();
+ const render=()=>{renderer.render(scene,camera);const gl=renderer.getContext();gl.finish();const pixels=new Uint8Array(480*640*4);gl.readPixels(0,0,480,640,gl.RGBA,gl.UNSIGNED_BYTE,pixels);return pixels};
+ const diff=(x,y)=>{let n=0;for(let i=0;i<x.length;i+=4)if(x[i]!==y[i]||x[i+1]!==y[i+1]||x[i+2]!==y[i+2])n++;return n};
+ const img=()=>renderer.domElement.toDataURL('image/png');
+ let first=null,last=null;
+ for(let i=0;i<12;i++){
+  const t=walk.duration*i/12;mixer.setTime(t);person.updateMatrixWorld(true);
+  const p=vec(bones['Bip01 Pelvis']),l=vec(bones['Bip01 L Foot']),r=vec(bones['Bip01 R Foot']);
+  poses.push({t,pelvis:p.toArray(),leftFoot:l.toArray(),rightFoot:r.toArray(),leftCalf:q(bones['Bip01 L Calf']),rightCalf:q(bones['Bip01 R Calf']),leftThigh:q(bones['Bip01 L Thigh']),rightThigh:q(bones['Bip01 R Thigh'])});
+  if(i===2||i===8){camera.position.set(p.x+1.3,1.15,p.z+3.1);camera.lookAt(p.x,.92,p.z);const pix=render();if(i===2){first=pix;screens.walkA=img()}else{last=pix;screens.walkB=img()}}
+ }
+ const y=poses.map(x=>x.leftFoot[1]-x.rightFoot[1]),travel=Math.hypot(poses.at(-1).pelvis[0]-poses[0].pelvis[0],poses.at(-1).pelvis[2]-poses[0].pelvis[2]);
+ const rotationChange=name=>{const v=poses[0][name];return Math.max(...poses.map(p=>2*Math.acos(Math.min(1,Math.abs(v.reduce((s,x,i)=>s+x*p[name][i],0))))*180/Math.PI))};
+ const limbDiff=diff(first,last);ok(Math.min(...y)<-.008&&Math.max(...y)>.008,'feet did not alternate');ok(travel>.45,'root did not travel');ok(rotationChange('leftCalf')>10&&rotationChange('rightCalf')>10,'no actual knee rotation');ok(limbDiff>2000,'no actual rendered walking pixels');
+ // Hold real animated pose; switch only a real facial morph for pixel evidence.
+ mixer.stopAllAction();mixer.clipAction(idle).play();mixer.setTime(.2);person.updateMatrixWorld(true);
+ const head=vec(bones['Bip01 Head']);ground.visible=false;camera.position.set(head.x,head.y+.03,head.z+.62);camera.lookAt(head.x,head.y+.03,head.z);
+ const morphs=new Map();person.traverse(o=>{if(o.morphTargetDictionary)for(const [n,i]of Object.entries(o.morphTargetDictionary)){if(!morphs.has(n))morphs.set(n,[]);morphs.get(n).push([o,i])}});
+ const set=(n,w)=>{ok(morphs.has(n),'missing morph '+n);for(const[o,i]of morphs.get(n))o.morphTargetInfluences[i]=w};
+ set('AK_25_JawOpen',0);set('AA_VI_13_O',0);const neutral=render();screens.faceNeutral=img();
+ set('AK_25_JawOpen',.45);set('AA_VI_13_O',.7);const talk=render();screens.faceViseme=img();
+ const faceDiff=diff(neutral,talk);ok(faceDiff>100,'viseme changed no rendered pixels');
+ set('AK_25_JawOpen',0);set('AA_VI_13_O',0);const reset=render();ok(diff(neutral,reset)===0,'viseme reset failed');
+ window.result={ok:true,model:'generic Female_Adult_01 only; NOT Maria',walkDuration:walk.duration,walkTracks:walk.tracks.length,animationNames:a.animations.map(c=>c.name),morphNames:[...morphs.keys()],rootTravelM:travel,footDifferenceRangeM:[Math.min(...y),Math.max(...y)],leftCalfRotationDeg:rotationChange('leftCalf'),rightCalfRotationDeg:rotationChange('rightCalf'),actualWalkChangedPixels:limbDiff,actualFaceChangedPixels:faceDiff,visemeNeutralReset:true,poses,screens};
+}catch(error){window.result={ok:false,error:String(error),stack:error.stack}}
+</script></body></html>
