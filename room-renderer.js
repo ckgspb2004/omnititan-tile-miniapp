@@ -165,9 +165,9 @@ function draw(canvas,scene,layers,geometry){
   const available=Array.isArray(layer.faces)&&layer.faces.length>1?layer.faces.filter(f=>f.image&&["fixed","rotate180"].includes(f.orientation)):[];
   const distinct=available.length>1?available:[{image:layer.image,orientation:"rotate180"}];
   const faces=distinct.map(f=>({data:sample(f.image),orientation:f.orientation,fit:sourceFit(f.image,layer.format)})),used=new Set();
-  summary[type].available=faces.length;
+  summary[type].available=layer.schematic?0:faces.length;
   (geometry[type]||[]).forEach((plane,i)=>renderPlane(out,light,faces,layer.format,plane,scenePixels,hashString((layer.sku||type)+"|"+type+"|"+i),used,layer.layout));
-  summary[type].used=used.size;summary[type].layout=validLayout(layer.format,layer.layout);summary[type].sourceAlignment={rotated:faces.filter(f=>f.fit.rotate90).length,cropped:faces.filter(f=>f.fit.cropX<.9999||f.fit.cropY<.9999).length};
+  summary[type].used=layer.schematic?0:used.size;summary[type].schematic=Boolean(layer.schematic);summary[type].layout=validLayout(layer.format,layer.layout);summary[type].sourceAlignment={rotated:faces.filter(f=>f.fit.rotate90).length,cropped:faces.filter(f=>f.fit.cropX<.9999||f.fit.cropY<.9999).length};
  }
  overlay.putImageData(out,0,0);ctx.drawImage(overlay.canvas,0,0);return summary;
 }
@@ -179,14 +179,31 @@ const facePath=/^assets\/tile-surfaces\/[a-f0-9]{16}\.jpg$/;
 const faceDigest=/^[a-f0-9]{64}$/;
 let manifestPromise=null;
 const faceLoadCache=new Map();
+function isBoardCrop(r){return r?.source_kind==="factory_board_crop"}
 function allowedFaceRecord(r){
- return r&&facePath.test(r.path)&&faceDigest.test(r.sha256)&&r.review==="visual-slab-photo"&&r.rights==="approved"&&/^(?:fixed|rotate180)$/.test(r.orientation)&&typeof r.source_image==="string"&&r.source_image.startsWith("https://")&&typeof r.product_source==="string"&&r.product_source.startsWith("https://");
+ const ordinary=r&&facePath.test(r.path)&&faceDigest.test(r.sha256)&&r.review==="visual-slab-photo"&&r.rights==="approved"&&/^(?:fixed|rotate180)$/.test(r.orientation)&&typeof r.source_image==="string"&&r.source_image.startsWith("https://")&&typeof r.product_source==="string"&&r.product_source.startsWith("https://");
+ if(!ordinary)return false;
+ if(!r.source_kind)return true;
+ if(!isBoardCrop(r)||!facePath.test(r.source_asset)||!faceDigest.test(r.source_sha256)||r.path===r.source_asset||r.path!=="assets/tile-surfaces/"+r.sha256.slice(0,16)+".jpg"||r.orientation!=="fixed")return false;
+ const box=r.source_crop;
+ return Array.isArray(box)&&box.length===4&&box.every(v=>Number.isSafeInteger(v)&&v>=0&&v<=20000)&&box[2]-box[0]>=20&&box[3]-box[1]>=20;
 }
+function cropsOverlap(a,b){return Math.max(a[0],b[0])<Math.min(a[2],b[2])&&Math.max(a[1],b[1])<Math.min(a[3],b[3]);}
 function approvedFaceRecords(manifest,key,primary){
  if(manifest?.version!==1||!Object.prototype.hasOwnProperty.call(manifest.products||{},key)||!facePath.test(primary))return [];
  const rows=manifest.products[key]?.faces;
  if(!Array.isArray(rows)||rows.length<2||rows.length>32||rows[0]?.path!==primary||!rows.every(allowedFaceRecord))return [];
- for(const field of ["path","sha256","source_image"])if(new Set(rows.map(r=>r[field])).size!==rows.length)return [];
+ for(const field of ["path","sha256"])if(new Set(rows.map(r=>r[field])).size!==rows.length)return [];
+ // A manufacturer can publish multiple separate panels in one contact board.
+ // Repeated URL is allowed only for explicitly verified non-overlapping crops
+ // of the same exact board, never a duplicate whole photo.
+ for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
+  const a=rows[i],b=rows[j],sameURL=a.source_image===b.source_image;
+  const sameBoard=isBoardCrop(a)&&isBoardCrop(b)&&(a.source_asset===b.source_asset||a.source_sha256===b.source_sha256);
+  if(sameURL||sameBoard){
+   if(!isBoardCrop(a)||!isBoardCrop(b)||a.source_asset!==b.source_asset||a.source_sha256!==b.source_sha256||a.source_image!==b.source_image||a.product_source!==b.product_source||cropsOverlap(a.source_crop,b.source_crop))return [];
+  }
+ }
  return rows;
 }
 function faceManifest(){
@@ -204,6 +221,7 @@ async function verifiedImage(record){
  const url=URL.createObjectURL(new Blob([bytes],{type:"image/jpeg"}));
  try{
   const im=await new Promise(resolve=>{const img=new Image();let done=false;const finish=x=>{if(done)return;done=true;clearTimeout(timer);img.onload=null;img.onerror=null;resolve(x)};const timer=setTimeout(()=>finish(null),8000);img.onload=()=>finish(img.naturalWidth&&img.naturalHeight?img:null);img.onerror=()=>finish(null);img.src=url});
+  if(im&&isBoardCrop(record)){const [l,t,r,b]=record.source_crop;if(im.naturalWidth!==r-l||im.naturalHeight!==b-t)return null}
   return im?{image:im,orientation:record.orientation,sha256:record.sha256}:null;
  }finally{URL.revokeObjectURL(url)}
 }

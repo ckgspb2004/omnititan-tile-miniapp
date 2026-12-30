@@ -256,7 +256,7 @@ function ensureRoomRenderer(){
  if(window.OmniRoomRenderer){roomRenderer=window.OmniRoomRenderer;return Promise.resolve(roomRenderer);}
  if(rendererPromise)return rendererPromise;
  rendererPromise=new Promise(resolve=>{
-  const script=document.createElement("script");script.src="room-renderer.js?v=20261230-faces-r5";script.async=true;
+  const script=document.createElement("script");script.src="room-renderer.js?v=20261230-faces-r6";script.async=true;
   let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);roomRenderer=window.OmniRoomRenderer||null;if(!roomRenderer)rendererPromise=null;resolve(roomRenderer)};
   const timer=setTimeout(finish,12000);script.onload=finish;script.onerror=finish;document.head.append(script);
  });
@@ -283,23 +283,24 @@ function syncDesignerControls(){
  for(const op of target.options)op.disabled=!state.selected[op.value];
  if(!state.selected[target.value])target.value=state.selected.floor?"floor":state.selected.wall?"wall":"floor";
  const type=target.value,p=state.selected[type],fmt=parseFormat(p),layout=state.designLayouts[type];
- const supported=Boolean(fmt&&(p.surface_photo||state.textures[type]));
+ const supported=Boolean(fmt);
  target.disabled=!state.selected.floor&&!state.selected.wall;mode.disabled=!supported;if($("designerRecommend"))$("designerRecommend").disabled=!supported;direction.disabled=!supported||!layout;joint.disabled=!supported||!layout;
  mode.querySelector('[value="offset-third"]').disabled=!(fmt&&Math.max(fmt.a,fmt.b)/Math.min(fmt.a,fmt.b)>=1.4);
  mode.value=layout?.mode||"original";direction.value=layout?.turn90?"turn90":"native";joint.value=String(layout?.joint||2);
- status.textContent=!supported?"Выберите плитку с подтверждённым фото поверхности.":layout?(type==="floor"?"Пол":"Стены")+": "+(layout.mode==="offset-third"?"со смещением 1/3":"прямая раскладка")+", шов "+layout.joint+" мм. "+(layout.turn90?"Поворот плитки на 90°. ":"")+"Эскиз, согласуйте укладку по образцу.":"Выберите прямую раскладку или смещение. Другие заводские лица не создаются.";
+ status.textContent=!supported?"Выберите плитку с известным форматом.":layout?(type==="floor"?"Пол":"Стены")+": "+(layout.mode==="offset-third"?"со смещением 1/3":"прямая раскладка")+", шов "+layout.joint+" мм. "+(layout.turn90?"Поворот плитки на 90°. ":"")+"Эскиз, согласуйте укладку по образцу.":"Выберите прямую раскладку или смещение. Другие заводские лица не создаются.";
+ if(supported&&!p.surface_photo&&!state.textures[type])status.textContent+=" Точная фактура отсутствует; нейтральная схема не показывает цвет артикула.";
 }
 $("designerTarget")?.addEventListener("change",syncDesignerControls);
 function recommendDesigner(type){
  if(type!=="floor"&&type!=="wall")type=state.selected[state.surface]?state.surface:state.selected.floor?"floor":state.selected.wall?"wall":null;
  const p=type&&state.selected[type],fmt=parseFormat(p);
- if(!fmt||!(p.surface_photo||state.textures[type])){reply("Сначала выберите плитку для "+(type==="floor"?"пола":type==="wall"?"стен":"пола или стен")+", чтобы предложить раскладку по реальному формату и фактуре.");return}
+ if(!fmt){reply(p?"Для "+p.brand+" «"+p.name+"» точный формат пока не подтверждён. Нужен размер из карточки производителя или подтверждение менеджера; без него корректную раскладку не рисую.":"Сначала выберите плитку для "+(type==="floor"?"пола":type==="wall"?"стен":"пола или стен")+", чтобы предложить раскладку по реальному формату.");return}
  const ratio=Math.max(fmt.a,fmt.b)/Math.min(fmt.a,fmt.b),mode=ratio>=3?"offset-third":"straight";
  state.designLayouts[type]={mode,turn90:false,joint:2};if($("designerTarget"))$("designerTarget").value=type;
  if($("designerLayout"))$("designerLayout").open=true;
  syncDesignerControls();switchTo("roomSection");drawRoom();
  const explanation=ratio>=3?"Для вытянутого формата предлагаю смещение на треть длины: рисунок швов будет менее монотонным.":ratio<1.4?"Для квадратного формата выбрала прямую сетку — она сохраняет правильные пропорции и спокойный ритм.":"Для крупного прямоугольного формата начнём с прямой укладки — меньше дробности. Смещение на треть можно посмотреть отдельным вариантом.";
- reply("Для "+(type==="floor"?"пола":"стен")+" оставила именно "+p.brand+" «"+p.name+"». "+explanation+" Направление исходной фактуры сохраняю; допустимость укладки, смещения и размер шва уточним по образцу. Это дизайнерский эскиз, не новые заводские лица.")
+ reply("Для "+(type==="floor"?"пола":"стен")+" оставила именно "+p.brand+" «"+p.name+"». "+explanation+(p.surface_photo||state.textures[type]?" Направление исходной фактуры сохраняю; это дизайнерский эскиз, не новые заводские лица.":" Точной фотографии фактуры пока нет. Покажу нейтральную схему расположения плиток, а не цвет или рисунок артикула.")+" Допустимость укладки, смещения и размер шва уточним по образцу.")
 }
 $("designerRecommend")?.addEventListener("click",()=>recommendDesigner($("designerTarget").value));
 function designerChanged(){
@@ -334,7 +335,7 @@ async function updateScene(src){
 }
 let drawToken=0;
 async function drawRoom(){
- const token=++drawToken;
+ const token=++drawToken;if($("schematicNotice"))$("schematicNotice").hidden=true;
  const scenePromise=state.scene?Promise.resolve(state.scene):state.sceneSrc==="custom"?Promise.resolve(null):loadImage(state.sceneSrc);
  const floorPromise=state.textures.floor?Promise.resolve(state.textures.floor):state.selected.floor?.surface_photo?loadImage(state.selected.floor.surface_photo):Promise.resolve(null);
  const wallPromise=state.textures.wall?Promise.resolve(state.textures.wall):state.selected.wall?.surface_photo?loadImage(state.selected.wall.surface_photo):Promise.resolve(null);
@@ -357,6 +358,8 @@ async function drawRoom(){
  const geometry=state.sceneSrc==="custom"?manualGeometry:engine.preset(state.sceneSrc);
  const layer=(type,image)=>({image,format:parseFormat(state.selected[type]),sku:state.selected[type]?productKey(state.selected[type]):type,faces:[],layout:state.designLayouts[type]});
  const layers={floor:layer("floor",floor),wall:layer("wall",wall)};
+ for(const type of ["floor","wall"]){const l=layers[type],p=state.selected[type];if(!l.image&&p&&!p.surface_photo&&!state.textures[type]&&l.format&&l.layout){const c=document.createElement("canvas");c.width=64;c.height=64;const g=c.getContext("2d");g.fillStyle="#b8b8b8";g.fillRect(0,0,64,64);l.image=c;l.schematic=true;}}
+ const schemaSurfaces=["floor","wall"].filter(t=>layers[t].schematic&&geometry?.[t]?.length);if($("schematicNotice")){$("schematicNotice").hidden=!schemaSurfaces.length;$("schematicNotice").textContent="Схема раскладки — точная фактура отсутствует ("+schemaSurfaces.map(t=>t==="floor"?"пол":"стены").join(", ")+"). Нейтральный фон не является цветом плитки."}
  if(engine.loadVerifiedFaces){
   await Promise.all(["floor","wall"].map(async type=>{
    const p=state.selected[type];
@@ -374,11 +377,11 @@ async function drawRoom(){
   ctx.restore();
  }
  state.renderVersion=(state.renderVersion||0)+1;
- const missing=[state.selected.floor&&!floor?state.selected.floor.name:null,state.selected.wall&&!wall?state.selected.wall.name:null].filter(Boolean);
+ const missing=[state.selected.floor&&!layers.floor.image?state.selected.floor.name:null,state.selected.wall&&!layers.wall.image?state.selected.wall.name:null].filter(Boolean);
  if(failed)previewMessage("Не удалось применить фактуру: исходное фото сохранено. Можно повторить выбор.");
  else if(missing.length)previewMessage("Плитка выбрана, но фото фактуры не загрузилось или не подтверждено: "+missing.join(" · ")+". Исходное фото сохранено.");
  else if(state.sceneSrc==="custom"&&!manualGeometry.floor.length&&!manualGeometry.wall.length)previewMessage("Фото открыто. Отметьте четыре угла поверхности перед нанесением плитки.");
- else {syncDesignerControls();const count=["floor","wall"].filter(t=>layers[t].image&&geometry?.[t]?.length).map(t=>{const n=faceUsage?.[t]?.available||1,u=faceUsage?.[t]?.used||1;return (t==="floor"?"Пол":"Стены")+": "+(n>1?"проверено лиц — "+n+", в кадре — "+u :"1 фото фактуры; повтор рисунка")+(faceUsage?.[t]?.layout?" · дизайнерская раскладка":"")+(faceUsage?.[t]?.sourceAlignment?.rotated?" · фото согласовано с форматом":"")+(faceUsage?.[t]?.sourceAlignment?.cropped?" · пропорционально кадрировано":"")});previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Примерка готова."+(count.length?" "+count.join(" · ")+".":""):"Фото комнаты открыто. Выберите плитку.");state.faceUsage=faceUsage;if(selected.length&&((floor&&geometry?.floor?.length)||(wall&&geometry?.wall?.length)))salesEvent("visualization_completed")}
+ else {syncDesignerControls();const count=["floor","wall"].filter(t=>layers[t].image&&geometry?.[t]?.length).map(t=>{if(layers[t].schematic)return (t==="floor"?"Пол":"Стены")+": схема раскладки, 0 подтверждённых лиц";const n=faceUsage?.[t]?.available||1,u=faceUsage?.[t]?.used||1;return (t==="floor"?"Пол":"Стены")+": "+(n>1?"проверено лиц — "+n+", в кадре — "+u :"1 фото фактуры; повтор рисунка")+(faceUsage?.[t]?.layout?" · дизайнерская раскладка":"")+(faceUsage?.[t]?.sourceAlignment?.rotated?" · фото согласовано с форматом":"")+(faceUsage?.[t]?.sourceAlignment?.cropped?" · пропорционально кадрировано":"")});previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Примерка готова."+(count.length?" "+count.join(" · ")+".":""):"Фото комнаты открыто. Выберите плитку.");state.faceUsage=faceUsage;if(selected.length&&((floor&&geometry?.floor?.length)||(wall&&geometry?.wall?.length)))salesEvent("visualization_completed")}
 }
 function startCalibration(kind,type){
  if(state.sceneSrc!=="custom")return;
