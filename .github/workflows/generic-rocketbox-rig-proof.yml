@@ -1,0 +1,37 @@
+name: Generic MIT Rocketbox rig acceptance only — not Maria
+on:
+  push:
+    branches: [generic-rocketbox-standin-rig-proof-20261230]
+    paths: ['.github/workflows/generic-rocketbox-rig-proof.yml']
+permissions: {contents: read}
+jobs:
+  generic-rig:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact two publicly licensed model and animation bytes
+        run: python qa-rocketbox/fetch_exact.py
+      - name: Install only browser test dependencies
+        run: |
+          npm install --no-audit --no-fund --no-save three@0.187.0 playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Actual WebGL generic rig, walking joints and viseme
+        run: |
+          python -m http.server 19439 --bind 127.0.0.1 >/tmp/rb-http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          sleep 1
+          node qa-rocketbox/test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: generic-rocketbox-standin-proof
+          path: qa-rocketbox/proof/
+          retention-days: 7
