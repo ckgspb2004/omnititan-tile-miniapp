@@ -1,0 +1,112 @@
+name: Public R8 exact five manufacturer gallery packs actual mobile proof
+on:
+  push:
+    branches: [maria-public-r8-five-skus-20261230]
+permissions: {contents: read}
+jobs:
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Exact local source hashes and actual mobile five SKU checks
+        run: |
+          mkdir -p proof
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os,json,hashlib,urllib.request,time
+          BASE="https://ckgspb2004.github.io/omnititan-tile-miniapp"
+          EXPECTED={"maria.js":"27d0aa15066db455cfbb59ba21ac2d0653acb78d","maria.html":"ed1ecfcc13a6245d03fc33745f098c4ce6c2339d","index.html":"93bef6359fda9ff257eed24ce623577190466326","maria-showroom-entry.js":"a68c8f0833cd32e5b4d964990a983731dc8fa931","data/tile-faces-reviewed.json":"825a900bc0f6a9a6ec5725acfc35f6436a801ebe","assets/tile-surfaces/5c38e8aaeff3c597.jpg":"dd5452d6be23c857bc364c5c62489ccade8a9882","assets/tile-surfaces/921e89660f6588be.jpg":"086ad8fc5eca67c3fbadcfdaa50b014648587681","assets/tile-surfaces/e3134a770aef9fa4.jpg":"96077beddd0a89638865a6ccc70d3631eac6f5c5","assets/tile-surfaces/9e14c160a0f3e9a4.jpg":"8a304e30921745ac3f871916476a705d5fc56f1e","assets/tile-surfaces/455b43a7265ad796.jpg":"121decd19b2046619a111de45babf314133f2732","assets/tile-surfaces/9548ffeeb0e36cff.jpg":"de07e5f883092c89a5ad898e6ac550ac7ebfafa4","assets/tile-surfaces/3ee967b7035ba3a2.jpg":"38e6a4debee25b6c03329571322c523adee94551","assets/tile-surfaces/e59c4de8a8a84e7d.jpg":"19e4e3a31c3a2794256c8a3b77d013c2ad15ffab","assets/tile-surfaces/cdad8f240550dcaa.jpg":"24bf7a9273b13496bbc2719f99a9e9170bfaae3d","assets/tile-surfaces/a1f51982c64174c2.jpg":"8cfc2f7e12c6874e77c03d405255c55bf248f1de"}
+          def check():
+            for name,expected in EXPECTED.items():
+              req=urllib.request.Request(BASE+"/"+name+"?qa=20261230-faces-r8",headers={"Cache-Control":"no-cache"})
+              with urllib.request.urlopen(req,timeout=25) as response:
+                data=response.read();assert response.status==200
+                actual=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+                if actual!=expected:return False
+            return True
+          for attempt in range(8):
+            if check():break
+            time.sleep(10)
+          else:raise AssertionError("PUBLIC_BLOB_MISMATCH")
+          print("PUBLIC_EXACT_15_CHANGED_BLOBS_PASS",EXPECTED)
+          with urllib.request.urlopen(BASE+"/data/tile-faces-reviewed.json") as r:manifest=json.load(r)
+          with urllib.request.urlopen(BASE+"/data/tile-surface-gallery.json") as r:gallery=json.load(r)["products"]
+          keys=["AGE ART|AA120213AS","AGE ART|AA120615DS","AGE ART|AA120617DS","AGE ART|AA157006DS","AGE ART|AA157004DS"]
+          assert len(manifest["products"])==12 and sum(len(v["faces"]) for v in manifest["products"].values())==67
+          for key in keys:
+            rows=manifest["products"][key]["faces"];assert len(rows)==3 and rows[0]["path"]==gallery[key]["path"]
+            assert rows[0]["native_source_sha256"]!=rows[0]["sha256"]
+            for f in rows:
+              with urllib.request.urlopen(BASE+"/"+f["path"]) as r:raw=r.read()
+              assert hashlib.sha256(raw).hexdigest()==f["sha256"]
+          print("PUBLIC_15_DISTINCT_APPROVED_LOCAL_SOURCE_SHA_PASS")
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+            page=c.new_page();errs=[];blocked=[]
+            page.on("pageerror",lambda e:errs.append(str(e)))
+            def route(r):
+              if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+              else:blocked.append(r.request.url);r.abort()
+            page.route("**/*",route)
+            page.goto(BASE+"/index.html#home",wait_until="domcontentloaded")
+            page.locator(".buyer-home-cta").click();page.wait_for_url("**/maria.html?v=20261230-faces-r8")
+            page.wait_for_function("window.mariaApp?.state.products.length===193")
+            counts=page.evaluate("""()=>({photos:window.mariaApp.state.products.filter(x=>x.surface_photo).length,approx:window.mariaApp.state.products.filter(x=>x.surface_photo_approximate).length})""")
+            assert counts=={"photos":150,"approx":1},counts
+            page.locator("#buyerLiving").click()
+            def choose(name):
+              if page.locator("#catalogSearch").is_hidden():page.locator("#buyerFilterToggle").click()
+              page.locator("#catalogSearch").fill(name)
+              page.locator("#products article button").first.click()
+            def check(type,name,v):
+              page.wait_for_function("a=>window.mariaApp.state.renderVersion>a[0]&&window.mariaApp.state.selected[a[1]]?.name===a[2]&&window.mariaApp.state.faceUsage?.[a[1]]?.available===3",arg=[v,type,name])
+              state=page.evaluate("""async t=>{const p=window.mariaApp.state.selected[t],m=p.format.match(/(\d{2,4})\s*[×xх*]\s*(\d{2,4})/i),fmt={a:Number(m[1]),b:Number(m[2])};const faces=await OmniRoomRenderer.loadVerifiedFaces(p.brand+"|"+p.name,p.surface_photo);return {usage:window.mariaApp.state.faceUsage[t],fmt,faceFits:faces.map(f=>{const fit=OmniRoomRenderer.sourceFit(f.image,fmt);return {w:fit.sourceWidth,h:fit.sourceHeight,rotate:fit.rotate90,aspect:(fit.rotate90?fit.sourceHeight/fit.sourceWidth:fit.sourceWidth/fit.sourceHeight)*fit.cropX/fit.cropY}}),sku:p.name} }""",type)
+              assert state["usage"]["used"]>=2 and len(state["faceFits"])==3
+              target=state["fmt"]["a"]/state["fmt"]["b"]
+              assert all(abs(f["aspect"]-target)<1e-9 for f in state["faceFits"]),state
+              print("REAL_R8_EXACT_SKU_THREE_FACES_PASS",json.dumps(state))
+              return state
+            v=page.evaluate("window.mariaApp.state.renderVersion||0");choose("AA120213AS");check("floor","AA120213AS",v)
+            page.locator("#buyerNext").click()
+            v=page.evaluate("window.mariaApp.state.renderVersion||0");choose("AA120615DS");check("wall","AA120615DS",v)
+            page.screenshot(path="proof/r8-first-pair.png")
+            page.locator("#chatQuestion").fill("Предложи раскладку на пол");page.locator("#sendQuestion").click()
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'")
+            a=page.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            page.locator("#designerMode").select_option("offset-third")
+            page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='offset-third'")
+            assert a!=page.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            assert page.evaluate("window.mariaApp.state.faceUsage.wall.layout===null && window.mariaApp.state.selected.wall.name==='AA120615DS'")
+            print("R8_SEPARATE_LAYOUT_PRESERVED_PASS")
+            for name,type in [("AA120617DS","floor"),("AA157006DS","wall"),("AA157004DS","floor")]:
+              v=page.evaluate("window.mariaApp.state.renderVersion||0")
+              page.locator('[data-target="catalogSection"]').click();page.locator("#chooseFloor" if type=="floor" else "#chooseWall").click();choose(name);check(type,name,v)
+            page.screenshot(path="proof/r8-last-pair.png")
+            page.locator("#buyerNext").click();page.wait_for_function("document.querySelector('#calcSection').classList.contains('active')")
+            assert "шт" in page.locator("#floorPieces").inner_text() and "шт" in page.locator("#wallPieces").inner_text()
+            assert not errs,errs
+            t=c.new_page();t.route("**/*",route);t.set_viewport_size({"width":390,"height":700})
+            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
+            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded");t.locator("#guideLaunch").click()
+            frame=t.frame_locator("#mariaConsultDialog iframe");frame.locator("#buyerBathroom").wait_for(state="visible")
+            assert "faces-r8&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            print("R8_HOME_EMBEDDED_ESTIMATE_PASS",len(blocked))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-r8-five-live-skus-${{ matrix.engine }}
+          path: proof/
