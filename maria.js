@@ -1,6 +1,7 @@
 "use strict";
 (()=>{
 const $=id=>document.getElementById(id);
+const salesEvent=kind=>{try{window.TileSales?.mark(kind)}catch{}};
 const formatNumber=(n,d=2)=>Number(n||0).toLocaleString("ru-RU",{minimumFractionDigits:d,maximumFractionDigits:d});
 const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floor",selected:{floor:null,wall:null},textures:{floor:null,wall:null},scene:null,sceneSrc:"assets/demo-bathroom.svg",room:null,voiceEnabled:false,voiceOptedOut:false,voiceAbort:null,deviceUtterance:null,deviceWatchdog:0,deviceVoicePreferred:false,localVoicePreferred:true,audio:null,audioSource:null,audioContext:null,voiceRequest:0,readySpeech:null,lipFrame:0,speaking:false,shortlist:[],roomName:"",welcomeShown:false,userEngaged:false,lastReply:"",lastSpeech:"",lastAudioResult:"",catalogFocus:null,areaOverrides:{floor:null,wall:null},dialog:{activeSurface:null,shortlistSurface:null,pendingChoice:null,lastProduct:null,awaiting:null,preferences:{floor:{},wall:{}},unassigned:{}}};
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
@@ -133,7 +134,7 @@ function switchTo(id){
  if(id==="roomSection")drawRoom();
  if(id==="calcSection")calculate();
 }
-for(const b of document.querySelectorAll(".workspace-tabs button"))b.addEventListener("click",()=>switchTo(b.dataset.target));
+for(const b of document.querySelectorAll(".workspace-tabs button"))b.addEventListener("click",()=>{switchTo(b.dataset.target);if(b.dataset.target==="calcSection")recordViewedEstimate()});
 function switchSurface(surface){
  state.surface=surface;
  $("chooseFloor").setAttribute("aria-pressed",String(surface==="floor"));
@@ -232,6 +233,7 @@ function loadImage(src){
  return promise;
 }
 function selectTile(p,surface){
+ salesEvent("consultation_started");
  hideMariaQuickOffer();clearBrowseHint();state.userEngaged=true;activateQuestionVoice();state.dialog.starterOffer=false;state.selected[surface]=p;state.dialog.lastProduct=p;state.dialog.activeSurface=surface;state.dialog.pendingChoice=null;state.dialog.awaiting=null;state.dialog.consultation={kind:"selected",products:[p],surface,field:null};state.dialog.nextAction=state.selected.floor&&state.selected.wall?"estimate":"remaining-surface";
  const key=productKey(p);state.textures[surface]=null;
  $("floorChosen").textContent=state.selected.floor?state.selected.floor.brand+" · "+state.selected.floor.name:"Не выбран";
@@ -328,7 +330,7 @@ async function drawRoom(){
  if(failed)previewMessage("Не удалось применить фактуру: исходное фото сохранено. Можно повторить выбор.");
  else if(missing.length)previewMessage("Плитка выбрана, но фото фактуры не загрузилось или не подтверждено: "+missing.join(" · ")+". Исходное фото сохранено.");
  else if(state.sceneSrc==="custom"&&!manualGeometry.floor.length&&!manualGeometry.wall.length)previewMessage("Фото открыто. Отметьте четыре угла поверхности перед нанесением плитки.");
- else previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Примерка готова.":"Фото комнаты открыто. Выберите плитку.");
+ else {previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Примерка готова.":"Фото комнаты открыто. Выберите плитку.");if(selected.length&&((floor&&geometry?.floor?.length)||(wall&&geometry?.wall?.length)))salesEvent("visualization_completed")}
 }
 function startCalibration(kind,type){
  if(state.sceneSrc!=="custom")return;
@@ -435,8 +437,10 @@ function calculate(){
  return {dimensions:d,floor:f,wall:w}
 }
 for(const id of ["length","width","height","openings","reserve"])$(id).addEventListener("input",()=>{if(id==="length"||id==="width"){state.areaOverrides.floor=null;state.areaOverrides.wall=null}else if(id==="height"||id==="openings")state.areaOverrides.wall=null;calculate()});
+function recordViewedEstimate(){const c=calculate();if((c.floor&&c.floor.pieces>0)||(c.wall&&c.wall.pieces>0))salesEvent("estimate_viewed");return c}
 function makeQuote(){
  const calc=calculate(),d=calc.dimensions;
+ if((calc.floor&&calc.floor.pieces>0)||(calc.wall&&calc.wall.pieces>0))salesEvent("lead_prepared");
  const lines=["Здравствуйте! Прошу подготовить предложение по керамограниту.","",(d.floorDirect||d.wallDirect?"Площади указаны напрямую для "+[d.floorDirect?"пола":null,d.wallDirect?"стен":null].filter(Boolean).join(" и ")+". Для остальных поверхностей используются текущие размеры калькулятора.":"Помещение: "+d.length+" × "+d.width+" м; высота "+d.height+" м; проёмы "+formatNumber(d.openings)+" м²."),"Запас на подрезку: "+d.reserve+"%.",""];
  for(const [key,title] of [["floor","Пол"],["wall","Стены"]]){
   const p=state.selected[key],c=calc[key];
@@ -444,6 +448,7 @@ function makeQuote(){
   lines.push("Площадь: "+formatNumber(d[key])+" м²"+(c?"; с запасом: "+c.pieces+" шт.; "+(c.packages===null?"упаковка уточняется":c.packages+" уп.")+"; к заказу "+formatNumber(c.orderArea)+" м²":""));
  }
  lines.push("","Прошу подтвердить цену с НДС, наличие, тон и калибр, срок поставки и доставку.","Подбор и изображения предварительные. Заявка сформирована в OMNITITANALEX.");
+ const ref=window.TileSales?.leadRef();if(ref)lines.push("Номер запроса: "+ref);
  $("quoteText").value=lines.join("\n");clearManualQuote();$("quoteStatus").textContent=quoteReadyStatus;$("quoteSection").hidden=false;$("quoteSection").scrollIntoView({behavior:"smooth",block:"start"})
 }
 $("prepareQuote").addEventListener("click",makeQuote);
@@ -463,13 +468,13 @@ function quotePayload(){
 for(const id of ["quoteName","quotePhone","quoteText"])$(id)?.addEventListener("input",()=>{clearManualQuote();$("quoteStatus").textContent=quoteReadyStatus});
 $("copyQuote").addEventListener("click",async()=>{
  const text=quotePayload();if(text===null)return;
- try{await navigator.clipboard.writeText(text);$("quoteStatus").textContent="Текст скопирован. Откройте Telegram-бота и вставьте его в диалог — пока он не отправлен."}
+ try{await navigator.clipboard.writeText(text);salesEvent("lead_copied");$("quoteStatus").textContent="Текст скопирован. Откройте Telegram-бота и вставьте его в диалог — пока он не отправлен."}
  catch{const fallback=$("quoteManualFallback"),manual=$("quoteManualText");if(fallback&&manual){manual.value=text;fallback.hidden=false;manual.focus();manual.select();$("quoteStatus").textContent="Выделена полная заявка с телефоном. Скопируйте её вручную. Заявка пока не отправлена."}else{$("quoteStatus").textContent="Обновите страницу для ручного копирования заявки."}}
 });
 $("shareQuote").addEventListener("click",async()=>{
  const text=quotePayload();if(text===null)return;
  if(!navigator.share){$("quoteStatus").textContent="На этом устройстве нет системной отправки. Используйте «Скопировать запрос». Заявка пока не отправлена.";return}
- try{await navigator.share({title:"Заявка OMNITITANALEX",text});$("quoteStatus").textContent="Системное меню отправки закрыто. Получение заявки менеджером не подтверждено."}
+ try{await navigator.share({title:"Заявка OMNITITANALEX",text});salesEvent("lead_share_completed");$("quoteStatus").textContent="Системное меню отправки закрыто. Получение заявки менеджером не подтверждено."}
  catch{$("quoteStatus").textContent="Отправка отменена. Заявка не передана."}
 });
 function appendMessage(kind,text){
@@ -674,7 +679,7 @@ function applySpokenDimensions(raw,explicitSurface){
  if(updates.length)calculate();return {updates,needsAreaSurface:false}
 }
 function calculationReply(prefix="Открыла расчёт. ",surface=null){
- switchTo("calcSection");const c=calculate(),d=c.dimensions;
+ switchTo("calcSection");const c=recordViewedEstimate(),d=c.dimensions;
  const details=[...(surface!=="wall"?["пол "+formatNumber(d.floor)+" м²"+(c.floor?" — "+c.floor.pieces+" шт."+ (c.floor.packages!==null?", "+c.floor.packages+" уп":""):"")]:[]),...(surface!=="floor"?["стены "+formatNumber(d.wall)+" м²"+(c.wall?" — "+c.wall.pieces+" шт."+(c.wall.packages!==null?", "+c.wall.packages+" уп.":""):"")]:[])];
  dlg.awaiting="dimensions";dlg.consultation={kind:"estimate",products:[],surface,field:null};
  const chosen=Boolean(state.selected.floor||state.selected.wall);dlg.nextAction=chosen?"quote":null;
@@ -954,6 +959,7 @@ function showLiveConsultant(){if(mariaPresenceEnabled||mariaWalkActive||mariaWal
 function activateQuestionVoice(){if(!state.voiceEnabled&&!state.voiceOptedOut){state.voiceEnabled=true;syncVoiceButton()}if(state.voiceEnabled)showLiveConsultant();unlockAudio()}
 function submitQuestion(raw){
  if(!raw||!raw.trim())return;
+ salesEvent("consultation_started");
  hideMariaQuickOffer();clearBrowseHint();state.userEngaged=true;
  if(mariaWalkActive&&!mariaWalkPersistent)finishMariaWalk("cancel",false);
  mariaWalkWelcome=false;
@@ -1152,6 +1158,7 @@ async function speak(text){
  finally{clearTimeout(timer);if(state.voiceAbort===controller)state.voiceAbort=null}
 }
 function toggleMariaVoice(){
+ if(!state.voiceEnabled)salesEvent("consultation_started");
  state.voiceEnabled=!state.voiceEnabled;state.voiceOptedOut=!state.voiceEnabled;syncVoiceButton();
  if(state.voiceEnabled){
   showLiveConsultant();unlockAudio();
