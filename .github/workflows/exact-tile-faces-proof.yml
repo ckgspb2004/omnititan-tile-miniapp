@@ -97,12 +97,13 @@ jobs:
               }
               const create=(w,h)=>{let c=document.createElement("canvas");c.width=w;c.height=h;return c};
               const flat=create(80,40);flat.getContext("2d").fillStyle="#afa8a2";flat.getContext("2d").fillRect(0,0,80,40);
+              const native=create(120,60);const nctx=native.getContext("2d");nctx.fillStyle="#d0b692";nctx.fillRect(0,0,120,60);nctx.fillStyle="#6a4b39";nctx.fillRect(5,8,25,12);
               const fmt={a:1200,b:600},checks=[];
               for(const scenePath of ["assets/demo-bathroom.svg","assets/demo-living.svg"]){
                 const geo=current.preset(scenePath);
                 if(JSON.stringify(geo)!==JSON.stringify(baseline.preset(scenePath)))throw Error("Geometry changed");
                 const scene=await new Promise((resolve,reject)=>{let i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=scenePath});
-                const a=create(448,299),a2=create(448,299),q=create(448,299),q2=create(448,299),one={floor:{image:all[0].image,format:fmt},wall:{image:all[0].image,format:fmt}};
+                const a=create(448,299),a2=create(448,299),q=create(448,299),q2=create(448,299),one={floor:{image:native,format:fmt},wall:{image:native,format:fmt}};
                 baseline.draw(a,scene,one,geo);current.draw(a2,scene,one,geo);
                 if(a.toDataURL()!==a2.toDataURL())throw Error("One-face fallback pixels differ");
                 // Solid identical fixtures prove exact seam and shading geometry
@@ -175,6 +176,53 @@ jobs:
             assert "квадратного формата" in pp.evaluate("window.mariaApp.state.lastReply")
             pp.screenshot(path="proof/one-real-photo-designer-layout.png")
             print("REAL_ONE_PHOTO_DESIGNER_STRAIGHT_OFFSET_ROTATE_JOINT_RESET_AND_SQUARE_PASS")
+            # Real inverted portrait originals: exact catalogue SKU and local
+            # approved image, not generated texture or composite gallery.
+            pp.locator('[data-target="catalogSection"]').click();pp.locator("#chooseFloor").click()
+            if pp.locator("#catalogSearch").is_hidden():pp.locator("#buyerFilterToggle").click()
+            pp.locator("#catalogSearch").fill("AA120103T")
+            pp.locator("#products article button").first.click()
+            pp.wait_for_function("window.mariaApp.state.selected.floor?.name==='AA120103T'&&window.mariaApp.state.faceUsage?.floor?.sourceAlignment?.rotated===1")
+            pp.locator("#buyerNext").click()
+            if pp.locator("#catalogSearch").is_hidden():pp.locator("#buyerFilterToggle").click()
+            pp.locator("#catalogSearch").fill("AA120211AS")
+            pp.locator("#products article button").first.click()
+            pp.wait_for_function("window.mariaApp.state.selected.wall?.name==='AA120211AS'&&window.mariaApp.state.faceUsage?.wall?.sourceAlignment?.rotated===1")
+            result=pp.evaluate("""async old=>{
+              const s=window.mariaApp.state,newRenderer=OmniRoomRenderer;(0,eval)(old);const baseline=OmniRoomRenderer;window.OmniRoomRenderer=newRenderer;
+              const geo=newRenderer.preset(s.sceneSrc),out=[];
+              for(const type of ["floor","wall"]){
+                const p=s.selected[type],im=await new Promise((resolve,reject)=>{let i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=p.surface_photo}),fmt={a:1200,b:600};
+                const fit=newRenderer.sourceFit(im,fmt);
+                if(!fit.rotate90)throw Error("Portrait source not corrected");
+                const oriented=fit.sourceHeight/fit.sourceWidth;
+                if(Math.abs(oriented*fit.cropX/fit.cropY-2)>1e-9)throw Error("Texture aspect not physically aligned");
+                const a=newRenderer.sourceUV(fit,.2,.3),b=newRenderer.sourceUV(fit,.7,.3),c=newRenderer.sourceUV(fit,.2,.8);
+                if(Math.abs(a[0]-b[0])>1e-10||Math.abs(a[1]-c[1])>1e-10||Math.abs(b[1]-a[1])<.1||Math.abs(c[0]-a[0])<.1)throw Error("Source axes not rotated");
+                const make=()=>{const a=document.createElement("canvas");a.width=448;a.height=299;return a};
+                const was=make(),now=make(),layers={[type]:{image:im,format:fmt}};
+                baseline.draw(was,s.scene,layers,geo);newRenderer.draw(now,s.scene,layers,geo);
+                if(was.toDataURL()===now.toDataURL())throw Error("Old stretched raster and corrected pixels identical");
+                out.push({sku:p.name,width:im.naturalWidth,height:im.naturalHeight,format:p.format,fit,oldVsCorrectedDifferent:true,geometryIdentical:JSON.stringify(geo)===JSON.stringify(baseline.preset(s.sceneSrc))});
+              }
+              return out
+            }""",old)
+            assert result[0]["sku"]=="AA120103T" and result[1]["sku"]=="AA120211AS" and all(x["geometryIdentical"] for x in result),result
+            corrected=pp.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            if not pp.locator("#designerLayout").evaluate("x=>x.open"):pp.locator("#designerLayout summary").click()
+            pp.locator("#designerTarget").select_option("floor")
+            pp.locator("#designerMode").select_option("straight")
+            pp.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'")
+            oldver=pp.evaluate("window.mariaApp.state.renderVersion")
+            pp.locator("#designerDirection").select_option("turn90")
+            pp.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.faceUsage?.floor?.layout?.turn90",arg=oldver)
+            assert corrected!=pp.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            oldver=pp.evaluate("window.mariaApp.state.renderVersion")
+            pp.locator("#designerMode").select_option("original")
+            pp.wait_for_function("v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.faceUsage?.floor?.layout===null",arg=oldver)
+            assert corrected==pp.locator("#roomPreview").evaluate("c=>c.toDataURL()")
+            pp.screenshot(path="proof/real-two-sku-corrected-aspect.png")
+            print("EXACT_TWO_REAL_PORTRAIT_SKUS_ASPECT_AND_RESET_PASS",json.dumps(result,ensure_ascii=False))
             assert not errs,errs
             print("BLOCKED_NONPROJECT_REQUESTS",len(external))
             b.close()

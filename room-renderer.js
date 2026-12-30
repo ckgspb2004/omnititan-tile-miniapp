@@ -70,6 +70,21 @@ function sample(im){
  const data=x.getImageData(0,0,x.canvas.width,x.canvas.height);imageDataCache.set(im,data);return data;
 }
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+// Align actual slab raster to physical SKU aspect. A portrait slab photo is
+// routinely supplied for a landscape 1200x600 designation. Rotate the raster
+// axes before sampling; any remaining aspect difference is cropped proportionally
+// around the centre, never stretched. Layout orientation is applied separately.
+function sourceFit(image,fmt){
+ const w=Number(image?.naturalWidth||image?.width),h=Number(image?.naturalHeight||image?.height),target=Number(fmt?.a)/Number(fmt?.b);
+ if(!(w>0&&h>0&&target>0))return {rotate90:false,cropX:1,cropY:1};
+ const native=w/h,rotate90=Math.abs(Math.log((1/native)/target))+1e-10<Math.abs(Math.log(native/target)),oriented=rotate90?1/native:native;
+ const cropX=oriented>target?target/oriented:1,cropY=oriented<target?oriented/target:1;
+ return {rotate90,cropX,cropY,sourceWidth:w,sourceHeight:h,physicalAspect:target};
+}
+function sourceUV(fit,tx,ty){
+ const x=(tx-.5)*fit.cropX+.5,y=(ty-.5)*fit.cropY+.5;
+ return fit.rotate90?[y,1-x]:[x,y]
+}
 // Each grid cell belongs to exactly one actual source face. Parity creates
 // disjoint adjacent palettes; the seeded coordinate hash varies choices within
 // each palette. No rotated/cropped copy counts as another source.
@@ -123,6 +138,8 @@ function renderPlane(dst,light,faces,fmt,p,scenePixels,seed,used,layout){
   // keep native orientation unless the source review explicitly permits rotation.
   if(!design&&face.orientation==="rotate180"&&((col+row)&1)){tx=1-tx;ty=1-ty;}
   if(design?.turn90){const x0=tx;tx=ty;ty=1-x0;}
+  const fx=face.fit.cropX===1?tx:(tx-.5)*face.fit.cropX+.5,fy=face.fit.cropY===1?ty:(ty-.5)*face.fit.cropY+.5;
+  if(face.fit.rotate90){tx=fy;ty=1-fx;}else{tx=fx;ty=fy;}
   const px=Math.min(tex.width-1,Math.floor(tx*tex.width)),py=Math.min(tex.height-1,Math.floor(ty*tex.height)),ti=4*(py*tex.width+px);
   const lum=light[i]*.2126+light[i+1]*.7152+light[i+2]*.0722;
   const shade=clamp(1+(lum-mean)/180,.72,1.22);
@@ -147,10 +164,10 @@ function draw(canvas,scene,layers,geometry){
   const layer=layers[type];if(!layer?.image||!layer.format)continue;
   const available=Array.isArray(layer.faces)&&layer.faces.length>1?layer.faces.filter(f=>f.image&&["fixed","rotate180"].includes(f.orientation)):[];
   const distinct=available.length>1?available:[{image:layer.image,orientation:"rotate180"}];
-  const faces=distinct.map(f=>({data:sample(f.image),orientation:f.orientation})),used=new Set();
+  const faces=distinct.map(f=>({data:sample(f.image),orientation:f.orientation,fit:sourceFit(f.image,layer.format)})),used=new Set();
   summary[type].available=faces.length;
   (geometry[type]||[]).forEach((plane,i)=>renderPlane(out,light,faces,layer.format,plane,scenePixels,hashString((layer.sku||type)+"|"+type+"|"+i),used,layer.layout));
-  summary[type].used=used.size;summary[type].layout=validLayout(layer.format,layer.layout);
+  summary[type].used=used.size;summary[type].layout=validLayout(layer.format,layer.layout);summary[type].sourceAlignment={rotated:faces.filter(f=>f.fit.rotate90).length,cropped:faces.filter(f=>f.fit.cropX<.9999||f.fit.cropY<.9999).length};
  }
  overlay.putImageData(out,0,0);ctx.drawImage(overlay.canvas,0,0);return summary;
 }
@@ -210,6 +227,6 @@ async function loadVerifiedFaces(key,primary){
  while(faceLoadCache.size>4)faceLoadCache.delete(faceLoadCache.keys().next().value);
  return task;
 }
-const api={preset,validQuad,inverseHomography,mapUV,draw,makeManual,faceIndex,approvedFaceRecords,loadVerifiedFaces,validLayout};
+const api={preset,validQuad,inverseHomography,mapUV,draw,makeManual,faceIndex,approvedFaceRecords,loadVerifiedFaces,validLayout,sourceFit,sourceUV};
 root.OmniRoomRenderer=api;if(typeof module!=="undefined")module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);
