@@ -1,0 +1,47 @@
+name: Exact upstream Pico offline wheel and model inputs
+on:
+  push:
+    branches: [maria-pico-offline-public-inputs-20261231]
+    paths: [".github/workflows/maria-pico-offline-public-inputs.yml"]
+permissions:
+  contents: read
+jobs:
+  isolated-cpu:
+    if: github.ref == 'refs/heads/maria-pico-offline-public-inputs-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    env:
+      PYTHONNOUSERSITE: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: CPython 3.12 exact upstream wheel bytes only
+        run: |
+          mkdir -p /tmp/pico-offline-inputs/wheels/cp312
+          python -m pip --isolated download --index-url https://pypi.org/simple --no-cache-dir --only-binary=:all: --require-hashes --no-deps --dest /tmp/pico-offline-inputs/wheels/cp312 -r qa/pico-offline-inputs/requirements-cp312.txt
+      - name: Exact official model, voice, vocabulary and native phonemizer source
+        run: python3 qa/pico-native-server/stage.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: CPython 3.10 exact upstream wheel bytes only
+        run: |
+          mkdir -p /tmp/pico-offline-inputs/wheels/cp310
+          python -m pip --isolated download --index-url https://pypi.org/simple --no-cache-dir --only-binary=:all: --require-hashes --no-deps --dest /tmp/pico-offline-inputs/wheels/cp310 -r qa/pico-offline-inputs/requirements-cp310.txt
+          python -m pip --isolated install --no-index --find-links /tmp/pico-offline-inputs/wheels/cp310 --no-deps --require-hashes --target /tmp/pico-native-deps -r qa/pico-offline-inputs/requirements-cp310.txt
+      - name: Actual CPython3.10 bounded native child and existing local HTTP test
+        run: timeout 90s python3 qa/pico-server-option/http-test.py
+      - name: Public upstream files only; exact per-file digest, no project secrets
+        run: python3 qa/pico-offline-inputs/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pico-exact-public-upstream-inputs
+          path: /tmp/pico-offline-inputs
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
