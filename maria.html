@@ -9,8 +9,8 @@
 <meta name="description" content="Мария — консультант по керамограниту OMNITITANALEX. Подбор коллекций, примерка на стены и пол, расчёт плитки и заявка.">
 <title>Мария — подбор керамогранита | OMNITITANALEX</title>
 <link rel="stylesheet" href="maria.css?v=20261227-native-motion-r1">
-<script src="room-renderer.js?v=20261227-r2" defer></script>
-<script src="maria.js?v=20261230-quote-contact-r1" defer></script>
+<script src="room-renderer.js?v=20261230-room-geometry-r1" defer></script>
+<script src="maria.js?v=20261230-integrated-r1" defer></script>
 <script src="maria-presence.js?v=20261227-r3" defer></script>
 </head>
 <body>
@@ -24,7 +24,7 @@
   <div class="intro-meta"><strong id="catalogCountTop">Каталог загружается</strong><span>AXIMA · AGE ART · AGE ART Slim · BOBO</span></div>
  </section>
  <section id="mariaQuickOffer" class="maria-quick-offer" aria-label="Мария уже подобрала коллекции" hidden>
-  <div class="maria-quick-head"><div><strong>Мария уже подобрала коллекции</strong><span>Что примерим: пол или стены?</span></div><div class="maria-quick-actions"><button id="mariaQuickVoice" type="button" aria-pressed="false">🔊 Включить голос</button><button id="mariaQuickMotion" type="button" aria-pressed="false">▶ Включить движение</button></div></div><small id="mariaQuickMotionStatus" class="maria-quick-motion-status" role="status">Записанное движение и живой голос работают отдельно; подбор доступен.</small>
+  <div class="maria-quick-head"><div><strong>Мария уже подобрала коллекции</strong><span>Что примерим: пол или стены?</span></div><div class="maria-quick-actions"><button id="mariaQuickVoice" type="button" aria-pressed="false">🔊 Включить голос</button><button id="mariaQuickMotion" type="button" aria-pressed="false">▶ Посмотреть запись движения</button></div></div><small id="mariaQuickMotionStatus" class="maria-quick-motion-status" role="status">Включите голос для живой мимики; записанную сцену можно посмотреть отдельно.</small>
   <div id="mariaQuickCards" class="maria-quick-cards"></div>
  </section>
  <div class="work-layout">
@@ -35,7 +35,7 @@
     <div class="sound-bars" id="soundBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <button id="avatarPipClose" class="avatar-pip-close" type="button" aria-label="Закрыть маленькое окно Марии" hidden>×</button>
    </div></div>
-   <div class="assistant-info"><div class="online">● Виртуальный консультант</div><h2>Мария</h2><p>Подберу материал для вашего интерьера</p><button type="button" class="video-button" id="playIntro" aria-pressed="false">▶ Включить движение</button><span id="walkStatus" role="status" hidden></span><small class="maria-live-note">Спросите меня голосом или текстом.</small><div class="avatar-controls"><button id="portraitMode" type="button" aria-pressed="true">Крупный план</button><span id="avatarStatus" role="status">Живая мимика загрузится при включении голоса</span><span id="bodyStatus" role="status">Фигура в полный рост</span></div></div>
+   <div class="assistant-info"><div class="online">● Виртуальный консультант</div><h2>Мария</h2><p>Подберу материал для вашего интерьера</p><button type="button" class="video-button" id="playIntro" aria-pressed="false">▶ Посмотреть запись движения</button><span id="walkStatus" role="status" hidden></span><small class="maria-live-note">Спросите меня голосом или текстом.</small><div class="avatar-controls"><button id="portraitMode" type="button" aria-pressed="true">Крупный план</button><span id="avatarStatus" role="status">Живая мимика загрузится при включении голоса</span><span id="bodyStatus" role="status">Фигура в полный рост</span></div></div>
   </div>
   <div class="maria-return" id="mariaReturnRow" hidden><button type="button" id="mariaReturn">← Вернуться к выбранным материалам</button></div>
   <div class="chat-log" id="chatLog" role="log" aria-live="polite"><div id="mariaInitialLoading" class="message from-maria">Загружаю каталог и подбираю коллекции с фотографиями.</div></div>
@@ -51,7 +51,7 @@
    <button type="button" id="microphone" class="icon-button" aria-label="Задать вопрос голосом" title="Задать вопрос голосом">🎙</button>
    <button type="button" id="sendQuestion" class="send-button" aria-label="Отправить вопрос">➤</button>
   </div>
-  <div class="voice-footer"><button type="button" id="toggleVoice" aria-pressed="false">🔊 Включить голос Марии</button><button type="button" id="localVoice" aria-pressed="true">Новый голос · включён</button><button type="button" id="retryVoice" hidden>Повторить звук</button><span id="voiceStatus" role="status">Нажмите «Включить голос Марии» или задайте вопрос</span></div>
+  <div class="voice-footer"><button type="button" id="toggleVoice" aria-pressed="false">🔊 Включить голос Марии</button><button type="button" id="localVoice" aria-pressed="true">Повторить локальным голосом</button><button type="button" id="retryVoice" hidden>Повторить звук</button><span id="voiceStatus" role="status">Голос пока выключен. Нажмите «Включить голос Марии» или задайте вопрос.</span></div>
  </section>
  <section class="workspace" aria-label="Подбор и визуализация">
   <div class="workspace-tabs" role="tablist" aria-label="Шаги подбора">
