@@ -12,6 +12,7 @@ def verify(root):
     for name,(size,h) in ASSETS.items():
         p=root/name;ck(p.is_file() and not p.is_symlink() and p.stat().st_size==size)
         ck(hashlib.sha256(p.read_bytes()).hexdigest()==h)
+    init=root/'kittenref/__init__.py';ck(init.is_file() and not init.is_symlink() and init.read_bytes()==b'')
     for name,h in SOURCE.items():
         p=root/name;ck(p.is_file() and not p.is_symlink() and p.stat().st_size<20000)
         b=p.read_bytes();ck(hashlib.sha1(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==h)
