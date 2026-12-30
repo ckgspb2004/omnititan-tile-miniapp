@@ -79,6 +79,7 @@ jobs:
             assert page.locator("#salesDiagnostics").inner_text().count("Не подключено")==2
             # Core is independent of tiles, and sessions never identify the same visitor.
             assert page.evaluate("""()=>{const a=SalesCore.create({tenantId:'demo-shop',adapterId:'service-v1'});return a.mark('consultation_started')&&!a.mark('consultation_started')&&!a.mark('verified_human_receipt')&&a.snapshot().tenant_id==='demo-shop'&&a.snapshot().events.length===1}""")
+            assert page.evaluate("""()=>{const c=SalesCore.create({tenantId:'batch-check',adapterId:'service-v1'}); for(let i=0;i<1000;i++)c.mark('consultation_started');return c.snapshot().events.length===1 && !c.mark('verified_human_receipt')}""")
             assert not outgoing,outgoing
             assert not errors,errors
             print("PILOT_ACTUAL_UI_NO_FALSE_RECEIPT_PASS",json.dumps({"engine":os.environ["QA_ENGINE"],"stages":kinds,"leadRefShape":True,"eventSchemaExact":True,"noContact":True,"outbound":len(outgoing),"errors":len(errors)}))
@@ -86,5 +87,12 @@ jobs:
             page.wait_for_function("window.mariaApp?.state.products.length===193")
             assert page.evaluate("TileSales.snapshot().events.length===0 && TileSales.snapshot().lead_ref===null")
             print("LOCAL_ONLY_RELOAD_RESET_PASS")
+            page.goto(URL+"/index.html#home",wait_until="domcontentloaded")
+            page.locator("#guideLaunch").click()
+            frame=page.frame_locator("#mariaConsultDialog iframe")
+            assert frame.locator("#mariaHeadVoice").is_visible(timeout=20000)
+            assert frame.locator("#salesDiagnostics").is_hidden()
+            assert "sales-pilot-r2" in page.locator("#mariaConsultDialog iframe").get_attribute("src")
+            print("HOME_ENTRY_VERSION_AND_HIDDEN_DIAGNOSTICS_PASS")
             browser.close()
           PY
