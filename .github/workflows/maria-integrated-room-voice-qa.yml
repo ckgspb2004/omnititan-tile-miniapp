@@ -1,4 +1,4 @@
-name: Integrated room and real voice, direct and embedded Maria
+name: Public integrated room and real voice, direct and embedded Maria
 on:
   push:
     branches: [qa-maria-integrated-room-voice-20261230]
@@ -6,7 +6,36 @@ on:
 permissions:
   contents: read
 jobs:
+  public_bytes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact seven publicly deployed files (decoded GET, no customer action)
+        run: |
+          node <<'JS'
+          const crypto=require("crypto"),fs=require("fs"),base="https://ckgspb2004.github.io/omnititan-tile-miniapp/";
+          const files=[["index.html","","f92f1a13feb76f8512f913890fb0bc407878c10c"],["maria.html","maria.html?v=20261230-integrated-r1","cf15697b0c1f90e04dd05e572b4e102f45178614"],["maria.js","maria.js?v=20261230-integrated-r1","236ceb5faaf4cc0f4402bcc2cda257eb6219c021"],["maria-showroom-entry.js","maria-showroom-entry.js?v=20261230-integrated-r1","2be9276b04bf3d32110b1d4c3b95cb3cd4c73a02"],["assets/demo-bathroom.svg","assets/demo-bathroom.svg","f23d85542bfa06db4b4cb149f97ec58b629f84d7"],["assets/demo-living.svg","assets/demo-living.svg","dc27686744fefe3f8fe24b7882363025abe80e62"],["room-renderer.js","room-renderer.js?v=20261230-room-geometry-r1","e79808680c2235d7338406cb572028646922649f"]];
+          const blob=b=>crypto.createHash("sha1").update(Buffer.concat([Buffer.from("blob "+b.length+"\0"),b])).digest("hex");
+          (async()=>{const receipt={};
+           if(files.length!==7||files.some(([n,p,s])=>!/^([0-9a-f]{40})$/.test(s)||blob(fs.readFileSync(n))!==s))throw Error("Checkout hash guard");
+           for(const [name,path,expected] of files){let got=false;
+            for(let i=0;i<18;i++){try{
+             const res=await fetch(base+path+(path.includes("?")?"&":"?")+"verification=3f37abaf-"+i,{redirect:"error",headers:{"Cache-Control":"no-cache"}});
+             const bytes=Buffer.from(await res.arrayBuffer()),actual=blob(bytes);
+             console.log("PUBLIC_GET",name,res.status,actual,bytes.length,res.headers.get("content-encoding"));
+             if(res.ok&&actual===expected){receipt[name]=actual;got=true;break}
+            }catch(e){console.log("PUBLIC_GET_RETRY",name,e.name)}await new Promise(r=>setTimeout(r,3500))}
+            if(!got)throw Error("Public exact byte guard "+name);
+           }
+           console.log("MARIA_PUBLIC_INTEGRATED_SEVEN_FILES_PASS",JSON.stringify(receipt));
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
   actual:
+    needs: public_bytes
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     strategy:
@@ -33,7 +62,7 @@ jobs:
           node --check maria.js
       - run: python -m pip install playwright==1.66.1 pillow==13.0.0
       - run: python -m playwright install --with-deps "$QA_ENGINE"
-      - name: Actual PCM destination signal and visual QA with no remote sends
+      - name: Actual PCM destination signal on checkout matching verified public bytes
         run: |
           python - <<'PY'
           import os,json,hashlib,time
@@ -216,3 +245,105 @@ jobs:
            finally:c.close();b.close()
           server.shutdown()
           PY
+  room:
+    needs: public_bytes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.66.1
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Exact integrated bytes and actual protected pixel tests HOME and Maria
+        run: |
+          test "$(git hash-object index.html)" = f92f1a13feb76f8512f913890fb0bc407878c10c
+          test "$(git hash-object maria.html)" = cf15697b0c1f90e04dd05e572b4e102f45178614
+          test "$(git hash-object maria.js)" = 236ceb5faaf4cc0f4402bcc2cda257eb6219c021
+          test "$(git hash-object maria-showroom-entry.js)" = 2be9276b04bf3d32110b1d4c3b95cb3cd4c73a02
+          test "$(git hash-object assets/demo-bathroom.svg)" = f23d85542bfa06db4b4cb149f97ec58b629f84d7
+          test "$(git hash-object assets/demo-living.svg)" = dc27686744fefe3f8fe24b7882363025abe80e62
+          test "$(git hash-object room-renderer.js)" = e79808680c2235d7338406cb572028646922649f
+          node <<'JS'
+          const fs=require("fs"),path=require("path"),{chromium,webkit}=require("playwright");
+          const assert=(b,m)=>{if(!b)throw Error(m)},base="https://ckgspb2004.github.io/omnititan-tile-miniapp/";
+          const types={".html":"text/html",".js":"application/javascript",".css":"text/css",".json":"application/json",".svg":"image/svg+xml",".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".woff2":"font/woff2"};
+          const expected={living:{floor:[.45,.8,.62,.9],wall:[.24,.22,.36,.32],protected:[[.43,.51,.53,.57],[.76,.23,.82,.42],[.43,.05,.55,.11]]},bath:{floor:[.46,.81,.63,.93],wall:[.51,.25,.61,.36],protected:[[.26,.50,.43,.55],[.31,.26,.42,.36],[.65,.52,.76,.59],[.055,.2,.1,.4],[.45,.05,.55,.08]]}};
+          async function snap(page,id,key){
+           await page.evaluate(({id,key})=>{const c=document.getElementById(id);window.__roomPixels??={};window.__roomPixels[key]={w:c.width,h:c.height,data:c.getContext("2d").getImageData(0,0,c.width,c.height).data}},{id,key});
+          }
+          async function changed(page,a,b,box){return page.evaluate(({a,b,box})=>{const A=window.__roomPixels[a],B=window.__roomPixels[b];if(!A||!B||A.w!==B.w||A.h!==B.h)throw Error("snapshot mismatch");let yes=0,n=0;for(let y=Math.ceil(A.h*box[1]);y<Math.floor(A.h*box[3]);y++)for(let x=Math.ceil(A.w*box[0]);x<Math.floor(A.w*box[2]);x++){const i=(y*A.w+x)*4,d=Math.abs(A.data[i]-B.data[i])+Math.abs(A.data[i+1]-B.data[i+1])+Math.abs(A.data[i+2]-B.data[i+2]);if(d>14)yes++;n++;}return yes/n;},{a,b,box});}
+          async function proof(page,id,tag){
+           await page.locator("#"+id).scrollIntoViewIfNeeded();
+           await page.locator("#"+id).screenshot({path:"screens/"+tag+".jpg",type:"jpeg",quality:85,animations:"disabled"});
+           const data=await page.evaluate(id=>{const c=document.getElementById(id),s=document.createElement("canvas");s.width=480;s.height=Math.round(480*c.height/c.width);s.getContext("2d").drawImage(c,0,0,s.width,s.height);return s.toDataURL("image/jpeg",.66).split(",")[1]},id);
+           for(let i=0;i<data.length;i+=3500)console.log("SHOT "+tag+" "+(i/3500)+" "+data.slice(i,i+3500));
+          }
+          async function run(browserType,mobile){
+           const browser=await browserType.launch({headless:true,...(!mobile?{args:["--no-sandbox","--disable-dev-shm-usage","--disable-background-networking"]}:{})});
+           const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1365,height:920},deviceScaleFactor:mobile?2:1,isMobile:mobile,hasTouch:mobile,reducedMotion:"reduce"});
+           const errors=[],network=[],page=await ctx.newPage();page.setDefaultTimeout(12000);page.on("pageerror",e=>errors.push(e.stack||e.message));
+           await ctx.route("**/*",async r=>{const u=new URL(r.request().url());network.push({host:u.host,method:r.request().method()});if(u.origin!==new URL(base).origin||!u.pathname.startsWith("/omnititan-tile-miniapp/")||r.request().method()!=="GET")return r.abort();const rel=u.pathname.slice("/omnititan-tile-miniapp/".length)||"index.html";const ext=path.extname(rel);if(rel.includes("..")||!fs.existsSync(rel)||!fs.statSync(rel).isFile())return r.abort();return r.fulfill({contentType:types[ext]||({".mjs":"application/javascript",".wasm":"application/wasm",".mp4":"video/mp4",".wav":"audio/wav"}[ext]||"application/octet-stream"),body:fs.readFileSync(rel)});});
+           const variant=mobile?"mobile-webkit":"desktop-chromium";
+           try{
+            // HOME: actual public entry and actual product-detail floor & wall buttons.
+            await page.goto(base+"#home");await page.waitForFunction(()=>typeof products!=="undefined"&&products.length===193&&tileSurfaceImages.size===150);
+            const pickHome=async(name,where)=>{
+             const label="Открыть товар AGE ART "+name;
+             await page.locator("#catalogueSearch").fill(name);
+             await page.locator('.product[aria-label="'+label+'"]').click();
+             await page.locator(where==="floor"?"#tileDetailFloor":"#tileDetailWall").click();
+             await page.waitForFunction(({where})=>regionStates[where].image?.naturalWidth>0&&regionStates[where].enabled,{where});
+            };
+            await page.locator("#demoButton").click();await page.waitForFunction(()=>demoRoomSource.endsWith("demo-living.svg")&&image?.naturalWidth===1536);
+            await snap(page,"preview","h0");await pickHome("Concrete Dark Grey AA60772L","floor");await snap(page,"preview","h1");
+            await pickHome("Carrara AA60902P","wall");await snap(page,"preview","h2");
+            let f=await changed(page,"h0","h1",expected.living.floor),w0=await changed(page,"h0","h1",expected.living.wall),w=await changed(page,"h1","h2",expected.living.wall),f0=await changed(page,"h1","h2",expected.living.floor),holes=[];
+            for (const box of expected.living.protected)holes.push(await changed(page,"h0","h2",box));
+            assert(f>.8&&w>.8&&w0<.01&&f0<.01&&holes.every(x=>x<.01),"HOME independence "+JSON.stringify({f,w,w0,f0,holes}));
+            assert(await page.evaluate(()=>regionStates.floor.key==="AGE ART|Concrete Dark Grey AA60772L"&&regionStates.wall.key==="AGE ART|Carrara AA60902P"),"HOME distinct SKUs");
+            assert(await page.locator("#scale").isDisabled()&&await page.locator("#maskBrush").isDisabled(),"demo fixed mask controls");
+            console.log(JSON.stringify({variant,entry:"HOME",room:"living",f,w,w0,f0,holes,products:193,verified:150}));
+            await proof(page,"preview",variant+"-home-living");
+            // Switching to bath keeps selected exact tile images and changes independent scene.
+            await page.locator("#demoBathroom").click();await page.waitForFunction(()=>demoRoomSource.endsWith("demo-bathroom.svg")&&image?.naturalWidth===1536);
+            await proof(page,"preview",variant+"-home-bath");
+            // Real custom photo still supports manual controls, not automated unverified geometry.
+            await page.locator("#photo").setInputFiles({name:"qa-room.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64")});
+            await page.waitForFunction(()=>demoRoomSource===""&&image?.naturalWidth===1);
+            assert(await page.locator("#maskBrush").isEnabled()&&await page.locator("#scale").isEnabled(),"custom controls");
+            // Dedicated consultant: actual public page loads exact 193/150 and distinct floor/wall buttons.
+            await page.goto(base+"maria.html?v=20261230-integrated-r1");
+            await page.waitForFunction(()=>window.mariaApp?.state.products.length===193&&Object.keys(window.mariaApp.state.tileSurfaceStatus).length===150&&window.mariaApp.state.renderVersion>0);
+            await page.evaluate(()=>{window.mariaApp.state.voiceOptedOut=true;window.mariaApp.state.voiceEnabled=false;window.mariaApp.switchTo("roomSection")});
+            const pickMaria=async(name,surface)=>{
+             await page.locator(surface==="floor"?"#roomChooseFloor":"#roomChooseWall").click();
+             await page.locator("#catalogSearch").fill(name);
+             const prev=await page.evaluate(()=>window.mariaApp.state.renderVersion||0);
+             await page.getByRole("button",{name:"Примерить AGE ART "+name+" на "+(surface==="floor"?"пол":"стены"),exact:true}).click();
+             await page.waitForFunction(({prev,surface,name})=>window.mariaApp.state.renderVersion>prev&&window.mariaApp.state.selected[surface]?.name===name&&document.getElementById("roomPreviewStatus").textContent.includes("Примерка готова"),{prev,surface,name});
+            };
+            assert(await page.evaluate(()=>window.mariaApp.state.sceneSrc.endsWith("demo-bathroom.svg")),"bathroom default");
+            await snap(page,"roomPreview","m0");await pickMaria("Concrete Dark Grey AA60772L","floor");await snap(page,"roomPreview","m1");await pickMaria("Carrara AA60902P","wall");await snap(page,"roomPreview","m2");
+            f=await changed(page,"m0","m1",expected.bath.floor);w0=await changed(page,"m0","m1",expected.bath.wall);w=await changed(page,"m1","m2",expected.bath.wall);f0=await changed(page,"m1","m2",expected.bath.floor);holes=[];
+            for(const box of expected.bath.protected)holes.push(await changed(page,"m0","m2",box));
+            assert(f>.8&&w>.8&&w0<.01&&f0<.01&&holes.every(x=>x<.01),"MARIA independence "+JSON.stringify({f,w,w0,f0,holes}));
+            console.log(JSON.stringify({variant,entry:"MARIA",room:"bath",f,w,w0,f0,holes,products:193,verified:150}));
+            await proof(page,"roomPreview",variant+"-maria-bath");
+            const ver=await page.evaluate(()=>window.mariaApp.state.renderVersion);
+            await page.locator("#demoLiving").click();await page.waitForFunction(v=>window.mariaApp.state.renderVersion>v&&window.mariaApp.state.sceneSrc.endsWith("demo-living.svg")&&document.getElementById("roomPreviewStatus").textContent.includes("Примерка готова"),ver);
+            await proof(page,"roomPreview",variant+"-maria-living");
+            assert(errors.length===0,"PAGE ERRORS "+errors.join(";"));assert(network.every(e=>e.method==="GET"),"unexpected method");
+            console.log(JSON.stringify({variant,status:"ROOM_REAL_BROWSER_PASS",pageErrors:errors.length,externalRequestsFulfilled:0,protectedRegions:true,sourceImages:"original generated room backgrounds",selected:"two distinct verified gallery tile images"}));
+           }finally{await browser.close();}
+          }
+          (async()=>{fs.mkdirSync("screens",{recursive:true});await run(chromium,false);await run(webkit,true)})().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-room-pixel-screens
+          path: screens/
+          if-no-files-found: warn
+          retention-days: 5
