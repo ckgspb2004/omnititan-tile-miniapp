@@ -1,0 +1,41 @@
+name: Reproducible official Russian eSpeak browser build
+on:
+  push:
+    branches: [maria-espeak-corresponding-source-build-20261231]
+    paths: [".github/workflows/maria-espeak-corresponding-source-build.yml"]
+permissions:
+  contents: read
+jobs:
+  private-canary:
+    if: github.ref == 'refs/heads/maria-espeak-corresponding-source-build-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: One bounded exact official compiler and GPL source build
+        run: bash qa/pico-official-build/build.sh
+      - name: Exact official source and language data, pinned Pico inputs
+        run: python3 qa/pico-official-build/prepare.py
+      - name: Compile only the selected official Kitten frontend
+        run: |
+          /tmp/pico-espeak-wrapper/node_modules/.bin/tsc --target ES2020 --module commonjs --lib ES2020 --strict --skipLibCheck --esModuleInterop --outDir /tmp/pico-rn-lib --rootDir /tmp/pico-rn-src/src /tmp/pico-rn-src/src/tiny/frontend/espeak/EspeakG2P.ts
+          python3 qa/pico-official-build/bundle.py
+          cp -R qa/pico-official-build /tmp/pico-build-output/canary-source
+      - run: npm install --no-save playwright
+      - run: npx playwright install chromium
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+      - name: Verified 12 exact browser G2P references, two actual new speech samples
+        run: node qa/pico-official-build/test.cjs
+      - name: Preserve all build inputs and proof, not production
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-espeak-corresponding-source-and-proof
+          path: |
+            /tmp/pico-build-output
+            _pico_canary/official-phrase-*.wav
+          retention-days: 7
+          if-no-files-found: error
