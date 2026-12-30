@@ -1,4 +1,4 @@
-name: Isolated Maria HOME lead proof
+name: Public Maria HOME lead proof
 on:
   push:
     branches: [qa-maria-home-lead-20261230]
@@ -16,7 +16,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-save playwright@1.51.1
       - run: npx playwright install --with-deps chromium
-      - name: Verify exact candidate bytes and intercept all requests
+      - name: Verify deployed bytes and safe browser entrypoints
         run: |
           test "$(git hash-object index.html)" = "87ead73ebbe964577eb529b57997790296371c0e"
           node <<'JS'
@@ -25,7 +25,16 @@ jobs:
           (async()=>{
            const browser=await chromium.launch({headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run"]});
            const context=await browser.newContext({viewport:{width:1280,height:900}});
-           const html=fs.readFileSync("index.html","utf8"),entry=fs.readFileSync("maria-showroom-entry.js","utf8");
+           const crypto=require("crypto"),base="https://ckgspb2004.github.io/omnititan-tile-miniapp/";
+           const blob=b=>crypto.createHash("sha1").update(Buffer.concat([Buffer.from("blob "+b.length+"\0"),b])).digest("hex");
+           async function get(path){const res=await fetch(base+path,{redirect:"error",headers:{"Cache-Control":"no-cache"}});if(!res.ok)throw Error("public GET "+path+" "+res.status);return Buffer.from(await res.arrayBuffer())}
+           let home;
+           for(let i=0;i<18;i++){try{home=await get("?verification=807f42a9fb979d5246e5d6104ab50f75336097e2-"+i);if(blob(home)==="87ead73ebbe964577eb529b57997790296371c0e")break}catch(e){console.log("retry public bytes:",e.message)}await new Promise(r=>setTimeout(r,5000))}
+           if(!home||blob(home)!=="87ead73ebbe964577eb529b57997790296371c0e")throw Error("deployed HOME bytes not confirmed");
+           const liveEntry=await get("maria-showroom-entry.js?v=20261227-r3"),liveR15=await get("maria.html?v=20261227-native-motion-r1");
+           if(blob(liveEntry)!==blob(fs.readFileSync("maria-showroom-entry.js"))||blob(liveR15)!==blob(fs.readFileSync("maria.html")))throw Error("Preserved R15 public bytes mismatch");
+           const html=home.toString("utf8"),entry=liveEntry.toString("utf8");
+           console.log(JSON.stringify({publicGETsVerified:3,homeBlob:blob(home),entryBlob:blob(liveEntry),r15Blob:blob(liveR15)}));
            const events=[],errors=[], assert=(b,m)=>{if(!b)throw Error(m)};
            await context.route("**/*",async r=>{const u=new URL(r.request().url());events.push({host:u.host,path:u.pathname,method:r.request().method()});if(u.host==="ckgspb2004.github.io"&&u.pathname==="/omnititan-tile-miniapp/")return r.fulfill({contentType:"text/html",body:html});if(u.host==="ckgspb2004.github.io"&&u.pathname==="/omnititan-tile-miniapp/maria-showroom-entry.js")return r.fulfill({contentType:"application/javascript",body:entry});return r.abort()});
            await context.addInitScript(()=>{window.__shares=[];window.__copies=[];Object.defineProperty(navigator,"share",{configurable:true,value:async p=>window.__shares.push(p)});Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async v=>window.__copies.push(v)}})});
@@ -59,7 +68,7 @@ jobs:
            await page.locator("#leadPhone").fill("123");await page.locator("#shareInquiry").click();assert(await page.evaluate(()=>window.__shares.length)===1&&(await page.locator("#copyStatus").innerText()).includes("Проверьте"),"invalid blocked");
            await page.locator("#leadPhone").fill("+7 000 000-00-00");await page.evaluate(()=>Object.defineProperty(navigator,"share",{value:undefined,configurable:true}));await page.locator("#shareInquiry").click();assert((await page.locator("#copyStatus").innerText()).includes("Заявка ещё не отправлена"),"fallback");
            assert(events.every(e=>e.method==="GET"),"unexpected transport");assert(!events.some(e=>e.host==="t.me"),"telegram navigation");assert(errors.length===0, "page errors: "+errors.join(";"));
-           console.log(JSON.stringify({status:"MARIA_HOME_INTERCEPTED_CHROMIUM_PASS",entrypoints:3,estimate,shares:1,clipboard:1,invalidPhoneBlocked:true,missingShareFallback:true,telegramRequests:0,externalRequestsFulfilled:0,pageErrors:errors.length,R15:hero,fixture:"current HTML, existing entry script; all remote assets and catalog requests denied, built-in catalogue"}));
+           console.log(JSON.stringify({status:"MARIA_HOME_PUBLIC_BYTES_CHROMIUM_PASS",entrypoints:3,estimate,shares:1,clipboard:1,invalidPhoneBlocked:true,missingShareFallback:true,telegramRequests:0,externalRequestsFulfilled:0,pageErrors:errors.length,R15:hero,fixture:"deployed public HOME and entry script bytes verified; R15 exact public HTML; browser external asset and catalog requests denied, built-in catalogue"}));
            }finally{await browser.close()}
           })().catch(e=>{console.error(e);process.exit(1)});
           
