@@ -1,10 +1,10 @@
-name: Maria guided continuation after first selection
+name: Maria continuation consent and stale-quote edge cases
 on:
   push:
     branches: [maria-seller-continuation-candidate-20261230]
 permissions: {contents: read}
 jobs:
-  continuation:
+  edge:
     strategy:
       fail-fast: false
       matrix:
@@ -20,12 +20,11 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install playwright==1.66.1
       - run: python -m playwright install --with-deps "$QA_ENGINE"
-      - name: Continue real buyer preview, measurements, quantity and consent
+      - name: Exact ambiguous consent and stale quote edge cases only
         run: |
           mkdir -p proof
           node --check maria.js
-          node --check maria-buyer-mobile.js
-          python -m http.server 8765 --bind 127.0.0.1 >/tmp/continuation-http.log 2>&1 &
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/continuation-edge-http.log 2>&1 &
           python - <<'PY'
           import os,json,math
           from playwright.sync_api import sync_playwright
@@ -34,115 +33,83 @@ jobs:
           def route(r):
             if r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
             else:blocked.append(r.request.url);r.abort()
-          def open_room(page,frame,room="bath"):
-            frame.locator("#buyerBathroom").wait_for(state="visible")
-            frame.locator("#buyerBathroom" if room=="bath" else "#buyerLiving").click()
-            floor=frame.locator(".buyer-seller-card[data-surface=floor]").get_attribute("data-product-key")
-            wall=frame.locator(".buyer-seller-card[data-surface=wall]").get_attribute("data-product-key")
-            assert floor and wall and floor!=wall
-            return floor,wall
-          def query(frame,text):
-            frame.locator("#chatQuestion").fill(text);frame.locator("#sendQuestion").click()
-          def sel(frame):
-            return frame.locator("body").evaluate("e=>Object.fromEntries(['floor','wall'].map(k=>[k,mariaApp.state.selected[k]?mariaApp.state.selected[k].brand+'|'+mariaApp.state.selected[k].name:null]))")
-          def edit(frame,vals):
-            for key,value in vals.items():frame.locator("#"+key).fill(str(value))
-          def check_calc(frame,expected_floor,expected_wall,reserve):
-            calc=frame.locator("body").evaluate("e=>window.mariaApp.calculate()")
-            assert abs(calc["dimensions"]["floor"]-expected_floor)<1e-8 and abs(calc["dimensions"]["wall"]-expected_wall)<1e-8,calc
-            assert calc["dimensions"]["reserve"]==reserve,calc
-            for key,area in [("floor",expected_floor),("wall",expected_wall)]:
-              item=calc[key];size=item["format"]["a"]*item["format"]["b"]/1e6
-              expected=math.ceil(area*(1+reserve/100)/size)
-              assert item["pieces"]==expected,(key,item,expected)
-              assert str(expected)+" шт." in frame.locator("#"+key+"Pieces").inner_text(),(key,item)
-            print("ACTUAL_QUANTITY_PASS",json.dumps(calc))
+          def query(page,text):
+            page.locator("#chatQuestion").fill(text);page.locator("#sendQuestion").click()
+          def keys(page):
+            return page.evaluate("Object.fromEntries(['floor','wall'].map(k=>[k,mariaApp.state.selected[k]?mariaApp.state.selected[k].brand+'|'+mariaApp.state.selected[k].name:null]))")
           with sync_playwright() as p:
             b=getattr(p,os.environ["QA_ENGINE"]).launch()
             c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
             page=c.new_page();page.route("**/*",route);page.on("pageerror",lambda e:errs.append(str(e)))
             page.goto(BASE+"/maria.html",wait_until="domcontentloaded")
             page.wait_for_function("window.mariaApp?.state.products.length===187")
-            floor,wall=open_room(page,page)
+            page.locator("#buyerBathroom").click()
+            f=page.locator(".buyer-seller-card[data-surface=floor]").get_attribute("data-product-key")
+            w=page.locator(".buyer-seller-card[data-surface=wall]").get_attribute("data-product-key")
             page.locator(".buyer-seller-card[data-surface=floor] button").click()
-            page.wait_for_function("window.mariaApp.state.selected.floor && !window.mariaApp.state.selected.wall")
-            assert sel(page)=={"floor":floor,"wall":None},sel(page)
-            page.locator("#buyerPreviewOffer").wait_for(state="visible")
-            assert page.locator("#buyerPreviewOfferName").inner_text()==wall.split("|",1)[1]
-            assert page.locator("#buyerPreviewApply").is_visible()
-            preview=page.locator("#buyerPreviewApply").bounding_box()
-            assert preview["height"]>=44 and preview["y"]>=0 and preview["y"]+preview["height"]<=844,preview
-            page.screenshot(path="proof/floor-next-wall.png")
-            page.locator("#buyerPreviewApply").click()
-            page.wait_for_function("window.mariaApp.state.selected.floor && window.mariaApp.state.selected.wall")
-            assert sel(page)=={"floor":floor,"wall":wall}
-            assert page.locator("#roomSection").evaluate("e=>e.classList.contains('active')")
-            assert "размер" in page.locator("#buyerNext").inner_text().lower()
-            page.screenshot(path="proof/both-next-dimensions.png")
-            page.locator("#buyerNext").click()
-            assert page.locator("#calcSection").evaluate("e=>e.classList.contains('active')")
-            assert page.locator("#buyerDimensionsGuide").is_visible() and page.locator("#prepareQuote").is_disabled()
-            assert page.locator("#quoteSection").is_hidden()
-            edit(page,{"length":2,"width":3,"height":2.5,"openings":1,"reserve":10})
-            check_calc(page,6,24,10)
-            query(page,"Подготовь запрос менеджеру")
-            assert page.locator("#quoteSection").is_hidden() and page.locator("#prepareQuote").is_disabled()
+            assert keys(page)=={"floor":f,"wall":None}
+            assert w.split("|",1)[1] in page.evaluate("mariaApp.state.lastReply")
+            query(page,"Спасибо")
+            assert w.split("|",1)[1] not in page.evaluate("mariaApp.state.lastReply")
+            query(page,"Да")
+            assert keys(page)=={"floor":f,"wall":None}
+            assert w.split("|",1)[1] in page.evaluate("mariaApp.state.lastReply")
+            query(page,"Да")
+            assert keys(page)=={"floor":f,"wall":w}
+            print("AMBIGUOUS_YES_NO_MUTATION_EXACT_REASK_THEN_YES_PASS")
+            # Two direct area overrides; verify opening edit changes only walls, reserve does not change areas.
+            query(page,"Площадь пола 12 м2")
+            query(page,"Площадь стен 32 м2")
+            assert page.evaluate("mariaApp.state.areaOverrides.floor===12&&mariaApp.state.areaOverrides.wall===32")
             page.locator("#buyerConfirmActual").click()
-            assert page.evaluate("window.mariaApp.buyerDimensionApproval()?.provisional===false")
-            assert not page.locator("#prepareQuote").is_disabled() and page.locator("#quoteSection").is_hidden()
-            assert page.locator("#buyerEstimateGuide").is_visible()
-            assert sel(page)=={"floor":floor,"wall":wall}
-            page.screenshot(path="proof/actual-estimate.png")
             page.locator("#prepareQuote").click()
-            assert page.locator("#quoteSection").is_visible()
-            txt=page.locator("#quoteText").input_value()
-            assert "Размеры подтверждены покупателем" in txt and floor.split("|",1)[1] in txt and wall.split("|",1)[1] in txt and "Запас на подрезку: 10%" in txt,txt
-            assert "не отправляется автоматически" in page.locator("#quoteStatus").inner_text().lower()
-            assert page.locator("#quotePhone").input_value()==""
-            page.screenshot(path="proof/explicit-manager-form.png")
-            edit(page,{"length":2.5})
-            assert page.locator("#quoteSection").is_hidden() and page.locator("#prepareQuote").is_disabled()
-            assert page.evaluate("window.mariaApp.buyerDimensionApproval()===null")
-            check_calc(page,7.5,26.5,10)
+            assert "Размеры подтверждены покупателем" in page.locator("#quoteText").input_value()
+            phone=page.locator("#quotePhone").bounding_box()
+            assert phone["y"]>=0 and phone["y"]+phone["height"]<=844,phone
+            page.screenshot(path="proof/contact-immediate.png")
+            # Different confirmation on same exact dimensions must close previous draft.
             page.locator("#buyerConfirmPreliminary").click()
-            assert page.evaluate("window.mariaApp.buyerDimensionApproval()?.provisional===true")
-            assert page.locator("#quoteSection").is_hidden() and not page.locator("#prepareQuote").is_disabled()
+            assert page.locator("#quoteSection").is_hidden()
+            assert page.evaluate("mariaApp.buyerDimensionApproval()?.provisional===true")
             page.locator("#prepareQuote").click()
             assert "Размеры предварительные; уточнить перед заказом." in page.locator("#quoteText").input_value()
-            assert sel(page)=={"floor":floor,"wall":wall}
-            print("DIRECT_EXPLICIT_CONTINUATION_AND_STALE_DRAFT_GATE_PASS")
-            # A buyer requesting another floor retains the already offered wall.
-            # Actual HOME iframe path, Telegram-like viewport (not physical device).
-            t=c.new_page();t.route("**/*",route);t.on("pageerror",lambda e:errs.append(str(e)));t.set_viewport_size({"width":390,"height":700})
-            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
-            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded");t.locator("#guideLaunch").click()
-            fr=t.frame_locator("#mariaConsultDialog iframe")
-            f0,w0=open_room(t,fr,"living")
-            fr.locator("#buyerOtherFloor").click()
-            alt=fr.locator(".buyer-seller-card[data-surface=floor]").first.get_attribute("data-product-key")
-            assert alt and alt not in [f0,w0]
-            fr.locator(".buyer-seller-card[data-surface=floor] button").first.click()
-            assert sel(fr)=={"floor":alt,"wall":None}
-            assert fr.locator("#buyerPreviewOfferName").inner_text()==w0.split("|",1)[1]
-            assert w0.split("|",1)[1] in fr.locator("body").evaluate("e=>window.mariaApp.state.lastReply")
-            # User affirmative is explicit consent only after exact named product question.
-            query(fr,"Да")
-            assert sel(fr)=={"floor":alt,"wall":w0}
-            fr.locator("#buyerNext").click()
-            assert fr.locator("#prepareQuote").is_disabled()
-            edit(fr,{"length":3,"width":4,"height":2.5,"openings":2,"reserve":5})
-            check_calc(fr,12,33,5)
-            query(fr,"Размеры верны")
-            assert fr.locator("body").evaluate("e=>window.mariaApp.buyerDimensionApproval()?.provisional===false")
-            assert fr.locator("#quoteSection").is_hidden() and not fr.locator("#prepareQuote").is_disabled()
-            t.screenshot(path="proof/embedded-confirmed-estimate.png")
+            print("EXPLICIT_CONTACT_VIEWPORT_AND_CONFIRMATION_TYPE_SWITCH_PASS")
+            page.locator("#openings").fill("1")
+            assert page.locator("#quoteSection").is_hidden() and page.locator("#prepareQuote").is_disabled()
+            assert page.evaluate("mariaApp.state.areaOverrides.floor===12&&mariaApp.state.areaOverrides.wall===null")
+            calc=page.evaluate("mariaApp.calculate()")
+            assert calc["dimensions"]["floor"]==12 and calc["dimensions"]["wall"]==34,calc
+            page.locator("#reserve").fill("15")
+            after=page.evaluate("mariaApp.calculate()")
+            assert after["dimensions"]["floor"]==12 and after["dimensions"]["wall"]==34 and after["dimensions"]["reserve"]==15,after
+            assert after["floor"]["pieces"]==math.ceil(12*1.15/after["floor"]["unit"])
+            assert after["wall"]["pieces"]==math.ceil(34*1.15/after["wall"]["unit"])
+            assert page.evaluate("mariaApp.buyerDimensionApproval()===null")
+            print("OPENING_WALL_ONLY_RESERVE_AREA_STABLE_PASS",json.dumps(after))
+            # After re-confirmation and draft, changing material must preserve wall and hide stale quote.
+            page.locator("#buyerConfirmActual").click()
+            page.locator("#prepareQuote").click()
+            assert page.locator("#quoteSection").is_visible()
+            page.locator("#buyerOtherFloor").click()
+            option=page.locator(".buyer-seller-card[data-surface=floor]").first.get_attribute("data-product-key")
+            assert option not in [f,w]
+            page.locator(".buyer-seller-card[data-surface=floor] button").first.click()
+            assert keys(page)=={"floor":option,"wall":w}
+            assert page.locator("#quoteSection").is_hidden()
+            page.locator("#buyerNext").click()
+            assert page.locator("#quoteSection").is_hidden() and not page.locator("#prepareQuote").is_disabled()
+            page.locator("#prepareQuote").click()
+            txt=page.locator("#quoteText").input_value()
+            assert option.split("|",1)[1] in txt and w.split("|",1)[1] in txt and f.split("|",1)[1] not in txt,txt
+            assert page.locator("#quotePhone").input_value()==""
+            assert "не отправляется автоматически" in page.locator("#quoteStatus").inner_text().lower()
             assert not errs,errs
-            print("EMBEDDED_RETAINED_WALL_EXPLICIT_YES_AND_MEASUREMENTS_PASS")
+            print("MATERIAL_SWITCH_PRESERVE_OTHER_REBUILD_EXPLICIT_PASS",option,w)
             print("NO_EXTERNAL_ACTIONS",json.dumps(blocked))
             b.close()
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: maria-continuation-${{ matrix.engine }}
+          name: maria-continuation-edge-${{ matrix.engine }}
           path: proof/

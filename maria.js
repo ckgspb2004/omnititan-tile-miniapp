@@ -281,6 +281,7 @@ function selectTile(p,surface){
  if(remaining)state.dialog.nextAction="confirm-buyer-offer";
  const next=state.selected.floor&&state.selected.wall?(state.buyerJourney?"Обе поверхности готовы. Уточним размеры вашей комнаты и запас?":"Пол и стены выбраны. Рассчитать, сколько понадобится плитки?"):remaining?"Для "+surfaceName(remaining.surface)+" предлагаю "+remaining.product.brand+" «"+remaining.product.name+"». Примерить этот вариант?":surface==="floor"?"Пол уже выбран. Показать подходящие варианты для стен?":"Стены уже выбраны. Подобрать варианты для пола?";
  reply("Выбрала "+p.brand+" «"+p.name+"» для "+(surface==="floor"?"пола":"стен")+". "+(p.surface_photo_approximate?"Использую ориентировочный фрагмент фотографии с исправленной перспективой; точный рисунок заводского лица не подтверждён.":p.surface_photo?"Применяю отдельную фотографию поверхности из галереи товара.":"Фотография поверхности пока не подтверждена: интерьерное фото не накладываю.")+" "+next,false);
+ state.buyerOfferConsent=remaining?{surface:remaining.surface,key:productKey(remaining.product),reply:state.lastReply}:null;
  refreshSalesNudge();
  speak("Выбрала "+spokenProductSize(p)+" для "+(surface==="floor"?"пола":"стен")+". "+next)
 }
@@ -529,6 +530,7 @@ function buyerInvalidateQuote(){
 }
 function buyerConfirmDimensions(provisional=false){
  if(!state.buyerJourney||!buyerDimensionValid()){reply("Проверьте размеры и запас: нужны положительные площади и допустимые значения.");return false}
+ $("quoteSection").hidden=true;
  state.buyerDimensionConsent={signature:buyerDimensionSignature(),provisional:Boolean(provisional)};
  calculationReply(provisional?"Хорошо, оставим предварительные размеры. ":"Хорошо, считаю по вашим размерам. ");return true
 }
@@ -568,7 +570,7 @@ function makeQuote(){
  for(const [key,budget] of Object.entries(dlg.budgets||{})){lines.push((key==="floor"?"Бюджет для пола":key==="wall"?"Бюджет для стен":"Бюджет покупателя")+": до "+budgetText(budget)+".")}
  lines.push("","Прошу подтвердить цену с НДС, наличие, тон и калибр, срок поставки и доставку.","Подбор и изображения предварительные. Заявка сформирована в OMNITITANALEX.");
  const ref=window.TileSales?.leadRef();if(ref)lines.push("Номер запроса: "+ref);
- $("quoteText").value=lines.join("\n");clearManualQuote();$("quoteStatus").textContent=quoteReadyStatus;$("quoteSection").hidden=false;$("quoteSection").scrollIntoView({behavior:"smooth",block:"start"});return true
+ $("quoteText").value=lines.join("\n");clearManualQuote();$("quoteStatus").textContent=quoteReadyStatus;$("quoteSection").hidden=false;$("quoteSection").scrollIntoView({behavior:state.buyerJourney?"instant":"smooth",block:"start"});return true
 }
 $("prepareQuote").addEventListener("click",()=>state.buyerJourney?prepareSalesQuote():makeQuote());
 const quoteReadyStatus="Заявка не отправляется автоматически. Укажите телефон, скопируйте готовый запрос и вставьте его в Telegram-бота или воспользуйтесь меню «Поделиться».";
@@ -977,7 +979,7 @@ function buyerOpenRoom(room){
  if(!state.products.length||(room!=="bath"&&room!=="living"))return;
  state.userEngaged=true;salesEvent("consultation_started");hideMariaQuickOffer();
  const nextRoom=room==="bath"?"ванной":"гостиной";if(state.roomName!==nextRoom){state.buyerDimensionConsent=null;$("quoteSection").hidden=true}
- state.buyerJourney=true;dlg.nextAction=null;$(room==="bath"?"demoBathroom":"demoLiving").click();
+ state.buyerJourney=true;state.buyerOfferConsent=null;dlg.nextAction=null;$(room==="bath"?"demoBathroom":"demoLiving").click();
  const blocked=new Set([state.selected.floor,state.selected.wall].filter(Boolean).map(productKey)),items=[];
  for(const surface of ["floor","wall"]){
   if(state.selected[surface])continue;
@@ -993,7 +995,7 @@ function buyerOpenRoom(room){
 }
 function buyerMore(surface){
  if(!state.products.length||!["floor","wall"].includes(surface))return;
- state.userEngaged=true;const blocked=new Set([state.selected.floor,state.selected.wall].filter(Boolean).map(productKey));
+ state.userEngaged=true;state.buyerOfferConsent=null;const blocked=new Set([state.selected.floor,state.selected.wall].filter(Boolean).map(productKey));
  const retained=[...new Map([...(state.buyerOffer?.items||[]),...(state.buyerOffer?.retained||[])].filter(x=>x.surface!==surface&&!state.selected[x.surface]).map(x=>[x.surface+"|"+productKey(x.product),x])).values()];
  const items=buyerPhotoCandidates(surface,blocked,2);
  showRecommendations(items,"Посмотрим другие варианты для "+surfaceName(surface)+".",surface,dlg.preferences[surface]||{});
@@ -1092,8 +1094,11 @@ function continueSalesStep(q){
  if(!/^(?:да|давай|давайте|хорошо|конечно|согласен|поехали|продолжай|да конечно|да пожалуйста|да хочу|да давай)$/.test(q))return false;
  const action=dlg.nextAction;
  if(action==="confirm-buyer-offer"){
-  const offer=buyerRemainingOffer();if(offer&&buyerApplyOffer(offer.surface,productKey(offer.product)))return true;
-  dlg.nextAction=null;return false
+  const offer=buyerRemainingOffer(),consent=state.buyerOfferConsent;state.buyerOfferConsent=null;
+  if(offer&&consent&&consent.surface===offer.surface&&consent.key===productKey(offer.product)&&consent.reply===state.lastReply&&buyerApplyOffer(offer.surface,productKey(offer.product)))return true;
+  dlg.nextAction=null;
+  if(offer){reply("Уточню: примерить "+offer.product.brand+" «"+offer.product.name+"» "+surfaceAction(offer.surface)+"?");dlg.nextAction="confirm-buyer-offer";state.buyerOfferConsent={surface:offer.surface,key:productKey(offer.product),reply:state.lastReply};return true}
+  return false
  }
  if(action==="remaining-surface"){
   const where=state.selected.floor&&!state.selected.wall?"wall":state.selected.wall&&!state.selected.floor?"floor":null;
