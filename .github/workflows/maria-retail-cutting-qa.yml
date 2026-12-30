@@ -1,0 +1,104 @@
+name: Isolated retail estimate and cutting browser QA
+on:
+  push:
+    branches: [maria-retail-cutting-ui-candidate-20261231]
+permissions: {contents: read}
+jobs:
+  quote:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Actual buyer flow, exact retail and cutting
+        run: |
+          mkdir -p proof
+          python - <<'PY'
+          import os,json,threading,http.server
+          from playwright.sync_api import sync_playwright
+          server=http.server.ThreadingHTTPServer(("127.0.0.1",0),http.server.SimpleHTTPRequestHandler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          BASE="http://127.0.0.1:"+str(server.server_port)
+          blocked=[];posts=[];errors=[]
+          def route(r):
+            if r.request.method!="GET":posts.append(r.request.url);r.abort()
+            elif r.request.url.startswith(BASE+"/") or r.request.url.startswith(("data:","blob:")):r.continue_()
+            else:blocked.append(r.request.url);r.abort()
+          def ask(f,t):
+            f.locator("#chatQuestion").fill(t);f.locator("#sendQuestion").click()
+          with sync_playwright() as p:
+            b=getattr(p,os.environ["QA_ENGINE"]).launch()
+            c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,reduced_motion="reduce",service_workers="block")
+            page=c.new_page();page.route("**/*",route);page.on("pageerror",lambda e:errors.append(str(e)))
+            page.goto(BASE+"/maria.html?v=20261231-retail-review-r1",wait_until="domcontentloaded")
+            page.wait_for_function("window.mariaApp?.state.products.length===187 && window.MariaRetailUI")
+            page.locator("#buyerBathroom").click()
+            page.locator(".buyer-seller-card[data-surface=floor] button").click()
+            page.locator(".buyer-seller-card[data-surface=wall] button").first.click()
+            page.locator("#buyerNext").click()
+            for k,v in {"length":2,"width":3,"height":2.5,"openings":1,"reserve":10}.items():page.locator("#"+k).fill(str(v))
+            assert page.locator("#prepareQuote").is_disabled()
+            page.locator("#buyerConfirmActual").click()
+            price=page.locator("#retailPreviewLines").inner_text()
+            assert "1" in price and "3%" in price and "Предварительно за материалы" in price and "Объём к заказу" in price,price
+            assert page.locator("#retailPreview").is_visible() and page.locator("#quoteSection").is_hidden()
+            selected=page.evaluate("()=>[mariaApp.state.selected.floor.name,mariaApp.state.selected.wall.name]")
+            core=page.evaluate("""()=>{let R=MariaRetail,P=mariaApp.state.products;let a=P.find(p=>{let e=R.estimate({floor:p},{floor:{packages:1,orderPieces:p.pack_pieces}});return e.all&&e.mm2===1040000n}),z=P.find(p=>{let e=R.estimate({floor:p},{floor:{packages:1,orderPieces:p.pack_pieces}});return e.all&&e.mm2===1440000n});let s={floor:a,wall:z};let e=R.estimate(s,{floor:{packages:5,orderPieces:5*a.pack_pieces},wall:{packages:170,orderPieces:170*z.pack_pieces}}),under=R.estimate(s,{floor:{packages:4,orderPieces:4*a.pack_pieces},wall:{packages:170,orderPieces:170*z.pack_pieces}});return {prices:P.filter(x=>R.priceInfo(x)).length,pack:P.filter(p=>R.estimate({floor:p},{floor:{packages:1,orderPieces:p.pack_pieces}}).all).length,amount:String(e.mm2),discount:String(e.discount),under:String(under.discount)}}""")
+            assert core=={"prices":187,"pack":176,"amount":"250000000","discount":"1423292","under":"0"},core
+            page.locator("#prepareQuote").click()
+            assert page.locator("#quoteSection").is_visible()
+            assert "Розничный ориентир" in page.locator("#quoteText").input_value()
+            page.locator("#cuttingEstimate summary").click()
+            assert page.locator("#cuttingService option").count()==26
+            page.locator("#cuttingService").select_option("straight_cut");page.locator("#cuttingQuantity").fill("10");page.locator("#cuttingAdd").click()
+            assert "3" in page.locator("#cuttingTotal").inner_text() and page.locator("#quoteSection").is_hidden()
+            assert "1" in page.locator("#cuttingLines").inner_text()
+            page.locator("#cuttingQuantity").fill("30");page.locator("#cuttingAdd").click()
+            total=page.locator("#cuttingTotal").inner_text()
+            assert "4" in total and "500,00" in total,total
+            page.locator("#cuttingService").select_option("outlet_hole");page.locator("#cuttingQuantity").fill("1.5");page.locator("#cuttingAdd").click()
+            assert "целым" in page.locator("#cuttingInputStatus").inner_text()
+            page.locator("#cuttingQuantity").fill("2");page.locator("#cuttingAdd").click()
+            total=page.locator("#cuttingTotal").inner_text()
+            assert "5" in total and "000,00" in total,total
+            assert page.evaluate("()=>[mariaApp.state.selected.floor.name,mariaApp.state.selected.wall.name]")==selected
+            page.locator("#cuttingEstimate").scroll_into_view_if_needed();page.screenshot(path="proof/cutting.png")
+            page.locator("#prepareQuote").click()
+            draft=page.locator("#quoteText").input_value()
+            assert "Резка отдельно" in draft and "скидку на плитку" in draft and "Отверстие под розетку 2 шт." in draft and "5" in draft
+            assert page.locator("#quotePhone").input_value()==""
+            print("RETAIL_CUTTING_BUYER_PASS",json.dumps({"selected":selected,"prices":price,"threshold":core,"cutting":total,"draft":draft},ensure_ascii=False))
+            # Real embedded route and price question on exact selected item, no outbound.
+            t=c.new_page();t.route("**/*",route);t.on("pageerror",lambda e:errors.append(str(e)));t.set_viewport_size({"width":390,"height":700})
+            t.add_init_script("""window.Telegram={WebApp:{viewportHeight:700,viewportStableHeight:700,ready(){},expand(){},onEvent(){},offEvent(){},colorScheme:'dark',themeParams:{}}}""")
+            t.goto(BASE+"/index.html#home",wait_until="domcontentloaded");t.locator("#guideLaunch").click()
+            fr=t.frame_locator("#mariaConsultDialog iframe");fr.locator("#buyerBathroom").wait_for(state="visible")
+            assert "20261231-retail-review-r1&embedded=1" in t.locator("#mariaConsultDialog iframe").get_attribute("src")
+            fr.locator("#buyerBathroom").click();fr.locator(".buyer-seller-card[data-surface=floor] button").click()
+            ask(fr,"Сколько стоит выбранная плитка?")
+            reply=fr.locator("body").evaluate("e=>window.mariaApp.state.lastReply")
+            assert "розничной цене сайта" in reply and "30.12.2026" in reply,reply
+            ask(fr,"Какой прайс на резку?")
+            assert fr.locator("#cuttingEstimate").evaluate("e=>e.open")
+            assert fr.locator("#quoteSection").is_hidden()
+            t.screenshot(path="proof/embedded-cutting.png")
+            assert not posts and not errors,(posts,errors)
+            assert all("telegram.org/js/telegram-web-app.js" in u for u in blocked),blocked
+            print("RETAIL_EMBEDDED_PRICE_AND_CUTTING_PASS",json.dumps(reply,ensure_ascii=False))
+            b.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maria-retail-qa-${{ matrix.engine }}
+          path: proof/
