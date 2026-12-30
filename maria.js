@@ -1305,6 +1305,7 @@ function refreshSalesNudge(){
 }
 function syncVoiceButton(){
  const label=state.voiceEnabled?"🔈 Выключить голос":"🔊 Включить голос Марии";
+ if(!state.voiceEnabled&&new URLSearchParams(location.search).get("voice")==="pico-server"){$("voiceStatus").textContent="Экспериментальный голос: текст ответа передаётся только серверу проекта после включения звука.";$("mariaHeadStatus").textContent="Экспериментальный голос через сервер проекта. Для звука нажмите один раз.";}
  $("toggleVoice").setAttribute("aria-pressed",String(state.voiceEnabled));$("toggleVoice").textContent=label;
  const headVoice=$("mariaHeadVoice");if(headVoice){headVoice.setAttribute("aria-pressed",String(state.voiceEnabled));headVoice.textContent=state.voiceEnabled?"🔈 Выключить голос Марии":"🔊 Начать консультацию с голосом"}
  const quickVoice=$("mariaQuickVoice");if(quickVoice){quickVoice.setAttribute("aria-pressed",String(state.voiceEnabled));quickVoice.textContent=state.voiceEnabled?"🔈 Выключить голос":"🔊 Включить голос"}
@@ -1528,7 +1529,14 @@ async function speak(text){
  const controller=new AbortController();state.voiceAbort=controller;let timer=0;
  try{
   let data=null;
-  if(state.localVoicePreferred){
+  const serverExperimental=new URLSearchParams(location.search).get("voice")==="pico-server";
+  if(serverExperimental){
+   sayStatus("Экспериментальный голос · сервер проекта");
+   try{const {tryPicoServerSpeech}=await import("./maria-pico-server.mjs?v=20261231-r1");data=await tryPicoServerSpeech(text,{endpoint:voiceEndpoint+"/api/maria/speech",signal:controller.signal})}catch{}
+   if(controller.signal.aborted||id!==state.voiceRequest||!state.voiceEnabled)return;
+   if(!data)sayStatus("Экспериментальный голос недоступен · обычный локальный голос");
+  }
+  if(!data&&state.localVoicePreferred){
    try{
     const {synthesizeMariaVoice}=await import("./assets/maria-voice/voice-local.js?v=20261230-local-r2");
     data=await synthesizeMariaVoice(text,{signal:controller.signal,onStatus:message=>{if(id===state.voiceRequest&&state.voiceEnabled)sayStatus(message)}});
@@ -1540,6 +1548,7 @@ async function speak(text){
   }
   if(controller.signal.aborted||id!==state.voiceRequest||!state.voiceEnabled)return;
   if(!data){
+   if(serverExperimental)throw Error("PICO_AND_LOCAL_UNAVAILABLE"); // no second project-server request after experimental failure
    timer=setTimeout(()=>controller.abort(),20000);
    const res=await fetch(voiceEndpoint+"/api/maria/speech",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:String(text).slice(0,500)}),signal:controller.signal});
    if(!res.ok)throw Error("Speech HTTP "+res.status);

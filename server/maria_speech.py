@@ -11,6 +11,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import wave
+from maria_pico_adapter import PicoAdapter, PicoUnavailable, ENGINE as PICO_ENGINE, RESPONSE_ENGINE as PICO_RESPONSE_ENGINE
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOST = os.environ.get("MARIA_HOST", "127.0.0.1")
@@ -21,6 +22,7 @@ ALLOWED_ORIGINS = frozenset(origin.strip() for origin in os.environ.get("MARIA_A
 MAX_BODY = 4096
 MAX_TEXT = 500
 MAX_AUDIO = 4 * 1024 * 1024
+PICO = PicoAdapter()
 
 
 def mouth_cues(path):
@@ -90,30 +92,51 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(404, {"error": "Not found"})
         if ALLOWED_ORIGINS and self.headers.get("Origin", "") not in ALLOWED_ORIGINS:
             return self.send_json(403, {"error": "Origin not allowed"})
+        lease = False
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if size <= 0 or size > MAX_BODY:
                 return self.send_json(413, {"error": "Request too large"})
             request = json.loads(self.rfile.read(size))
+            if not isinstance(request, dict):
+                return self.send_json(400, {"error": "Invalid request"})
             text = request.get("text", "")
             if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT:
                 return self.send_json(400, {"error": "Text must be 1–500 characters"})
-            if not MODEL or not Path(MODEL).is_file():
+            engine = request.get("engine")
+            if engine is not None and engine != PICO_ENGINE:
+                return self.send_json(400, {"error": "Unknown engine"})
+            experimental = engine == PICO_ENGINE
+            if experimental and not PICO.enabled:
+                return self.send_json(503, {"error": "Experimental voice unavailable"})
+            if not experimental and (not MODEL or not Path(MODEL).is_file()):
                 return self.send_json(503, {"error": "Russian voice model not configured"})
+            if not PICO.acquire():
+                return self.send_json(429, {"error": "Speech temporarily busy"})
+            lease = True
             with tempfile.TemporaryDirectory(prefix="maria-tts-") as folder:
                 audio = Path(folder) / "voice.wav"
-                subprocess.run([PIPER, "--model", MODEL, "--output_file", str(audio)],
-                               input=text.strip(), text=True, capture_output=True,
-                               timeout=30, check=True)
+                if experimental:
+                    PICO.generate(text.strip(), audio)
+                else:
+                    subprocess.run([PIPER, "--model", MODEL, "--output_file", str(audio)],
+                                   input=text.strip(), text=True, capture_output=True,
+                                   timeout=30, check=True)
                 if not audio.exists() or audio.stat().st_size > MAX_AUDIO:
                     return self.send_json(502, {"error": "Invalid audio output"})
                 cues, duration = mouth_cues(audio)
                 encoded = base64.b64encode(audio.read_bytes()).decode("ascii")
-            self.send_json(200, {"audio": encoded, "mime": "audio/wav", "duration": duration, "cues": cues})
+            result = {"audio": encoded, "mime": "audio/wav", "duration": duration, "cues": cues}
+            if experimental: result["engine"] = PICO_RESPONSE_ENGINE
+            self.send_json(200, result)
+        except PicoUnavailable:
+            self.send_json(503, {"error": "Experimental voice unavailable"})
         except (ValueError, json.JSONDecodeError):
             self.send_json(400, {"error": "Invalid request"})
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, wave.Error):
             self.send_json(502, {"error": "Speech synthesis failed"})
+        finally:
+            if lease: PICO.release()
 
     def log_message(self, format, *args):
         pass

@@ -1,0 +1,35 @@
+name: Isolated existing speech API optional native Pico
+on:
+  push:
+    branches: [maria-pico-existing-server-option-20261231]
+    paths: [".github/workflows/maria-pico-existing-server-option.yml"]
+permissions:
+  contents: read
+jobs:
+  local-only:
+    if: github.ref == 'refs/heads/maria-pico-existing-server-option-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      PYTHONNOUSERSITE: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --check maria.js && node --check maria-showroom-entry.js && node qa/pico-server-option/client-test.mjs
+      - run: python -m pip --isolated install --index-url https://pypi.org/simple --no-cache-dir --only-binary=:all: --require-hashes --no-deps --target /tmp/pico-native-deps -r qa/pico-server-option/requirements.txt
+      - run: python3 qa/pico-server-option/stage.py
+      - run: timeout 90s python3 qa/pico-server-option/http-test.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pico-existing-speech-api-local-proof
+          path: /tmp/pico-native-http-proof
+          retention-days: 7
+          if-no-files-found: error

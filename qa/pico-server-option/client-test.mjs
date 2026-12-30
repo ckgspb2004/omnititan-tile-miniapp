@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {tryPicoServerSpeech} from "../../maria-pico-server.mjs";
+globalThis.location={href:"https://example.invalid/maria.html"};
+let n=0;const mode={endpoint:"https://example.invalid/api/maria/speech",fetchImpl:async(url,o)=>{n++;assert.equal(url,"https://example.invalid/api/maria/speech");assert.equal(o.method,"POST");assert.equal(o.redirect,"error");assert.equal(o.credentials,"omit");assert.equal(JSON.parse(o.body).engine,"pico-experimental");return {ok:false,status:429}}};
+assert.equal(await tryPicoServerSpeech("Тест",mode),null);assert.equal(n,1);
+const ac=new AbortController();ac.abort();assert.equal(await tryPicoServerSpeech("Тест",{...mode,signal:ac.signal}),null);assert.equal(n,1);
+assert.equal(await tryPicoServerSpeech("Тест",{...mode,fetchImpl:async()=>({ok:true,json:async()=>({engine:"wrong"})})}),null);
+const d={engine:"kitten-pico-olga-native",mime:"audio/wav",audio:"a".repeat(600),duration:1,cues:[{open:.2}]};assert.equal(await tryPicoServerSpeech("Тест",{...mode,fetchImpl:async()=>({ok:true,json:async()=>d})}),d);
+assert.equal(await tryPicoServerSpeech("Тест",{...mode,timeoutMs:8,fetchImpl:async(u,o)=>new Promise((res,rej)=>o.signal.addEventListener("abort",()=>rej(new Error("timeout")),{once:true}))}),null);
+assert.equal(await tryPicoServerSpeech("Тест",{...mode,endpoint:"https://example.invalid/wrong"}),null);assert.equal(n,1);
+console.log("PICO_SERVER_CLIENT_CONTRACT_PASS 6/6");
