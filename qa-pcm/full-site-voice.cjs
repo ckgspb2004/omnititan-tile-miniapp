@@ -14,12 +14,14 @@ const wav=fs.readFileSync('qa-pcm/real.wav').toString('base64'),fixture={engine:
  });
  await page.goto(local+'/maria.html',{waitUntil:'networkidle'});await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===193,{},{timeout:30000});
  const skip=page.locator('#mariaWalkSkip');if(await skip.isVisible().catch(()=>false))await skip.click();
- const portrait=page.locator('#portraitMode');if((await portrait.getAttribute('aria-pressed'))==='true')await portrait.click();await portrait.click();
- await page.waitForFunction(()=>window.mariaBodyDiagnostics?.avatar?.triangles===2546,{},{timeout:30000});
+ const portrait=page.locator('#portraitMode');
+ // Mobile intentionally hides this duplicate control; initial full-height layout is already selected.
+ if(await portrait.isVisible()){if((await portrait.getAttribute('aria-pressed'))==='true')await portrait.click();await portrait.click();await page.waitForFunction(()=>window.mariaBodyDiagnostics?.avatar?.triangles===2546,{},{timeout:30000});}
+ assert.equal(await page.locator('#mariaPortraitBox').evaluate(e=>e.classList.contains('show-full')),true);
  await page.locator('#portraitStage').scrollIntoViewIfNeeded();
- const before=await page.locator('#mariaBodyCanvas').boundingBox();
+ const before=await page.locator('#mariaPortraitBox').boundingBox();
  await page.locator('#mariaHeadVoice').click();await page.locator('#portraitStage').scrollIntoViewIfNeeded();
- await page.waitForFunction(()=>window.mariaBodyDiagnostics?.avatar?.stats?.signalFrames>4&&window.mariaAudioPlaybackDiagnostics?.status==='playing',{},{timeout:30000});
+ await page.waitForFunction(()=>window.mariaBodyDiagnostics?.avatar?.stats?.signalFrames>4&&window.mariaAudioPlaybackDiagnostics?.status==='playing',{},{timeout:30000}).catch(async e=>{console.log('SITE_DIAGNOSTICS',await page.evaluate(()=>({body:window.mariaBodyDiagnostics?.avatar?.stats,audio:window.mariaAudioPlaybackDiagnostics,bodyStatus:document.querySelector('#bodyStatus')?.textContent,headStatus:document.querySelector('#mariaHeadStatus')?.textContent,voice:mariaApp.state.voiceEnabled})),errors,blocked);throw e});
  const mid=await page.evaluate(()=>({stats:{...mariaBodyDiagnostics.avatar.stats},audio:{...mariaAudioPlaybackDiagnostics},voice:mariaApp.state.voiceEnabled,body:document.querySelector('#bodyStatus').innerText}));
  const during=await page.locator('#mariaBodyCanvas').boundingBox();
  assert.equal(mid.voice,true);assert.ok(mid.stats.maxPose>.05);assert.ok(mid.audio.samples>300000);assert.ok(mid.body.includes('реагирует на звук'));assert.equal(during.width,before.width);assert.equal(during.height,before.height);
