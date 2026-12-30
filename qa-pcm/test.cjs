@@ -20,7 +20,7 @@ assert.equal(sha('qa-pcm/real.wav'),'3f019334ace979b735b3b3d12080eab9258b628f24f
  assert(gap.length&&gap.every(x=>x.rms<.0001&&x.pose===0&&x.body===r.baseline.body),'silent gap not neutral');
  assert(second.some(x=>x.rms>.05&&x.pose>.1&&x.body!==r.baseline.body),'second actual audible speech did not change body pixels');
  assert(r.records.every(x=>x.face===r.baseline.face&&x.outer===r.baseline.outer),'approved facial/background pixels changed');
- assert.equal(r.stopped.body,r.baseline.body,'stop not neutral');assert.equal(r.later.body,r.baseline.body,'stale animation after stop');assert(r.stats.signalFrames>5&&r.stats.silentFrames>5);
+ assert.equal(r.stopped.body,r.baseline.body,'stop not neutral');assert.equal(r.later.body,r.baseline.body,'stale animation after stop');assert.deepEqual(r.laterStats,r.stats,'animation frames continued after stop');assert(r.stats.signalFrames>5&&r.stats.silentFrames>5);
  await page.emulateMedia({reducedMotion:'reduce'});const reduced=await page.evaluate(async()=>{avatar.start(()=>({channels:[new Float32Array(1000).fill(.4)],sampleRate:1000,time:.5}));await new Promise(r=>setTimeout(r,250));avatar.render(0);return {stats:avatar.stats,body:grab().body}});assert.equal(reduced.body,r.baseline.body);assert.equal(reduced.stats.frames,r.stats.frames);
  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
  fs.mkdirSync('qa-pcm/proof',{recursive:true});for(const [name,data] of Object.entries(r.images))fs.writeFileSync('qa-pcm/proof/'+name+'.png',Buffer.from(data.split(',')[1],'base64'));
