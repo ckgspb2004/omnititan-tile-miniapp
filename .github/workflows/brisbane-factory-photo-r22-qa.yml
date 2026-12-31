@@ -54,6 +54,7 @@ jobs:
             await page.locator('#catalogCountTop').filter({hasText:'187 товаров · 6 коллекций BOBO'}).waitFor({state:'attached',timeout:30000});
             await page.locator('button[data-target="catalogSection"]').click();
             await page.locator('#chooseFloor').click();
+            await page.locator('#buyerFilterToggle').click();
             await page.locator('#catalogSearch').fill('Brisbane серый');
             const item=page.locator('#products .tile-card').filter({hasText:'Brisbane серый'});
             await item.waitFor({state:'visible'});
@@ -72,7 +73,9 @@ jobs:
             assert((await page.locator('#floorChosen').textContent()).includes('Brisbane серый'),'floor choice');
             const applied=await page.locator('#roomPreview').evaluate(c=>c.toDataURL());
             assert(applied!==before,'actual rendered floor unchanged');
-            await page.locator('#roomChooseWall').click();
+            await page.locator('button[data-target="catalogSection"]').click();
+            await page.locator('#chooseWall').click();
+            if(await page.locator('#buyerFilterToggle').getAttribute('aria-expanded')==='false') await page.locator('#buyerFilterToggle').click();
             await page.locator('#catalogSearch').fill('Bari Белый');
             const wall=page.locator('#products .tile-card').filter({hasText:'Bari Белый'});
             await wall.getByRole('button',{name:'Примерить AXIMA Bari Белый на стены'}).click();
