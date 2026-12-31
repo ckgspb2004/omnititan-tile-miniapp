@@ -109,3 +109,15 @@
 #prepareQuote:disabled,.buyer-dimension-confirmations button:disabled{opacity:.5;cursor:not-allowed}
 @media(min-width:791px){.buyer-dimension-confirmations:not([hidden]){grid-template-columns:1fr 1fr}.buyer-dimension-confirmations small{grid-column:1/-1}}
 @media(max-width:790px){.buyer-preview-guided{margin:5px 0;padding:7px}.buyer-preview-guided #buyerNext{min-height:44px;font-size:14px}.buyer-dimensions-guide:not([hidden]),.buyer-dimension-confirmations:not([hidden]){padding:7px}}
+
+/* Explicit mobile figure expansion: never resize automatically on speech or scroll. */
+@media(max-width:790px){
+ #mariaMobileFullHeight{display:block!important;min-height:44px;width:100%;padding:7px 8px;color:#eff8ff;background:#193b57;border:1px solid #76aacf;border-radius:8px;font-size:12px;font-weight:700;white-space:normal}
+ #mariaMobileFullHeightNote[hidden]{display:none!important}
+ .assistant-head.maria-mobile-fullheight #mariaMobileFullHeightNote:not([hidden]){display:grid!important;gap:6px;min-width:0;color:#c1daee;font-size:11px;line-height:1.35}
+ #mariaMobileRecordedMotion{min-height:44px;width:100%;padding:7px 8px;color:#eff8ff;background:#193b57;border:1px solid #76aacf;border-radius:8px;font-size:12px;font-weight:700;white-space:normal}
+ .assistant-head.maria-mobile-fullheight{grid-template-rows:auto auto!important;align-items:start}
+ .assistant-head.maria-mobile-fullheight #mariaTalkTop{grid-column:1/-1!important;grid-row:1!important}
+ .assistant-head.maria-mobile-fullheight #portraitStage,.assistant-head.maria-mobile-fullheight #portraitStage.show-full{grid-column:1/-1!important;grid-row:2!important;justify-self:center;width:min(100%,380px)!important;height:clamp(280px,62dvh,450px)!important;min-height:0!important;max-height:none!important}
+ .assistant-head.maria-mobile-fullheight #portraitStage.show-full #mariaPortrait,.assistant-head.maria-mobile-fullheight #portraitStage.show-full #mariaLiveCanvas,.assistant-head.maria-mobile-fullheight #portraitStage.show-full #mariaBodyCanvas{object-fit:contain!important}
+}
