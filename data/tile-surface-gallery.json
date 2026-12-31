@@ -1177,11 +1177,26 @@
     },
     "AXIMA|Brisbane серый": {
       "status": "gallery_surface_candidate",
-      "path": "assets/tile-surfaces/3ba5209bb229c3d1.jpg",
-      "source_image": "https://ageart.ru/catalog/101703_2.jpg",
+      "path": "assets/tile-surfaces/f60374114ef6d46e.jpg",
+      "source_image": "assets/tile-surfaces/f60374114ef6d46e.jpg",
       "product_source": "https://ageart.ru/katalog/brisbane-seryy",
       "gallery_count": 1,
-      "score": 0.185
+      "score": 0,
+      "review": "visual-slab-photo",
+      "source_kind": "factory_primary_photo",
+      "sha256": "f60374114ef6d46ee2f5c413977e9abda4ee8007890efa6d385bac447c575ed8",
+      "source_sha256": "f60374114ef6d46ee2f5c413977e9abda4ee8007890efa6d385bac447c575ed8",
+      "source_dimensions": [
+        362,
+        724
+      ],
+      "face_count_verified": 1,
+      "manufacturer_face_count": 6,
+      "rights": "approved-project-scope",
+      "source_document": "AXIMA, заводская презентация проектного ассортимента, стр. 18",
+      "source_pdf_page": 18,
+      "source_pdf_image_xref": 466,
+      "review_note": "Подлинное отдельное заводское изображение, исходные байты JPEG без обработки. На странице указан серый матовый керамогранит 600×1200×11 мм. Подтверждено одно лицо; шесть заявлено в каталоге, остальные изображения не получены."
     },
     "AXIMA|Brooklyn белый": {
       "status": "gallery_surface_candidate",

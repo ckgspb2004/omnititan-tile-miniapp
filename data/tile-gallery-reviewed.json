@@ -155,7 +155,8 @@
     "AXIMA|Керамическая плитка Вегас розовая",
     "AXIMA|Керамическая плитка Вегас серая",
     "AXIMA|Керамическая плитка Вегас синяя",
-    "AXIMA|Керамическая плитка Вегас шампань"
+    "AXIMA|Керамическая плитка Вегас шампань",
+    "AXIMA|Brisbane серый"
   ],
   "rejected": [
     "AGE ART Slim|Alabastri Light rey PR21",
@@ -190,7 +191,6 @@
     "AGE ART|Travertino White AA120101T",
     "AXIMA|Amsterdam коричневый",
     "AXIMA|Bergen светло-бежевый",
-    "AXIMA|Brisbane серый",
     "AXIMA|Brooklyn белый",
     "AXIMA|Portland"
   ],
@@ -235,7 +235,8 @@
     "AXIMA|Berlin серый",
     "AXIMA|Brooklyn белый",
     "AXIMA|Manchester",
-    "AXIMA|Portland"
+    "AXIMA|Portland",
+    "AXIMA|Brisbane серый"
   ],
   "r7_revision": {
     "date": "2026-12-30",
@@ -272,5 +273,12 @@
       "AGE ART|AA157001DS"
     ],
     "source_review": "Exact own supplier title/code; legacy slugs cross; no inferred color from slug. Natural portrait raw original EXIF orientation absent."
+  },
+  "r22_revision": {
+    "date": "2026-12-31",
+    "new_exact_photos": [
+      "AXIMA|Brisbane серый"
+    ],
+    "source_review": "AXIMA factory project assortment, page18 direct embedded JPEG xref466; raw 362x724 exact flat face; corrected thickness11/matte. Old rejected website photo not reused."
   }
 }
