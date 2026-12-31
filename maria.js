@@ -590,14 +590,36 @@ const quoteReadyStatus="Заявка не отправляется автома�
 function clearManualQuote(){
  const fallback=$("quoteManualFallback"),manual=$("quoteManualText");if(fallback)fallback.hidden=true;if(manual)manual.value="";
 }
+// Canonical request identity is controlled by the app, not editable quote text.
+ // Keep only the previous transfer text in this private, ephemeral closure for
+ // exact revision comparison. No contact/text enters SalesCore, storage, logs,
+ // or any network request. Reloading the page starts a new local consultation.
+const quoteTransferStamp=(()=>{
+ let currentRef=null,lastPayload=null,revision=0;
+ return (text,ref)=>{
+  if(typeof ref!=="string"||!/^L-[0-9a-f]{32}$/.test(ref))return text;
+  if(currentRef!==ref){currentRef=ref;lastPayload=null;revision=0}
+  const comparable=text.replace(/\s+/g," ").trim();
+  if(lastPayload!==comparable){lastPayload=comparable;revision++}
+  return text+"\n\nНомер запроса: "+currentRef+"\nРедакция запроса: "+revision
+ }
+})();
+function quoteUserBody(raw){
+ // These two reserved lines are always rebuilt for the actual copy/share.
+ // A pasted or edited reference never authorizes a different request.
+ return String(raw||"").replace(/\r\n?/g,"\n").split("\n")
+  .filter(line=>!/^\s*(?:номер запроса|редакция запроса)\s*[:：-]/iu.test(line))
+  .map(line=>line.trimEnd()).join("\n").trim()
+}
 function quotePayload(){
  clearManualQuote();
- const text=$("quoteText").value.trim(),nameField=$("quoteName"),phoneField=$("quotePhone");
+ const text=quoteUserBody($("quoteText").value),nameField=$("quoteName"),phoneField=$("quotePhone");
  if(!nameField||!phoneField){$("quoteStatus").textContent="Обновите страницу, чтобы указать контакт для заявки.";return null}
  if(!text){$("quoteStatus").textContent="Заполните текст заявки.";$("quoteText").focus();return null}
  const phone=phoneField.value.trim(),name=nameField.value.trim(),digits=phone.replace(/\D/g,"").length;
  if(!/^\+?[0-9 ()-]{10,20}$/.test(phone)||digits<10||digits>15){$("quoteStatus").textContent="Укажите корректный телефон для обратной связи (от 10 до 15 цифр).";phoneField.focus();return null}
- return text+"\n\nКонтакт: "+(name||"Не указан")+"\nТелефон: "+phone;
+ const canonicalName=name.replace(/\s+/g," "),canonicalPhone=(phone.startsWith("+")?"+":"")+phone.replace(/\D/g,"");
+ return quoteTransferStamp(text+"\n\nКонтакт: "+(canonicalName||"Не указан")+"\nТелефон: "+canonicalPhone,window.TileSales?.leadRef());
 }
 for(const id of ["quoteName","quotePhone","quoteText"])$(id)?.addEventListener("input",()=>{clearManualQuote();$("quoteStatus").textContent=quoteReadyStatus});
 $("copyQuote").addEventListener("click",async()=>{
