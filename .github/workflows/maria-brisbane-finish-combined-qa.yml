@@ -1,0 +1,61 @@
+name: Combined Brisbane original and verified finish browser QA
+on:
+  push:
+    branches: [maria-brisbane-finish-combined-20261231]
+    paths: [.github/workflows/maria-brisbane-finish-combined-qa.yml]
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-qa-server.log 2>&1 &
+      - name: Real combined original texture and read-only room context
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict'),crypto=require('node:crypto'),{chromium,webkit}=require('playwright');
+          (async()=>{
+            const mobile=process.env.ENGINE==='webkit',browser=await (mobile?webkit:chromium).launch({headless:true});
+            try{
+              const page=await browser.newPage(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true}:{viewport:{width:1340,height:940}});
+              await page.route('**/api/maria/speech',r=>r.fulfill({status:503,body:'{"error":"QA only"}'}));
+              const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+              await page.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===187,{timeout:20000});
+              const p=await page.evaluate(()=>{const s=window.mariaApp.state;return {p:s.products.find(p=>p.name==='Brisbane серый'),n:s.products.filter(p=>p.surface_photo).length,known:s.products.filter(p=>p.surface).length}});
+              assert.equal(p.n,155);assert.equal(p.known,4);assert.equal(p.p.surface,'матовая');assert.equal(p.p.thickness_mm,11);assert.equal(p.p.surface_photo,'assets/tile-surfaces/f60374114ef6d46e.jpg');assert.equal(p.p.surface_photo_approximate,false);
+              const photo=await page.request.get('http://127.0.0.1:8765/'+p.p.surface_photo);assert.equal(photo.status(),200);
+              assert.equal(crypto.createHash('sha256').update(await photo.body()).digest('hex'),'f60374114ef6d46ee2f5c413977e9abda4ee8007890efa6d385bac447c575ed8');
+              await page.locator('#buyerBedroom').click();
+              await page.evaluate(()=>window.mariaApp.importShowroomSelection({floor:'AXIMA|Brisbane серый',wall:'AGE ART|Carrara AA60902P',dimensions:{length:'4',width:'3.5'}}));
+              await page.waitForFunction(()=>window.mariaApp.state.renderVersion>0);
+              const snapshot=()=>page.evaluate(()=>{let a=window.mariaApp,s=a.state;return [s.roomName,s.sceneSrc,s.selected.floor?.name,s.selected.wall?.name,a.calculate().dimensions.floor,document.querySelector('#quoteText').value]});
+              const before=await snapshot();assert.equal(before[0],'спальни');assert.equal(before[4],14);
+              for(const [q,check] of [['Какая поверхность у Brisbane серый?',/матовая/],['Какая толщина у Brisbane серый?',/11/],['А на кухню сколько?',/оставляю примерку для спальни без изменений/]]){
+                await page.evaluate(q=>window.mariaApp.handleQuestion(q),q);assert.match(await page.evaluate(()=>window.mariaApp.state.lastReply),check);assert.deepEqual(await snapshot(),before);
+              }
+              await page.goto('http://127.0.0.1:8765/?guide=off',{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'),{timeout:20000});
+              await page.locator('#catalogueSearch').fill('Brisbane серый');
+              await page.locator('#products .product').first().click();
+              await page.waitForFunction(()=>document.querySelector('#tileDetail')?.open);
+              const detail=await page.locator('#tileDetailNote').innerText();assert.match(detail,/Поверхность: матовая/);assert.match(detail,/Толщина: 11 мм/);
+              const src=await page.locator('#tileDetailImage').evaluate(x=>x.style.backgroundImage);assert.ok(src.includes('f60374114ef6d46e.jpg'),src);
+              assert.equal(errors.length,0,errors.join(' | '));
+              console.log('COMBINED_BRISBANE_ORIGINAL_VERIFIED_FINISH_CONTEXT_PASS '+process.env.ENGINE);
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
