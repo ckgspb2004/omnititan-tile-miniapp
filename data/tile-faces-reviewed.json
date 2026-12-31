@@ -1680,6 +1680,28 @@
           "orientation": "fixed"
         }
       ]
+    },
+    "AGE ART|PS11": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/7cbbf4e36b4b006c.jpg",
+          "sha256": "7cbbf4e36b4b006c4493547d7bb10cb80582adf045d425cdd2c8979ce8613536",
+          "source_image": "https://ageart.ru/catalog/101764_2.jpg",
+          "product_source": "https://ageart.ru/katalog/ps11",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/cf442632ff10e053.jpg",
+          "sha256": "cf442632ff10e0530a8d9473688d3853f87eeb7f4a959d8a8b2996d6f6089c1e",
+          "source_image": "https://ageart.ru/catalog/101764_4.jpg",
+          "product_source": "https://ageart.ru/katalog/ps11",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
     }
   }
 }

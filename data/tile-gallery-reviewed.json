@@ -165,7 +165,8 @@
     "AGE ART|Azul Fantastico АА120913Р",
     "AXIMA|Amsterdam коричневый",
     "AGE ART|Nero Marquina marble AA120706P",
-    "AGE ART|AA120872MC"
+    "AGE ART|AA120872MC",
+    "AGE ART|PS11"
   ],
   "rejected": [
     "AGE ART Slim|Alabastri Light rey PR21",
@@ -192,7 +193,6 @@
     "AGE ART|PC60001 + PC60885+АА120901+АА120703+Victory Dark 1,8X1,2М",
     "AGE ART|PC60885 + AA60902P",
     "AGE ART|Planks Honey AA21203W",
-    "AGE ART|PS11",
     "AGE ART|Travertino Ivory AA120102T",
     "AGE ART|Travertino White AA120101T",
     "AXIMA|Brooklyn белый",
@@ -249,7 +249,8 @@
     "AGE ART|Azul Fantastico АА120913Р",
     "AXIMA|Amsterdam коричневый",
     "AGE ART|Nero Marquina marble AA120706P",
-    "AGE ART|AA120872MC"
+    "AGE ART|AA120872MC",
+    "AGE ART|PS11"
   ],
   "r7_revision": {
     "date": "2026-12-30",
@@ -416,5 +417,87 @@
     ],
     "raw_stage_run": 52939986638,
     "raw_stage_commit": "46f8b37e0cc9ab7af099ca020f40e9495832f080"
+  },
+  "r26_revision": {
+    "date": "2026-12-31",
+    "new_exact_photos": [
+      "AGE ART|PS11"
+    ],
+    "source_run": 52941125311,
+    "source_job": 163907333806,
+    "image_qa_run": 52942647757,
+    "image_qa_job": 163912430619,
+    "pair_d4_run": 52942887907,
+    "pair_d4_job": 163913230519,
+    "raw_stage_run": 52943154003,
+    "raw_stage_job": 163914117641,
+    "raw_stage_commit": "f6e429c48f72bb7f7fceba3c5d36044fdcc4f78b",
+    "source_review": "Exact AGE ART PS11 H1/1200×600 and observed own li[data-src] gallery. Two complete pale white mineral-pattern JPEGs directly visually reviewed with distinct vein groups. Native D4 pair broad luma .30342/highpass .14412 and refined luma .35806/highpass .02832 (792 shifts, min35% overlap). Raw 539×1080 EXIF1, aspect deviation one pixel; no source crop/resize/color correction. Third PS11 candidate was exact raw duplicate across a distinct SKU and excluded. Finish not verified.",
+    "source_images": [
+      {
+        "key": "AGE ART|PS11",
+        "url": "https://ageart.ru/catalog/101764_2.jpg",
+        "sha256": "7cbbf4e36b4b006c4493547d7bb10cb80582adf045d425cdd2c8979ce8613536",
+        "page_sha256": "cbdcf4935abdde367f2b338e7fb238dd38f37300df2b8725b5e7858c5ccc4d96",
+        "dimensions": [
+          539,
+          1080
+        ],
+        "bytes": 37643,
+        "exif_orientation": 1
+      },
+      {
+        "key": "AGE ART|PS11",
+        "url": "https://ageart.ru/catalog/101764_4.jpg",
+        "sha256": "cf442632ff10e0530a8d9473688d3853f87eeb7f4a959d8a8b2996d6f6089c1e",
+        "page_sha256": "cbdcf4935abdde367f2b338e7fb238dd38f37300df2b8725b5e7858c5ccc4d96",
+        "dimensions": [
+          539,
+          1080
+        ],
+        "bytes": 34618,
+        "exif_orientation": 1
+      }
+    ],
+    "previous_rejected_sources": [
+      "https://ageart.ru/catalog/101764_10.jpg",
+      "https://ageart.ru/catalog/101764_1.jpg",
+      "https://ageart.ru/catalog/101764_3.jpg"
+    ],
+    "cross_sku_rejected": {
+      "source": "https://ageart.ru/catalog/101764_3.jpg",
+      "sha256": "3cd71e847535682c08eca3a377e8fbacb834358b33e81f829e27a359aaa8775d",
+      "other_key": "AGE ART|АА157009DS",
+      "other_source": "https://ageart.ru/catalog/101766_4.jpg"
+    },
+    "article_probe_rejections": {
+      "AA157005DS": [
+        "101740_7.jpg",
+        "101740_8.jpg",
+        "101740_9.jpg",
+        "101740_3.jpg",
+        "101740_4.jpg",
+        "101740_5.jpg",
+        "101740_6.jpg"
+      ],
+      "AA60911P": [
+        "101762_1.jpg"
+      ],
+      "AA120214": [
+        "101763_1.jpg",
+        "101763_2.jpg",
+        "101763_3.jpg",
+        "101763_4.jpg",
+        "101763_6.jpg"
+      ]
+    },
+    "deferred_untouched": [
+      "https://ageart.ru/catalog/101763_5.jpg",
+      "https://ageart.ru/catalog/101764_5.jpg",
+      "https://ageart.ru/catalog/101764_6.jpg",
+      "https://ageart.ru/catalog/101764_7.jpg",
+      "https://ageart.ru/catalog/101764_8.jpg",
+      "https://ageart.ru/catalog/101764_9.jpg"
+    ]
   }
 }

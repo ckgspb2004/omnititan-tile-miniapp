@@ -888,11 +888,22 @@
     },
     "AGE ART|PS11": {
       "status": "gallery_surface_candidate",
-      "path": "assets/tile-surfaces/01cc3b445e078713.jpg",
-      "source_image": "https://ageart.ru/catalog/101764_10.jpg",
+      "path": "assets/tile-surfaces/7cbbf4e36b4b006c.jpg",
+      "source_image": "https://ageart.ru/catalog/101764_2.jpg",
       "product_source": "https://ageart.ru/katalog/ps11",
       "gallery_count": 10,
-      "score": 0
+      "score": 0,
+      "review": "visual-slab-photo",
+      "source_kind": "factory_primary_photo",
+      "sha256": "7cbbf4e36b4b006c4493547d7bb10cb80582adf045d425cdd2c8979ce8613536",
+      "source_sha256": "7cbbf4e36b4b006c4493547d7bb10cb80582adf045d425cdd2c8979ce8613536",
+      "source_dimensions": [
+        539,
+        1080
+      ],
+      "face_count_verified": 2,
+      "rights": "approved-project-scope",
+      "review_note": "Exact AGE ART PS11 H1/1200×600 and observed own li[data-src] gallery. Two complete pale white mineral-pattern JPEGs directly visually reviewed with distinct vein groups. Native D4 pair broad luma .30342/highpass .14412 and refined luma .35806/highpass .02832 (792 shifts, min35% overlap). Raw 539×1080 EXIF1, aspect deviation one pixel; no source crop/resize/color correction. Third PS11 candidate was exact raw duplicate across a distinct SKU and excluded. Finish not verified."
     },
     "AGE ART|Palissandro Bronze AA120702P": {
       "status": "gallery_surface_candidate",
