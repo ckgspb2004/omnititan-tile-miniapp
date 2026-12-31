@@ -1,0 +1,48 @@
+name: Independent buyer revisit room regression
+on:
+  push:
+    branches: [maria-buyer-revisit-qa-20261231]
+    paths: ['.github/workflows/maria-buyer-revisit-qa.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact independent candidate and unchanged Telegram/voice pins
+        run: |
+          set -euo pipefail
+          test "$(git hash-object maria.js)" = 746beaeaba60c92ea70a1e9bfddd016b023087cd
+          test "$(git hash-object maria.html)" = e8f9c3de6dbe61eb8dcf5bfdd6078ad6112461d5
+          test "$(git hash-object index.html)" = 757cc5e7138c59004118314950b13b2fe81ae575
+          test "$(git hash-object maria-showroom-entry.js)" = 23d2f8d5b2a0541be0d3c6c468a33c08fa78d0dc
+          test "$(git hash-object assets/telegram-shell.js)" = c9b2398cbac7766b6005f04ae3ac416a14d63b39
+          test "$(git hash-object assets/maria-live/live.js)" = f54bb8dbb2a65aca1fc4659eaa14a90167543a0f
+          test "$(git hash-object assets/maria-voice/maria-pico-server.mjs)" = 9dc0fe443a638c10b102ab64ba05e68e63a16488
+          node --check maria.js
+          node --check maria-showroom-entry.js
+          node --check qa/buyer-revisit/test.cjs
+      - name: Existing standard public browser
+        run: |
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Actual strict revisit and fresh room through local UI
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-buyer-revisit-http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          timeout 100s node qa/buyer-revisit/test.cjs
