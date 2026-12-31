@@ -121,3 +121,20 @@
  .assistant-head.maria-mobile-fullheight #portraitStage,.assistant-head.maria-mobile-fullheight #portraitStage.show-full{grid-column:1/-1!important;grid-row:2!important;justify-self:center;width:min(100%,380px)!important;height:clamp(280px,62dvh,450px)!important;min-height:0!important;max-height:none!important}
  .assistant-head.maria-mobile-fullheight #portraitStage.show-full #mariaPortrait,.assistant-head.maria-mobile-fullheight #portraitStage.show-full #mariaLiveCanvas,.assistant-head.maria-mobile-fullheight #portraitStage.show-full #mariaBodyCanvas{object-fit:contain!important}
 }
+
+/* Put the task, not the optional avatar, at the beginning of mobile consultation. */
+.buyer-room-guide{font-size:12px;line-height:1.3;color:#d3e7f5}
+@media(max-width:790px){
+ .work-layout #buyerSteps{order:-2!important;margin:0!important;min-width:0;gap:4px!important;padding:8px!important}
+ .work-layout .assistant-head{order:-1!important;min-height:0!important}
+ #buyerStepLabel{font-size:16px;line-height:1.18}
+ .buyer-room-options{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important}
+ .buyer-room-options button{min-width:0;min-height:44px;padding:6px 3px!important;font-size:13px!important;line-height:1.1;overflow-wrap:normal;white-space:normal}
+ #buyerCurrentChoice{line-height:1.2}
+ #mariaMobileRoomReturn{width:100%;min-height:44px;background:#087fc3;color:white;border:1px solid #80c4f0;border-radius:8px;font-size:13px;font-weight:700;padding:6px}
+ .assistant-head.maria-mobile-fullheight #portraitStage,.assistant-head.maria-mobile-fullheight #portraitStage.show-full{height:min(390px,52dvh)!important;min-height:180px!important;max-height:52dvh!important}
+ body.embedded-maria .mast{display:none!important}
+ body.embedded-maria .shell{padding-top:7px!important;padding-bottom:24px!important}
+ body.embedded-maria{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
+}
+@media(max-width:350px){.buyer-room-guide{font-size:11px}.buyer-room-options button{font-size:12px!important}}
