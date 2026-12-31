@@ -159,7 +159,8 @@
     "AXIMA|Brisbane серый",
     "AXIMA|Bergen светло-бежевый",
     "AXIMA|Geneva бежевая",
-    "AXIMA|Geneva светло-серая"
+    "AXIMA|Geneva светло-серая",
+    "AXIMA|Bergen светло-кофейный"
   ],
   "rejected": [
     "AGE ART Slim|Alabastri Light rey PR21",
@@ -241,7 +242,8 @@
     "AXIMA|Brisbane серый",
     "AXIMA|Bergen светло-бежевый",
     "AXIMA|Geneva бежевая",
-    "AXIMA|Geneva светло-серая"
+    "AXIMA|Geneva светло-серая",
+    "AXIMA|Bergen светло-кофейный"
   ],
   "r7_revision": {
     "date": "2026-12-30",
@@ -291,10 +293,17 @@
     "new_exact_photos": [
       "AXIMA|Bergen светло-бежевый",
       "AXIMA|Geneva бежевая",
-      "AXIMA|Geneva светло-серая"
+      "AXIMA|Geneva светло-серая",
+      "AXIMA|Bergen светло-кофейный"
     ],
-    "source_review": "Exact first-party product page/gallery linkage verified by native 52922549504 and original JPG byte/hash/dimensions inspected in native image QA 52935420636. Three raw distinct full-flat primary faces, 6:1, no color or dimension processing. Previous rejected 101700_1 remains rejected and not reused. No multiface count increase.",
-    "previous_rejected_source": "https://ageart.ru/catalog/101700_1.jpg",
-    "source_run": 52935420636
+    "source_review": "Exact four first-party product page/gallery links verified by native 52922549504; original JPG byte/hash/dimensions inspected in native 52935420636 and coffee compact QA 52936071595. Four raw distinct full-flat primary faces, 6:1, no color or dimension processing. Earlier rejected 101700_1 and 101699_2 not reused. No multiface count increase.",
+    "previous_rejected_sources": [
+      "https://ageart.ru/catalog/101700_1.jpg",
+      "https://ageart.ru/catalog/101699_2.jpg"
+    ],
+    "source_runs": [
+      52935420636,
+      52936071595
+    ]
   }
 }
