@@ -1,0 +1,51 @@
+name: Pico optional duration combined synthetic source clock regression
+on:
+  push:
+    branches: [maria-pico-duration-post-buyer-qa-20261231]
+    paths: ['.github/workflows/maria-pico-duration-post-buyer-qa.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact rebased runtime, old identity assets and Telegram shell pins
+        run: |
+          set -euo pipefail
+          test "$(git hash-object assets/maria-live/live.js)" = 23d9fc4ba6c653b19c8a145c57e5baf30e5b4246
+          test "$(git hash-object assets/maria-voice/maria-pico-server.mjs)" = ca302709452bd5b5e64d4d29748b4ee46c86ab55
+          test "$(git hash-object maria.js)" = db14e72adba4a8b82d59f05b0a000e6f1119f14a
+          test "$(git hash-object maria.html)" = ff3d0fc470b98ea6d905e719b14933134d1cded0
+          test "$(git hash-object index.html)" = cffd4219f81d654390565c4cebbe7d5f6b309ac5
+          test "$(git hash-object maria-showroom-entry.js)" = 79cfda0bd4bd118c69104de7aaa582ae8b78df2d
+          test "$(git hash-object assets/telegram-shell.js)" = c9b2398cbac7766b6005f04ae3ac416a14d63b39
+          test "$(git hash-object assets/maria-live/rig.json)" = 26624d8d1ef02188de99ab53079914bbd62702fa
+          node --check maria.js
+          node --check maria-showroom-entry.js
+          node --check assets/maria-live/live.js
+          node --check assets/maria-voice/maria-pico-server.mjs
+          node --check qa/pico-post-buyer/test.cjs
+      - name: Existing standard public hosted browser, no model or audio download
+        run: |
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Actual nested app and source clock with deterministic generated PCM
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/pico-post-buyer-http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          timeout 160s node qa/pico-post-buyer/test.cjs
