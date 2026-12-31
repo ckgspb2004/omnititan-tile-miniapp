@@ -1,0 +1,83 @@
+name: Ten source-audited product characteristics QA
+on:
+  push:
+    branches: [catalog-verified-ten-characteristics-20261231]
+    paths: [.github/workflows/catalog-verified-ten-characteristics-qa.yml]
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-qa-server.log 2>&1 &
+      - name: Exact source-backed characteristics and conflict behavior
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict'),fs=require('fs'),cp=require('child_process'),{chromium,webkit}=require('playwright');
+          const expected=[{"brand":"AXIMA","name":"Amsterdam коричневый","format":"1200 × 600 мм","url":"https://ageart.ru/katalog/amsterdam-korichnevyy","sha":"82bf59100559684234ad117d22d5650b430c1e50164564a88e1251843dc8a54a","surface":"матовая","thickness":10},{"brand":"AXIMA","name":"Delhi бежевый","format":"1200 × 600 мм","url":"https://ageart.ru/katalog/delhi-bezhevyy","sha":"b06d6735169ab052405933c004f1c39c62d4c80f60a3cd1a176a5166940a5038","surface":null,"thickness":10},{"brand":"AXIMA","name":"Bergen светло-кофейный","format":"200 × 1200 мм","url":"https://ageart.ru/katalog/bergen-svetlo-kofeynyy","sha":"b136a40d43b0bfc90c5b007e1fa3e16781a943ecb81be986a6169d7017cc7d18","surface":"матовая","thickness":10},{"brand":"AXIMA","name":"Bergen светло-бежевый","format":"200 × 1200 мм","url":"https://ageart.ru/katalog/amsterdam-svetlo-bezhevyy-1710921538-1710921538","sha":"8fde79d07c415b6c5fa4c91cc4201d8a59aeea3bb159eda5e62b23d851543b56","surface":"матовая","thickness":10},{"brand":"AXIMA","name":"Geneva бежевая","format":"200 × 1200 мм","url":"https://ageart.ru/katalog/geneva-bezhevaya","sha":"ebc33d0f7f8dfccd84a592b4b7c9956235af78dae667a0caa47c06cdd2d37cc9","surface":"матовая","thickness":10},{"brand":"AXIMA","name":"Geneva светло-серая","format":"200 × 1200 мм","url":"https://ageart.ru/katalog/geneva-svetlo-seraya","sha":"3c55c6bd4d31e5d41701b53044f48bc9c65d58f249528a85fe7cebe404f3106f","surface":"матовая","thickness":10},{"brand":"AGE ART","name":"Planks Grigio AA21202W","format":"1200 × 200 мм","url":"https://ageart.ru/katalog/planks-grigio-aa21202w","sha":"bcb51243e5fc5b1bb5ebac70390399adfa7f7b54ab641aa326e9277e23f892de","surface":null,"thickness":11},{"brand":"AGE ART","name":"Azul Fantastico АА120913Р","format":"1200 × 600 мм","url":"https://ageart.ru/katalog/azul-fantastico","sha":"27e9fe9f29997c46bfc85bd9c0988b148edadbd1a719a22dbf99538aa1595e74","surface":"полированная","thickness":11},{"brand":"AGE ART","name":"Travertino Ivory AA120102T","format":"1200 × 600 мм","url":"https://ageart.ru/katalog/travertino-ivory-aa120102t","sha":"71269c0747f9761dd5bc364298d4eefa2e55d43216f149ce302e156c06cc036b","surface":"матовая","thickness":9},{"brand":"AGE ART","name":"Statuario Plus AA120903P","format":"1200 × 600 мм","url":"https://ageart.ru/katalog/statuario-aa120903p","sha":"1654adc21cb66f01d23d78f2077c7fc4c496c0639e2a67526d3728e16e787b60","surface":"полированная","thickness":9}];
+          (async()=>{
+            const all=[];let changed=0;
+            for(const path of ['data/official-axima-catalog.json','data/official-china-catalog.json']){
+              const prev=JSON.parse(cp.execFileSync('git',['show','e901db46de63983d6bcd20e001a45dc4092fa1fc:'+path],{encoding:'utf8'})),now=JSON.parse(fs.readFileSync(path,'utf8'));
+              assert.equal(prev.products.length,now.products.length);
+              for(let i=0;i<now.products.length;i++){
+                const p=now.products[i],old=prev.products[i],r=expected.find(x=>x.brand===p.brand&&x.name===p.name);
+                if(!r){assert.deepEqual(p,old);continue}
+                changed++;const allowed=['surface','surface_source','thickness_mm','thickness_source','thickness_conflict','characteristic_evidence'];
+                for(const k of new Set([...Object.keys(p),...Object.keys(old)]))if(!allowed.includes(k))assert.deepEqual(p[k],old[k],p.name+' '+k);
+                assert.equal(p.characteristic_evidence.page_sha256,r.sha);assert.equal(p.characteristic_evidence.source_url,r.url);
+                assert.equal(p.surface,r.surface);assert.equal(p.characteristic_evidence.fields.thickness_mm.value,r.thickness);
+                if(p.name==='Delhi бежевый'){assert.equal(p.thickness_mm,null);assert.equal(p.thickness_conflict.manufacturer_mm,11);assert.equal(p.thickness_conflict.supplier_mm,10);assert.match(p.thickness_conflict.manufacturer_source,/заводской прайс/)}
+                else assert.equal(p.thickness_mm,r.thickness);
+              }
+              all.push(...now.products);
+            }
+            assert.equal(changed,10);assert.equal(all.length,193);
+            const mobile=process.env.ENGINE==='webkit',browser=await (mobile?webkit:chromium).launch({headless:true});
+            try{
+              const page=await browser.newPage(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true}:{viewport:{width:1340,height:940}});
+              await page.route('**/api/maria/speech',r=>r.fulfill({status:503,body:'{"error":"QA only"}'}));
+              const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+              await page.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===187,{timeout:20000});
+              assert.deepEqual(await page.evaluate(()=>{const s=window.mariaApp.state;return [s.products.filter(p=>p.surface).length,s.products.filter(p=>p.surface_photo).length]}),[12,155]);
+              const ask=async(q)=>{await page.evaluate(q=>window.mariaApp.handleQuestion(q),q);return page.evaluate(()=>window.mariaApp.state.lastReply)};
+              for(const r of expected){
+                const p=await page.evaluate(r=>window.mariaApp.state.products.find(p=>p.brand===r.brand&&p.name===r.name),r);assert.equal(p.surface,r.surface);
+                let reply=await ask('Какая поверхность у '+r.name+'?');assert.ok(reply.includes(r.name),reply);
+                if(r.surface)assert.ok(reply.includes(r.surface),reply);else assert.match(reply,/тип поверхности не подтверждён/);
+                reply=await ask('Какая толщина у '+r.name+'?');
+                if(r.name==='Delhi бежевый'){assert.match(reply,/10 мм по карточке поставщика, 11 мм по заводскому прайсу/);assert.match(reply,/партию|партии/)}
+                else assert.ok(reply.includes(r.name)&&reply.includes(r.thickness+' мм'),reply);
+              }
+              for(const [name,surface] of [['Barcelona кофейная','матовая'],['Pure Baby Cream matt C2','матовая'],['Carrara AA60902P','полированная'],['Brisbane серый','матовая']]){
+                const reply=await ask('Какая поверхность у '+name+'?');assert.ok(reply.includes(name)&&reply.includes(surface),reply);
+              }
+              assert.equal(await page.evaluate(()=>window.mariaApp.state.selected.floor===null&&window.mariaApp.state.selected.wall===null),true);
+              await page.goto('http://127.0.0.1:8765/?guide=off',{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'),{timeout:20000});
+              for(const [name,checks] of [['Delhi бежевый',[/Поверхность: уточняется/,/10 мм по карточке поставщика \/ 11 мм по заводскому прайсу/]],['Planks Grigio AA21202W',[/Поверхность: уточняется/,/Толщина: 11 мм/]],['Travertino Ivory AA120102T',[/Поверхность: матовая/,/Толщина: 9 мм/]]]){
+                await page.locator('#catalogueSearch').fill(name);await page.locator('#products .product').first().click();await page.waitForFunction(()=>document.querySelector('#tileDetail')?.open);
+                const t=await page.locator('#tileDetailNote').innerText();for(const re of checks)assert.match(t,re);
+                await page.locator('#closeTileDetail').click();
+              }
+              assert.equal(errors.length,0,errors.join(' | '));
+              console.log('TEN_SOURCE_AUDITED_CHARACTERISTICS_12_FINISH_DELHI_CONFLICT_PASS '+process.env.ENGINE);
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
