@@ -1027,7 +1027,7 @@ function buyerOfferReason(p,surface){
 }
 function buyerPhotoCandidates(surface,blocked=new Set(),limit=1,includePreviouslySeen=false){
  const pref=dlg.preferences[surface]||{},excluded=includePreviouslySeen?new Set(blocked):priorOffers(surface,blocked);
- const pool=eligibleProducts(pref,excluded).filter(p=>p.surface_photo&&!p.surface_photo_approximate&&parseFormat(p));
+ const pool=filterBudgetPool(eligibleProducts(pref,excluded),surface).filter(p=>p.surface_photo&&!p.surface_photo_approximate&&parseFormat(p));
  const rank=p=>{
   const n=norm(p.name),f=finishEvidence(p),fmt=parseFormat(p);
   const beige=toneRules[0][2].test(n),grey=toneRules[1][2].test(n),white=toneRules[2][2].test(n),light=toneRules[4][2].test(n);
@@ -1133,7 +1133,7 @@ function guidedMaterialFollowup(q,raw,surface,pref,savedNext,price,quantity,rela
  const shown=[...(currentPlan?.items||[]),...(currentPlan?.retained||[])].map(x=>x.product);
  const excluded=priorOffers(target,new Set([...shown,state.selected.floor,state.selected.wall].filter(Boolean).map(productKey)));
  if(skip)for(const x of currentPlan?.items||[])if(x.surface===target)offerSkipped[offerBucket(target)].add(productKey(x.product));
- const pool=eligibleProducts(next,excluded).filter(p=>p.surface_photo&&!p.surface_photo_approximate&&parseFormat(p));
+ const pool=filterBudgetPool(eligibleProducts(next,excluded),target).filter(p=>p.surface_photo&&!p.surface_photo_approximate&&parseFormat(p));
  const items=variedProducts(pool,target,5);
  const where=target==="floor"?"для пола":"для стен";
  const label=preferenceLabel(next),intro="Хорошо, посмотрим другие варианты "+where+(label?" ("+label+")":"")+". "+(isRelative?"Светлоту или темноту ориентировочно беру из названия; сравним реальные фото. ":"")+(state.selected[target==="floor"?"wall":"floor"]?"Другую поверхность оставляю как выбрали. ":"");
@@ -1184,7 +1184,7 @@ function consultationAnswer(q,raw,surface,target){
   const current=pref||{},sameSurface=last?.surface===t;
   if(sameSurface)for(const p of last?.products||[])offerSkipped[offerBucket(t)].add(productKey(p));
   // Prefer different collection families while keeping explicit user constraints.
-  const pool=eligibleProducts(current,shown);
+  const pool=filterBudgetPool(eligibleProducts(current,shown),t);
   const families=new Set(sameSurface?(last?.products||[]).map(collectionFamily):[]);
   const newFamilies=pool.filter(p=>!families.has(collectionFamily(p)));
   const items=variedProducts(newFamilies.length?newFamilies:pool,t,dlg.starterOffer?3:5);
