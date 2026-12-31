@@ -28,6 +28,39 @@ def text_from_meta(source):
             if attrs.get("content"):meta.append(attrs["content"].strip())
     return next((x for x in meta if len(x)>=35 and len(x)<=650),"")
 
+# The supplier repeats all finish choices in navigation. Only accept a
+# single exact product identity and a finish located in its characteristic row.
+RE_H1=re.compile(r"<h1\b[^>]*>(.*?)</h1\s*>",re.I|re.S)
+SURFACE_VALUES={
+    "матовая":"матовая","матовый":"матовая","полированная":"полированная",
+    "полированная (глянцевая)":"полированная","глянцевая":"глянцевая",
+    "глянец":"глянцевая","лаппатированная":"лаппатированная",
+    "структурированная":"структурированная","сатинированная":"сатинированная",
+    "рельефная":"рельефная","рифленная":"рифленная","противоскользящая":"противоскользящая",
+}
+def visible_text(value):
+    return re.sub(r"\s+"," ",html.unescape(re.sub(r"<[^>]+>"," ",value))).strip()
+
+def verified_product_surface(page,label):
+    heads=list(RE_H1.finditer(page))
+    if len(heads)!=1 or not label:
+        return None
+    head=heads[0]
+    name=visible_text(label).casefold()
+    title=visible_text(head.group(1)).casefold()
+    if not re.search(r"(?<![\w-])"+re.escape(name)+r"(?![\w-])",title):
+        return None
+    tail=visible_text(page[head.end():])
+    # Bounded characteristics block, exact characteristic row with next
+    # supplier field marker. Reject ambiguity rather than pick first.
+    alternatives="|".join(re.escape(v) for v in sorted(SURFACE_VALUES,key=len,reverse=True))
+    pattern=r"\bХарактеристики\b(?:(?!\bХарактеристики\b).){0,2500}?\bПоверхность\s*:?\s*("+alternatives+r")\s*(?=Форма\b|Цвет\b|Кол-во\b|Толщина\b|Формат\b)"
+    matches=list(re.finditer(pattern,tail,re.I))
+    if len(matches)!=1:
+        return None
+    return SURFACE_VALUES.get(matches[0].group(1).casefold())
+
+
 def fetch_one(item):
     url=item.get("source","")
     host=urllib.parse.urlparse(url).hostname
@@ -61,14 +94,14 @@ def fetch_one(item):
         if pack:
             val=int(pack.group(1))
             if 1<=val<=40:result["pack_pieces"]=val
+        surface=verified_product_surface(page,label)
+        if surface:result["surface"]=surface
         for key,label,pattern in (
-            ("surface","Поверхность",r"(матовая|полированная|глянцевая|лаппатированная|структурированная|сатинированная)"),
             ("thickness_mm","Толщина, мм",r"(\d{1,2}(?:[.,]\d{1,2})?)"),
         ):
             found=re.search(re.escape(label)+r"\s*:?\s*"+pattern,plain,re.I)
             if found:
-                if key=="surface":result[key]=found.group(1).lower()
-                elif key=="thickness_mm":
+                if key=="thickness_mm":
                     value=float(found.group(1).replace(",","."))
                     if 3<=value<=30:result[key]=value
         return result or None
