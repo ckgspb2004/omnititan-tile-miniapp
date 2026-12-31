@@ -32,7 +32,9 @@
   box.hidden=false;
   let session=null,lastReceipt=null,version=0,busy=false;
   function paint(){
-   send.disabled=busy||!consent.checked;check.disabled=busy||!lastReceipt;check.hidden=!lastReceipt
+   send.disabled=busy||!consent.checked;check.disabled=busy||!lastReceipt;check.hidden=!lastReceipt;
+   // Existing preview-tools button display rules must not override hidden state.
+   if(lastReceipt)check.style.removeProperty("display");else check.style.setProperty("display","none","important")
   }
   function reset(){
    version++;consent.checked=false;lastReceipt=null;status.textContent="Запрос ещё не передан. Передача только после вашего согласия.";paint()
