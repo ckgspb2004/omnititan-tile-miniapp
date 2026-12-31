@@ -1,0 +1,71 @@
+name: Priority catalog read-only audit contract
+on:
+  push:
+    branches: [catalog-priority-readonly-audit-20261231]
+    paths: [.github/workflows/catalog-priority-readonly-contract.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -B scripts/audit_priority_finish_readonly.py > /tmp/plan.json
+          python3 -B - <<'PY'
+          import hashlib,json,pathlib,sys,urllib.error
+          from unittest.mock import patch
+          sys.path.insert(0,"scripts")
+          import audit_priority_finish_readonly as a
+          p=json.loads(pathlib.Path("/tmp/plan.json").read_text())
+          assert p["mode"]=="plan_no_network" and p["applied"] is False
+          assert len(p["records"])==10 and all(r["status"]=="not_requested" for r in p["records"])
+          assert len({r["url"] for r in p["records"]})==10 and p["workers"]==2
+          row=a.ROWS[0]
+          nav='<nav>Поверхность Полированная (глянцевая) Матовая</nav>'
+          head='<h1>Керамогранит Axima Amsterdam коричневый 1200x600 мм</h1>'
+          fields='<h2>Характеристики</h2>Поверхность <a>Матовый</a> Форма Прямоугольная Цвет Коричневый Толщина, мм 11 Формат, мм 1200x600'
+          source=nav+head+fields
+          out=a.scoped_fields(source,row)
+          assert out["status"]=="both_verified" and out["fields"]["surface"]["value"]=="матовая" and out["fields"]["thickness_mm"]["value"]==11
+          assert a.scoped_fields(nav+head,row)["status"]=="characteristics_unconfirmed"
+          assert a.scoped_fields(source.replace('Amsterdam коричневый','Amsterdam бежевый'),row)["status"]=="identity_unconfirmed"
+          assert a.scoped_fields(source.replace('1200x600','600x600'),row)["status"]=="identity_unconfirmed"
+          assert a.scoped_fields(source.replace('Axima','Other'),row)["status"]=="identity_unconfirmed"
+          assert a.scoped_fields(nav+head+fields+fields,row)["status"]=="characteristics_unconfirmed"
+          assert a.scoped_fields(source.replace('Матовый','Матовый Полированный'),row)["status"]=="partial_verified"
+          assert a.scoped_fields(source.replace('11 Формат','300 Формат'),row)["status"]=="partial_verified"
+          assert a.scoped_fields(nav+head+'<script>'+fields+'</script>',row)["status"]=="characteristics_unconfirmed"
+          class Response:
+              status=200
+              def __init__(self,data,content_type="text/html",declared=None):
+                  self.data=data;self.pos=0;self.headers={"Content-Type":content_type}
+                  if declared is not None:self.headers["Content-Length"]=str(declared)
+              def geturl(self):return row["url"]
+              def __enter__(self):return self
+              def __exit__(self,*_):pass
+              def read(self,n):
+                  r=self.data[self.pos:self.pos+n];self.pos+=len(r);return r
+          class Op:
+              def __init__(self,response):self.response=response
+              def open(self,*_,**__):return self.response
+          raw=source.encode()
+          with patch.object(a.urllib.request,"build_opener",return_value=Op(Response(raw))):
+              o=a.get(row);assert o["status"]=="both_verified" and o["sha256"]==hashlib.sha256(raw).hexdigest()
+          with patch.object(a.urllib.request,"build_opener",return_value=Op(Response(b"x"*(a.MAX_BYTES+1)))):
+              assert a.get(row)["status"]=="unconfirmed"
+          with patch.object(a.urllib.request,"build_opener",return_value=Op(Response(raw,declared=a.MAX_BYTES+1))):
+              assert a.get(row)["status"]=="unconfirmed"
+          with patch.object(a.urllib.request,"build_opener",return_value=Op(Response(raw,"application/json"))):
+              assert a.get(row)["status"]=="unconfirmed"
+          redirect=a.NoRedirect();assert redirect.redirect_request(None,None,302,"",{},"https://other.invalid") is None
+          wf=pathlib.Path(".github/workflows/catalog-metadata.yml").read_text()
+          assert "workflow_dispatch:" in wf and "push:" not in wf and "contents: read" in wf and "persist-credentials: false" in wf
+          assert all(x not in wf for x in ["git push","git commit","git rebase","enrich_catalog_metadata.py"])
+          assert "REVIEW_REQUIRED_NO_CATALOG_WRITE" in wf and "actions/upload-artifact@v4" in wf
+          print("PRIORITY_READONLY_10_URLS_PLAN_SCOPE_IDENTITY_CAP_REDIRECT_GUARD_PASS")
+          PY
+          git diff --exit-code -- data/
