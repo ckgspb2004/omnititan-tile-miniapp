@@ -530,11 +530,22 @@
     },
     "AGE ART|AA120872MC": {
       "status": "gallery_surface_candidate",
-      "path": "assets/tile-surfaces/a78f464180ed86b6.jpg",
-      "source_image": "https://ageart.ru/catalog/101756_7.jpeg",
-      "product_source": "https://ageart.ru/katalog/aa120872mc",
       "gallery_count": 7,
-      "score": 1.098
+      "path": "assets/tile-surfaces/1f69133fc0d7dbc0.jpg",
+      "source_image": "https://ageart.ru/catalog/101756_2.jpg",
+      "product_source": "https://ageart.ru/katalog/aa120872mc",
+      "review": "visual-slab-photo",
+      "score": 0,
+      "source_kind": "factory_primary_photo",
+      "sha256": "1f69133fc0d7dbc098adcfcc7e55072c37895ce866f5ea461f646126b7688bff",
+      "source_sha256": "1f69133fc0d7dbc098adcfcc7e55072c37895ce866f5ea461f646126b7688bff",
+      "source_dimensions": [
+        429,
+        859
+      ],
+      "face_count_verified": 1,
+      "rights": "approved-project-scope",
+      "review_note": "Exact supplier H1/brand and 1200×600 with own li[data-src] gallery (native 52938343338, SHA 78c403905092747e56b08cd52caa802ce1892c6c7dac1b3290de61516ff25bd9); visual raw proof 52939218599. Full flat slab retained as original JPEG 429×859, EXIF 1, no crop or color processing. Old _7 rejected; other acquired images wrong aspect. Finish not independently verified. No additional factory face claim."
     },
     "AGE ART|AA157001DS": {
       "status": "gallery_surface_candidate",
@@ -828,11 +839,22 @@
     },
     "AGE ART|Nero Marquina marble AA120706P": {
       "status": "gallery_surface_candidate",
-      "path": "assets/tile-surfaces/198010d8955fab8f.jpg",
-      "source_image": "https://ageart.ru/catalog/101366_7.jpg",
-      "product_source": "https://ageart.ru/katalog/nero-marquina-marble-aa120707p",
       "gallery_count": 7,
-      "score": 0.205
+      "path": "assets/tile-surfaces/7f25742fc8ef90ba.jpg",
+      "source_image": "https://ageart.ru/catalog/101366_3.jpg",
+      "product_source": "https://ageart.ru/katalog/nero-marquina-marble-aa120707p",
+      "review": "visual-slab-photo",
+      "score": 0,
+      "source_kind": "factory_primary_photo",
+      "sha256": "7f25742fc8ef90ba0116e8ea1fd3c718936d8df450d1120e9b7d7d09defd8ab5",
+      "source_sha256": "7f25742fc8ef90ba0116e8ea1fd3c718936d8df450d1120e9b7d7d09defd8ab5",
+      "source_dimensions": [
+        1000,
+        2000
+      ],
+      "face_count_verified": 1,
+      "rights": "approved-project-scope",
+      "review_note": "Exact supplier H1/brand and 1200×600 with own li[data-src] gallery (native 52938343338, SHA 1834c71045c04b1cb49679784c96b8aee04207295ce830ac2e6a9340c7699792); visual raw proof 52938890917. Full flat slab retained as original JPEG 1000×2000, EXIF absent, no crop or color processing. Legacy slug AA120707P is not the SKU; actual supplier H1 AA120706P verified. Old _7 rejected, other acquired images wrong aspect; finish not independently verified. No additional factory face claim."
     },
     "AGE ART|PC60001 + PC60885 лепесток": {
       "status": "gallery_surface_candidate",
@@ -1019,11 +1041,22 @@
     },
     "AXIMA|Amsterdam коричневый": {
       "status": "gallery_surface_candidate",
-      "path": "assets/tile-surfaces/cebecdc4735019a3.jpg",
-      "source_image": "https://ageart.ru/catalog/101694_8.jpg",
-      "product_source": "https://ageart.ru/katalog/amsterdam-korichnevyy",
       "gallery_count": 9,
-      "score": 1.824
+      "path": "assets/tile-surfaces/63838c4fe0c3859b.jpg",
+      "source_image": "https://ageart.ru/catalog/101694_4.jpg",
+      "product_source": "https://ageart.ru/katalog/amsterdam-korichnevyy",
+      "review": "visual-slab-photo",
+      "score": 0,
+      "source_kind": "factory_primary_photo",
+      "sha256": "63838c4fe0c3859be1505681c4367a1fd5aa453c9ef7dedffaa795c482f166d9",
+      "source_sha256": "63838c4fe0c3859be1505681c4367a1fd5aa453c9ef7dedffaa795c482f166d9",
+      "source_dimensions": [
+        1181,
+        591
+      ],
+      "face_count_verified": 1,
+      "rights": "approved-project-scope",
+      "review_note": "Exact supplier H1/brand and 1200×600 with own li[data-src] gallery (native 52938343338, SHA b3a01367ca63a52395406079afefe2aa3a2cda920b9fa19de36a0dde494218cc); visual raw proof 52938763571. Full flat slab retained as original JPEG 1181×591, EXIF 1, no crop or color processing. Old _8 rejected; _7 interior not accepted. Matte 10mm remains separately verified in product characteristics; exact 1200×600, not the distinct upper-case 200×1200 product. No additional factory face claim."
     },
     "AXIMA|Amsterdam кофейный": {
       "status": "gallery_surface_candidate",
