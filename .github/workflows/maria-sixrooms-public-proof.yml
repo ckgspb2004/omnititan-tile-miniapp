@@ -1,0 +1,16 @@
+name: Maria six rooms exact public proof
+on:
+  push:
+    branches: [maria-sixrooms-public-proof-20261231]
+permissions:
+  contents: read
+jobs:
+  public-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify published bytes
+        run: |
+          node <<'NODE'
+          const crypto=require('node:crypto'); const expected={"maria.js":"60955ae67cee604d1b9b1e99a5d866ab79f173c1","maria.html":"9b361c5343a8ba381900a6ecbb6464cd7898bdd4","index.html":"51ec3333987db033f096c17d539a6c154f97a2fe","maria-buyer-mobile.js":"fa8d2de94a1c5e4db7861762d51ccdcf66eb0b16","maria-showroom-entry.js":"05fe7312e50f0721d653da2f8c4d29e39c959105","maria-buyer-mobile.css":"b76daab309e8f44859a118e940cce1ce15efda9d","room-renderer.js":"9a3c6b34a3a50c383c90a47366cbd3d6a20d20a3","assets/demo-bedroom.webp":"06c83a56905570d85655df947e40a70bbcfd2c88","assets/demo-nursery.webp":"37c42a64723fc547128e342921e5196fec96f8aa","assets/demo-kitchen.webp":"ac42f64a477d5a0f51fda66144bc0e5f61b9d4df","assets/demo-hallway.webp":"e030673b37641f14295666517836069c651c2abb"}; (async()=>{ for(const [p,sha] of Object.entries(expected)){const qs=p==='index.html'?'20261219-10':'20261231-sixrooms-r1'; const r=await fetch('https://ckgspb2004.github.io/omnititan-tile-miniapp/'+p+'?v='+qs,{redirect:'error'}); if(!r.ok) throw Error(p+' HTTP '+r.status); const b=Buffer.from(await r.arrayBuffer());const got=crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex'); if(got!==sha) throw Error(p+' mismatch '+got); console.log(p,got,b.length);} console.log('SIX_ROOMS_PUBLIC_11_OF_11_EXACT'); })().catch(e=>{console.error(e);process.exit(1)})
+          NODE
