@@ -1,0 +1,99 @@
+name: Exact Brisbane factory texture browser QA
+on:
+  push:
+    branches: ['brisbane-factory-photo-r22-qa-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps "$QA_ENGINE"
+      - name: Source integrity and actual mobile floor wall calculation
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/omnititan-r22-http.log 2>&1 &
+          node <<'JS'
+          const fs=require('fs'),crypto=require('crypto');
+          const {chromium,webkit}=require('playwright');
+          const assert=(v,m)=>{if(!v)throw Error(m)};
+          const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+          (async()=>{
+            const key='AXIMA|Brisbane серый',asset='assets/tile-surfaces/f60374114ef6d46e.jpg';
+            const digest='f60374114ef6d46ee2f5c413977e9abda4ee8007890efa6d385bac447c575ed8';
+            assert(sha(fs.readFileSync(asset))===digest,'raw JPEG differs');
+            const a=JSON.parse(fs.readFileSync('data/official-axima-catalog.json')).products;
+            const c=JSON.parse(fs.readFileSync('data/official-china-catalog.json')).products;
+            const g=JSON.parse(fs.readFileSync('data/tile-surface-gallery.json')).products;
+            const rev=JSON.parse(fs.readFileSync('data/tile-gallery-reviewed.json'));
+            const pr=a.find(p=>p.name==='Brisbane серый'),de=a.find(p=>p.name==='Delhi бежевый');
+            assert(a.length===84&&a.length+c.length===193,'catalog count');
+            assert(pr.thickness_mm===11&&pr.surface==='матовая'&&pr.format==='1200 × 600 мм'&&de.thickness_mm===11,'metadata');
+            assert(g[key].path===asset&&g[key].sha256===digest&&g[key].face_count_verified===1&&g[key].manufacturer_face_count===6,'exact source claim');
+            assert(rev.approved.length===155&&rev.approved.includes(key)&&!rev.rejected.includes(key),'approved count');
+            const engine=process.env.QA_ENGINE;
+            const browser=await ({chromium,webkit}[engine]).launch({headless:true});
+            const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+            const errors=[],images=[];
+            page.on('pageerror', e=>errors.push(e.message));
+            page.on('response', r=>{if(r.url().includes(asset))images.push(r.status())});
+            await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8765/')?r.continue():r.abort());
+            await page.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'domcontentloaded'});
+            await page.locator('#catalogCountTop').filter({hasText:'187 товаров · 6 коллекций BOBO'}).waitFor({state:'attached',timeout:30000});
+            await page.locator('button[data-target="catalogSection"]').click();
+            await page.locator('#chooseFloor').click();
+            await page.locator('#catalogSearch').fill('Brisbane серый');
+            const item=page.locator('#products .tile-card').filter({hasText:'Brisbane серый'});
+            await item.waitFor({state:'visible'});
+            assert(await item.count()===1,'unique Brisbane');
+            await page.waitForFunction((asset)=>{const i=document.querySelector('#products .tile-card img');return i&&i.src.endsWith(asset)&&i.complete&&i.naturalWidth===362&&i.naturalHeight===724},asset);
+            assert(await item.locator('.surface-unavailable').count()===0,'wrong unavailable marker');
+            const resp=await page.request.get('http://127.0.0.1:8765/'+asset);
+            assert(resp.ok()&&sha(await resp.body())===digest,'HTTP exact source');
+            await page.locator('button[data-target="roomSection"]').click();
+            await page.locator('#roomPreviewStatus').filter({hasText:'Фото комнаты открыто'}).waitFor({state:'attached',timeout:30000});
+            const before=await page.locator('#roomPreview').evaluate(c=>c.toDataURL());
+            await page.locator('button[data-target="catalogSection"]').click();
+            await item.getByRole('button',{name:'Примерить AXIMA Brisbane серый на пол'}).click();
+            await page.locator('#roomPreviewStatus').filter({hasText:'Примерка готова'}).waitFor({state:'attached',timeout:30000});
+            assert((await page.locator('#roomPreviewStatus').textContent()).includes('Пол: 1 фото фактуры; повтор рисунка'),'one actual face label');
+            assert((await page.locator('#floorChosen').textContent()).includes('Brisbane серый'),'floor choice');
+            const applied=await page.locator('#roomPreview').evaluate(c=>c.toDataURL());
+            assert(applied!==before,'actual rendered floor unchanged');
+            await page.locator('#roomChooseWall').click();
+            await page.locator('#catalogSearch').fill('Bari Белый');
+            const wall=page.locator('#products .tile-card').filter({hasText:'Bari Белый'});
+            await wall.getByRole('button',{name:'Примерить AXIMA Bari Белый на стены'}).click();
+            await page.locator('#roomPreviewStatus').filter({hasText:'Примерка готова'}).waitFor({state:'attached',timeout:30000});
+            assert((await page.locator('#floorChosen').textContent()).includes('Brisbane серый'),'floor lost');
+            assert((await page.locator('#wallChosen').textContent()).includes('Bari Белый'),'wall not applied');
+            assert((await page.locator('#roomPreview').evaluate(c=>c.toDataURL()))!==applied,'wall render unchanged');
+            await page.locator('button[data-target="calcSection"]').click();
+            await page.locator('#length').fill('4');await page.locator('#width').fill('3');
+            await page.locator('#height').fill('2.5');await page.locator('#openings').fill('2');await page.locator('#reserve').fill('10');
+            const f=await page.locator('#floorPieces').textContent(),w=await page.locator('#wallPieces').textContent();
+            assert(f.includes('19 шт.')&&f.includes('10 уп.'),'floor calculation '+f);
+            assert(w.includes('51 шт.')&&w.includes('26 уп.'),'wall calculation '+w);
+            assert(images.some(x=>x===200)&&!errors.length,'browser errors '+errors.join(';'));
+            await page.screenshot({path:'brisbane-'+engine+'.png',fullPage:true});
+            console.log('BRISBANE_EXACT_SOURCE_RENDER_CALC_PASS',engine,JSON.stringify({images,f,w,approved:rev.approved.length}));
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: brisbane-${{ matrix.engine }}
+          path: brisbane-*.png
