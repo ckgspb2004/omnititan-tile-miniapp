@@ -582,9 +582,9 @@ function makeQuote(){
  lines.push(...(window.MariaRetailUI?.quoteLines()||[]));
  lines.push("","Прошу подтвердить цену с НДС, наличие, тон и калибр, срок поставки и доставку.","Подбор и изображения предварительные. Заявка сформирована в OMNITITANALEX.");
  const ref=window.TileSales?.leadRef();if(ref)lines.push("Номер запроса: "+ref);
- $("quoteText").value=lines.join("\n");clearManualQuote();$("quoteStatus").textContent=quoteReadyStatus;$("quoteSection").hidden=false;$("quoteSection").scrollIntoView({behavior:state.buyerJourney?"instant":"smooth",block:"start"});return true
+ $("quoteText").value=lines.join("\n");clearManualQuote();managerLeadReceipt?.reset();$("quoteStatus").textContent=quoteReadyStatus;$("quoteSection").hidden=false;$("quoteSection").scrollIntoView({behavior:state.buyerJourney?"instant":"smooth",block:"start"});return true
 }
-document.addEventListener("maria-cutting-changed",()=>{$("quoteSection").hidden=true;clearManualQuote()});
+document.addEventListener("maria-cutting-changed",()=>{$("quoteSection").hidden=true;clearManualQuote();managerLeadReceipt?.reset()});
 $("prepareQuote").addEventListener("click",()=>state.buyerJourney?prepareSalesQuote():makeQuote());
 const quoteReadyStatus="Заявка не отправляется автоматически. Укажите телефон, скопируйте готовый запрос и вставьте его в Telegram-бота или воспользуйтесь меню «Поделиться».";
 function clearManualQuote(){
@@ -621,7 +621,8 @@ function quotePayload(){
  const canonicalName=name.replace(/\s+/g," "),canonicalPhone=(phone.startsWith("+")?"+":"")+phone.replace(/\D/g,"");
  return quoteTransferStamp(text+"\n\nКонтакт: "+(canonicalName||"Не указан")+"\nТелефон: "+canonicalPhone,window.TileSales?.leadRef());
 }
-for(const id of ["quoteName","quotePhone","quoteText"])$(id)?.addEventListener("input",()=>{clearManualQuote();$("quoteStatus").textContent=quoteReadyStatus});
+const managerLeadReceipt=window.MariaLeadReceipt?.bind({getPayload:quotePayload})||null;
+for(const id of ["quoteName","quotePhone","quoteText"])$(id)?.addEventListener("input",()=>{clearManualQuote();managerLeadReceipt?.reset();$("quoteStatus").textContent=quoteReadyStatus});
 $("copyQuote").addEventListener("click",async()=>{
  const text=quotePayload();if(text===null)return;
  try{await navigator.clipboard.writeText(text);salesEvent("lead_copied");$("quoteStatus").textContent="Текст скопирован. Откройте Telegram-бота и вставьте его в диалог — пока он не отправлен."}
