@@ -1189,6 +1189,23 @@ function continueSalesStep(q){
  if(action==="quote"){prepareSalesQuote();return true}
  return false
 }
+// Advice about the current combination is read-only. It uses exact catalogue
+// labels and distinguishes an aesthetic suggestion from verified suitability.
+function selectedPairAdvice(q){
+ const ask=/(?:(?:сочета[а-я]*|гармони[а-я]*|смотр[а-я]*).*(?:вместе|между собой|друг с другом)|(?:вместе|между собой|друг с другом).*(?:сочета[а-я]*|гармони[а-я]*|смотр[а-я]*)|(?:пол|стен[а-я]*).*(?:сочета[а-я]*|гармони[а-я]*).*(?:пол|стен[а-я]*)|^(?:(?:а|ну|так) )?(?:они |это |эти плитки )?(?:сочетаются|сочетается|будут сочетаться)(?: ли)?$)/.test(q);
+ if(!ask||/подбер|покаж|замен|помен|примени|примерь|выбер|цен[ауые]|стоим|налич|достав|скидк|противоскольж|безопас|не скольз|класс|размер|формат|толщин|расчет|посчит|(?:^| )r(?:9|10|11|12)(?: |$)/.test(q))return false;
+ if(consultationOrdinals(q).length||explicitConsultationProducts(q).length)return false;
+ const f=state.selected.floor,w=state.selected.wall;
+ if(!f||!w){reply(f||w?"Пока вижу только "+(f?"пол — "+productLabel(f):"стены — "+productLabel(w))+". Чтобы оценить сочетание, подберём ещё "+(f?"стены":"пол")+".":"Сначала выберем плитку на пол и на стены, затем сравним их вместе в комнате.");return true}
+ const color=p=>toneRules.find(rule=>!["light","dark"].includes(rule[0])&&rule[2].test(norm(p.name)))?.[0]||null;
+ const a=color(f),b=color(w),exact=p=>Boolean(p.surface_photo&&!p.surface_photo_approximate);
+ const tone=(a&&b)?a===b?"По названиям оба оттенка из одной цветовой группы. Я бы начала со спокойной композиции и проверила разницу в тоне на образцах.":"По названиям это разные цветовые группы. Такой контраст может быть интересным; я бы оставила одну поверхность спокойнее, чтобы узоры не спорили.":"По названиям не могу уверенно определить оба оттенка. Лучше сравнить рисунок непосредственно в примерочной.";
+ const photo=exact(f)&&exact(w)?"У обоих вариантов есть проверенные фото фактуры.":"Для одной или обеих фактур точное фото не подтверждено, поэтому примерка ориентировочная.";
+ const detail=(state.roomName?"Для "+state.roomName+" ":"")+"сейчас выбраны пол — "+productLabel(f)+", стены — "+productLabel(w)+". "+tone+" "+photo+" Реальный тон и пригодность для пола подтвердим на образцах и по назначению.";
+ reply(detail,false);
+ speak("Я вижу обе выбранные поверхности. "+tone+" "+photo+" Сверим реальный тон на образцах.");
+ return true
+}
 function handleQuestion(raw){
  const q=norm(raw);if(!q)return;appendMessage("user",raw);
  if(/(?:предлож|подбер|посовет|покаж|сдела|кака[яую]).*раскладк|раскладк.*(?:предлож|подбер|посовет)/.test(q)){const where=surfaceOf(q);if(where==="both"){reply("С какой поверхности начнём: с пола или стен? Раскладку для каждой можно предложить отдельно.");return}recommendDesigner(where||dlg.activeSurface);return}
@@ -1201,6 +1218,7 @@ function handleQuestion(raw){
  if(state.buyerJourney&&/^(?:да )?(?:размеры верны|размеры правильные|подтверждаю размеры|это мои размеры)(?: пожалуйста)?$/.test(q)){buyerConfirmDimensions(false);return}
  if(state.buyerJourney&&/^(?:оставь|оставьте|подтверждаю|давай|давайте)?\s*(?:пока )?(?:примерные размеры|приблизительные размеры)(?: пожалуйста)?$/.test(q)){buyerConfirmDimensions(true);return}
  const savedNext=dlg.nextAction;dlg.nextAction=null;
+ if(selectedPairAdvice(q)){dlg.nextAction=savedNext;return}
  if(/(?:скидк|особые условия|отсрочк|кредит|рассрочк|торг)/.test(q)){dlg.nextAction=savedNext;reply("Обычная скидка составляет три процента от двухсот пятидесяти квадратных метров плитки к заказу. Другие условия, дополнительную скидку и оплату согласует менеджер. На резку и доставку эта скидка не распространяется.");return}
  if(/^(?:подготовь|подготовьте|сделай|сделайте|составь|составьте|сформируй|сформируйте|оформи|оформите|давай|давайте) (?:мне )?(?:кп|коммерческое предложение|заявку|запрос)(?: |$)/.test(q)||/^(?:хочу|готов|готова) (?:оформить заявку|заказать|оставить заявку)(?: |$)/.test(q)){prepareSalesQuote();return}
  if(/^(?:покажи(?:те)? (?:себя|как ты (?:ходишь|идешь|двигаешься)|видеоприветствие|видео марии|мария в движении)|пройдись|покажись в движении)(?: пожалуйста)?$/.test(q)){
