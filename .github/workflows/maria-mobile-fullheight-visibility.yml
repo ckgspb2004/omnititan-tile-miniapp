@@ -1,0 +1,29 @@
+name: Maria mobile full height isolated QA
+on:
+  push:
+    branches: [maria-mobile-fullheight-visibility-20261231]
+    paths: ['qa/maria-mobile-fullheight-r1.cjs','.github/workflows/maria-mobile-fullheight-visibility.yml']
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 >/tmp/maria-mobile-http.log 2>&1 &
+          sleep 2
+          node qa/maria-mobile-fullheight-r1.cjs ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-fullheight-${{ matrix.engine }}
+          path: proof-*.png
+          retention-days: 3
