@@ -1,0 +1,41 @@
+name: Optional Telegram shell deterministic entry contract
+on:
+  push:
+    branches: [maria-telegram-shell-qa-20261231]
+    paths: ['.github/workflows/maria-telegram-shell-qa.yml']
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact isolated code and syntax
+        run: |
+          set -euo pipefail
+          test "$(git hash-object assets/telegram-shell.js)" = c9b2398cbac7766b6005f04ae3ac416a14d63b39
+          test "$(git hash-object index.html)" = 85cbdbf22e1e10a3c82c434e4ec52e3e4d0fc669
+          test "$(git hash-object maria-showroom-entry.js)" = d2ce3e3387f69aa3318952b16b38996b24830e72
+          test "$(git hash-object maria.html)" = aa5bbe582c0c3d05fd398a5b724b65d5ec83ebdd
+          test "$(git hash-object maria.js)" = c8bb9c62b55fd2104fe4531434cb58d14167fa06
+          node --check assets/telegram-shell.js
+          node --check maria-showroom-entry.js
+          node --check maria.js
+          node --check qa/telegram-shell/test.cjs
+      - name: Existing standard public hosted Chromium
+        run: |
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Actual browser entry with blocked and delayed synthetic SDK
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-telegram-shell-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          timeout 100s node qa/telegram-shell/test.cjs
