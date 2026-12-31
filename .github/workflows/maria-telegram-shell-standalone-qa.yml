@@ -17,6 +17,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Exact public baseline checkout for independent existing-gap reproduction
+        uses: actions/checkout@v4
+        with:
+          ref: f4600628fa7495aeda0aa7240d9521e9271de91b
+          path: .baseline-public
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -35,6 +41,7 @@ jobs:
           node --check maria-showroom-entry.js
           node --check maria.js
           node --check qa/telegram-shell-standalone/test.cjs
+          test "$(git -C .baseline-public rev-parse HEAD)" = f4600628fa7495aeda0aa7240d9521e9271de91b
       - name: Existing standard public hosted browser
         run: |
           npm install --no-save playwright@1.62.1
@@ -46,5 +53,7 @@ jobs:
           set -euo pipefail
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-telegram-standalone-http.log 2>&1 &
           server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          python3 -m http.server 8767 --bind 127.0.0.1 --directory .baseline-public >/tmp/maria-telegram-baseline-http.log 2>&1 &
+          baseline_pid=$!
+          trap 'kill "$server_pid" "$baseline_pid" 2>/dev/null || true' EXIT
           timeout 130s node qa/telegram-shell-standalone/test.cjs
