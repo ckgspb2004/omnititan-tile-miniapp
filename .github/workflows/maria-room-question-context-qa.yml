@@ -1,0 +1,66 @@
+name: Isolated room question context QA
+on:
+  push:
+    branches: [maria-room-question-context-20261231]
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 4
+      - run: git show a00db4516c1c4a92829b73701dbdc46ca1398c22:maria.js > /tmp/maria-baseline.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-qa-server.log 2>&1 &
+      - name: Reproduce original defect and verify narrow fix
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium,webkit}=require('playwright');
+          (async()=>{
+            const mobile=process.env.ENGINE==='webkit',browser=await (mobile?webkit:chromium).launch({headless:true});
+            async function scenario(baseline){
+              const page=await browser.newPage(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true}:{viewport:{width:1340,height:940}});
+              try{
+                if(baseline)await page.route('**/maria.js?*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('/tmp/maria-baseline.js')}));
+                await page.route('**/api/maria/speech',r=>r.fulfill({status:503,body:'{"error":"QA only"}'}));
+                const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+                await page.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'domcontentloaded'});
+                await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===187,{timeout:20000});
+                await page.locator('#buyerNursery').click();
+                await page.waitForFunction(()=>window.mariaApp.state.roomName==='детской');
+                await page.evaluate(()=>{const a=window.mariaApp,p=a.state.products.find(p=>p.name.includes('AA60902P'));a.importShowroomSelection({floor:'AXIMA|Barcelona кофейная',wall:p.brand+'|'+p.name,dimensions:{length:'4',width:'3.5',height:'2.7',openings:'2'}});});
+                await page.evaluate(()=>window.mariaApp.switchTo('calcSection'));
+                await page.evaluate(()=>window.mariaApp.buyerConfirmDimensions(true));
+                await page.locator('#prepareQuote').click();
+                const state=()=>page.evaluate(()=>{const a=window.mariaApp,s=a.state;return {room:s.roomName,src:s.sceneSrc,f:s.selected.floor?.name,w:s.selected.wall?.name,d:a.calculate().dimensions,approval:a.buyerDimensionApproval(),quote:document.querySelector('#quoteText').value,quoteHidden:document.querySelector('#quoteSection').hidden,active:document.querySelector('section.active')?.id}});
+                const ask=async(q)=>{await page.evaluate(q=>window.mariaApp.handleQuestion(q),q);return page.evaluate(()=>window.mariaApp.state.lastReply)};
+                const before=await state();assert.equal(before.room,'детской');assert.ok(before.f&&before.w&&before.quote&&before.approval);
+                let reply=await ask('А на кухню сколько?');
+                const after=await state();
+                if(baseline){assert.equal(after.room,'кухни');assert.notEqual(after.d.floor,before.d.floor);assert.notDeepEqual(after,before);console.log('BASELINE_OTHER_ROOM_QUESTION_MUTATES_CONFIRMED '+process.env.ENGINE);return}
+                assert.deepEqual(after,before);assert.match(reply,/оставляю примерку для детской без изменений/);assert.match(reply,/Для кухни нужен отдельный расчёт/);
+                for(const q of ['Покажи цену на кухню','А какая плитка подходит на кухню?','Подойдет ли на кухню?']){
+                  reply=await ask(q);assert.deepEqual(await state(),before,q);assert.match(reply,/оставляю примерку для детской без изменений/);
+                }
+                reply=await ask('Покажи такую же по настроению спальню');
+                const switched=await state();assert.equal(switched.room,'спальни');assert.equal(switched.f,before.f);assert.equal(switched.w,before.w);assert.notEqual(switched.d.floor,before.d.floor);assert.ok(switched.quoteHidden);assert.equal(switched.approval,null);
+                assert.equal(errors.length,0,errors.join(' | '));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+                console.log('ROOM_INQUIRY_PRESERVES_SELECTIONS_DIMENSIONS_QUOTE_PASS '+process.env.ENGINE);
+              }finally{await page.close()}
+            }
+            try{await scenario(true);await scenario(false)}finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
