@@ -57,18 +57,21 @@ jobs:
               await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===187,{timeout:20000});
               assert.deepEqual(await page.evaluate(()=>{const s=window.mariaApp.state;return [s.products.filter(p=>p.surface).length,s.products.filter(p=>p.surface_photo).length]}),[12,155]);
               const ask=async(q)=>{await page.evaluate(q=>window.mariaApp.handleQuestion(q),q);return page.evaluate(()=>window.mariaApp.state.lastReply)};
+              const ambiguous=await ask("Какая поверхность у Amsterdam коричневый?");assert.match(ambiguous,/Уточните/);assert.equal(await page.evaluate(()=>window.mariaApp.state.selected.floor===null),true);
               for(const r of expected){
                 const p=await page.evaluate(r=>window.mariaApp.state.products.find(p=>p.brand===r.brand&&p.name===r.name),r);assert.equal(p.surface,r.surface);
-                let reply=await ask('Какая поверхность у '+r.name+'?');assert.ok(reply.includes(r.name),reply);
+                await page.evaluate(r=>window.mariaApp.importShowroomSelection({floor:r.brand+'|'+r.name}),r);
+                let reply=await ask('Какая поверхность на полу?');assert.ok(reply.includes(r.name),reply);
                 if(r.surface)assert.ok(reply.includes(r.surface),reply);else assert.match(reply,/тип поверхности не подтверждён/);
-                reply=await ask('Какая толщина у '+r.name+'?');
+                reply=await ask('Какая толщина на полу?');
                 if(r.name==='Delhi бежевый'){assert.match(reply,/10 мм по карточке поставщика, 11 мм по заводскому прайсу/);assert.match(reply,/партию|партии/)}
                 else assert.ok(reply.includes(r.name)&&reply.includes(r.thickness+' мм'),reply);
+                assert.equal(await page.evaluate(()=>window.mariaApp.state.selected.floor.name),r.name);
               }
               for(const [name,surface] of [['Barcelona кофейная','матовая'],['Pure Baby Cream matt C2','матовая'],['Carrara AA60902P','полированная'],['Brisbane серый','матовая']]){
                 const reply=await ask('Какая поверхность у '+name+'?');assert.ok(reply.includes(name)&&reply.includes(surface),reply);
               }
-              assert.equal(await page.evaluate(()=>window.mariaApp.state.selected.floor===null&&window.mariaApp.state.selected.wall===null),true);
+              assert.equal(await page.evaluate(()=>window.mariaApp.state.selected.floor.name==='Statuario Plus AA120903P'&&window.mariaApp.state.selected.wall===null),true);
               await page.goto('http://127.0.0.1:8765/?guide=off',{waitUntil:'domcontentloaded'});
               await page.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'),{timeout:20000});
               for(const [name,checks] of [['Delhi бежевый',[/Поверхность: уточняется/,/10 мм по карточке поставщика \/ 11 мм по заводскому прайсу/]],['Planks Grigio AA21202W',[/Поверхность: уточняется/,/Толщина: 11 мм/]],['Travertino Ivory AA120102T',[/Поверхность: матовая/,/Толщина: 9 мм/]]]){
