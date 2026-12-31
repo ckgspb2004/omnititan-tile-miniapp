@@ -110,7 +110,18 @@
  const observer=new MutationObserver(sync);
  for(const id of ["catalogCountTop","floorChosen","wallChosen","chatLog"])observer.observe($(id),{subtree:true,childList:true,characterData:true});
  for(const item of document.querySelectorAll(".workspace-section"))observer.observe(item,{attributes:true,attributeFilter:["class"]});
- function layout(){if(mobile.matches){$("buyerAdvanced").open=false}else $("buyerAdvanced").open=true;sync()}
+ const fullHeightButton=$("mariaMobileFullHeight"),fullHeightNote=$("mariaMobileFullHeightNote");
+ function setMobileFullHeight(open){
+  if(!fullHeightButton||!fullHeightNote)return;
+  const head=fullHeightButton.closest(".assistant-head"),stage=$("portraitStage");if(!head||!stage)return;
+  if(open&&!stage.classList.contains("show-full"))$("portraitMode")?.click();
+  head.classList.toggle("maria-mobile-fullheight",open);
+  fullHeightButton.textContent=open?"Свернуть Марию ▴":"Мария в полный рост ▾";
+  fullHeightButton.setAttribute("aria-expanded",String(open));fullHeightNote.hidden=!open;
+ }
+ fullHeightButton?.addEventListener("click",()=>setMobileFullHeight(fullHeightButton.getAttribute("aria-expanded")!=="true"));
+ $("mariaMobileRecordedMotion")?.addEventListener("click",()=>$("playIntro")?.click());
+ function layout(){if(!mobile.matches)setMobileFullHeight(false);if(mobile.matches){$("buyerAdvanced").open=false}else $("buyerAdvanced").open=true;sync()}
  document.addEventListener("maria-buyer-followup",()=>{sync();scrollToPlan()});
  mobile.addEventListener("change",layout);layout();
 })();
