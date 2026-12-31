@@ -1,4 +1,4 @@
-// Opt-in project-server TTS. No GPL runtime sent to browser. Default caller never invokes this.
+// Preferred project-server TTS after explicit audio consent. No GPL runtime sent to browser.
 export async function tryPicoServerSpeech(text,{endpoint,signal,fetchImpl=fetch,timeoutMs=15000}={}){
  if(signal?.aborted)return null;
  const ctl=new AbortController(),abort=()=>ctl.abort();
