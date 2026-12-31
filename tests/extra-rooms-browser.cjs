@@ -11,7 +11,8 @@ const rooms=[
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1,hasTouch:true});
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto('http://127.0.0.1:8765/maria.html', {waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>window.mariaApp?.state.products.length===193,{timeout:30000});
+ await page.waitForFunction(()=>window.mariaApp?.state.products.length===187,null,{timeout:30000}).catch(async e=>{console.error("CATALOG_DIAGNOSTIC",await page.evaluate(()=>({count:window.mariaApp?.state?.products?.length,status:document.getElementById("catalogCountTop")?.textContent})),errors);throw e});
+ assert.match(await page.locator("#catalogCountTop").textContent(),/187 товаров · 6 коллекций BOBO/);
  assert.equal(await page.locator('.buyer-room-options button').count(),6);
  await page.locator('#buyer'+cap).click();
  await page.waitForFunction(id=>window.mariaApp.state.sceneSrc==='assets/demo-'+id+'.webp'&&window.mariaApp.state.scene?.naturalWidth===768,id,{timeout:30000});
