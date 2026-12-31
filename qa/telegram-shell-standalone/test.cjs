@@ -35,16 +35,30 @@ async function roomFloorWallCalc(frame){
  await wait(frame,()=>!document.querySelector('#buyerBedroom').disabled);
  assert.equal(await frame.locator('.buyer-room-options button').count(),6);
  await bedroom.click();assert.equal(await bedroom.getAttribute('aria-pressed'),'true');
+ const availability=await frame.evaluate(()=>({surfaces:(window.mariaApp.state.buyerOffer?.items||[]).map(x=>x.surface),cards:document.querySelectorAll('#buyerSellerPlan .buyer-seller-card').length,selectedFloor:Boolean(window.mariaApp.state.selected.floor),selectedWall:Boolean(window.mariaApp.state.selected.wall)}));
+ assert(availability.surfaces.includes('floor')&&availability.surfaces.includes('wall'),'fresh actual room pair required: '+JSON.stringify(availability));
  const plan=frame.locator('#buyerSellerPlan');
  await plan.locator('.buyer-seller-card button[aria-label$="на пол"]').click();
+ const first=await frame.evaluate(()=>{const s=window.mariaApp.state.selected;return {floor:s.floor&&s.floor.brand+'|'+s.floor.name,wall:Boolean(s.wall)}});
+ assert(first.floor&&!first.wall,'floor selected separately');
  await frame.locator('#buyerPreviewApply').click();
+ const selected=await frame.evaluate(()=>{const s=window.mariaApp.state.selected;return {floor:s.floor&&s.floor.brand+'|'+s.floor.name,wall:s.wall&&s.wall.brand+'|'+s.wall.name}});
+ assert(selected.floor===first.floor&&selected.wall&&selected.floor!==selected.wall,'actual separate wall and retained floor');
+ await frame.locator('#buyerNext').click();
+ await frame.locator('#buyerConfirmPreliminary').waitFor({state:'visible'});
+ await frame.locator('#buyerConfirmPreliminary').click();
  const result=await frame.evaluate(()=>{
-  const q=window.mariaApp.calculate(),s=window.mariaApp.state;
-  return {floorPieces:q.floor?.pieces,wallPieces:q.wall?.pieces,floorArea:q.dimensions.floor,selectedFloor:Boolean(s.selected.floor),selectedWall:Boolean(s.selected.wall),different:s.selected.floor!==s.selected.wall}
+  const q=window.mariaApp.calculate(),a=window.mariaApp.buyerDimensionApproval();
+  return {floorPieces:q.floor?.pieces,wallPieces:q.wall?.pieces,floorArea:q.dimensions.floor,confirmedPreliminary:Boolean(a?.provisional),floorAreaText:document.querySelector('#floorArea').textContent}
  });
- assert(result.selectedFloor&&result.selectedWall&&result.different,'actual distinct floor and wall selected');
- assert(result.floorPieces>0&&result.wallPieces>0&&Math.abs(result.floorArea-15.12)<1e-7,'actual quantity and bedroom area');
- return result
+ assert(result.floorPieces>0&&result.wallPieces>0&&Math.abs(result.floorArea-15.12)<1e-7&&result.confirmedPreliminary,'actual confirmed preliminary quantity and bedroom area');
+ return {...result,selectedFloor:true,selectedWall:true,distinct:true}
+}
+async function priorPreferenceGap(frame){
+ const b=frame.locator('#buyerBedroom');await b.click();await wait(frame,()=>window.mariaApp.state.roomName==='спальни');
+ const gap=await frame.evaluate(()=>({surfaces:(window.mariaApp.state.buyerOffer?.items||[]).map(x=>x.surface),floorCard:document.querySelectorAll('#buyerSellerPlan .buyer-seller-card button[aria-label$="на пол"]').length,stillNoFloorSelected:!window.mariaApp.state.selected.floor,preferenceKeys:Object.keys(window.mariaApp.state.dialog.preferences.floor||{}).sort()}));
+ assert(gap.stillNoFloorSelected,'consultation must not select a material without consent');
+ return gap
 }
 async function closeModal(page){
  await page.locator('#mariaConsultDialog > button').click();
@@ -113,25 +127,48 @@ async function pageFor(browser,mode){
    assert.equal(await page.evaluate(()=>window.Telegram),undefined,'blocked SDK unavailable');
    assert(modalBefore>500,'browser fallback modal height')
   }
-  const shortlist=await consult(frame);
+  // Actual room first in fresh frame; a separate reopened consultation avoids
+  // exhausting the strict beige/matte offer history before the room pair.
   const room=await roomFloorWallCalc(frame);
   await closeModal(page);
+  let shortlist=0,gap=null;
   if(mode==='mock-late'){
    await page.evaluate(()=>window.__tgMock.emit(500));
    const reopened=await open(page);
    assert.equal(await reopened.evaluate(()=>window.mariaTelegramViewportDiagnostics.source),'parent-shell');
    assert(Math.abs(await page.locator('#mariaConsultDialog').evaluate(el=>el.getBoundingClientRect().height)-500)<=2,'reopened actual modal uses current SDK');
-   await closeModal(page);await page.evaluate(()=>window.__tgMock.emit(844));
+   await page.evaluate(()=>window.__tgMock.emit(844));
+   shortlist=await consult(reopened);gap=await priorPreferenceGap(reopened);
+   await closeModal(page);
    assert.deepEqual(await page.evaluate(()=>window.__tgMock.calls),{ready:1,expand:1,header:1,background:1,on:1,off:0,send:0,open:0,privateReads:0});
    assert.equal(await page.evaluate(()=>window.__tgMock.count()),1,'only one SDK subscription');
-  }
+  }else{const reopened=await open(page);shortlist=await consult(reopened);gap=await priorPreferenceGap(reopened);await closeModal(page)}
   const copied=await manualLead(page);
   assert.equal(sdkRequests,1,'only exact inherited SDK request (blocked or locally mocked)');
   assert.deepEqual(unexpected,[],'no unexpected external requests');
   assert.deepEqual(api,[],'no model/speech/lead API requests');
   assert.deepEqual(nonget,[],'no network submission');
   assert.deepEqual(pageErrors,[],'no page errors');
-  console.log('TELEGRAM_SHELL_MODE_PASS',JSON.stringify({browser:process.env.BROWSER||'chromium',mode,sdkRequests,actualNestedEntry:true,shortlist,room,localLeadCopy:copied,final,noModelLeadNetwork:true,unexpected:unexpected.length,nonget:nonget.length,pageErrors:pageErrors.length}));
+  assert(gap&&gap.floorCard===0&&!gap.surfaces.includes('floor'),'previous preference-gap reproduction changed; review instead of suppressing');
+  console.log('TELEGRAM_SHELL_MODE_PASS',JSON.stringify({priorPreferenceGap:gap,browser:process.env.BROWSER||'chromium',mode,sdkRequests,actualNestedEntry:true,shortlist,room,localLeadCopy:copied,final,noModelLeadNetwork:true,unexpected:unexpected.length,nonget:nonget.length,pageErrors:pageErrors.length}));return gap;
  }finally{releaseSdk();await page.close()}
 }
-(async()=>{const b=await engine.launch({headless:true});try{await pageFor(b,'blocked');await pageFor(b,'mock-late');console.log('TELEGRAM_SHELL_BOTH_PASS_NO_ACTUAL_PHONE_NO_NETWORK')}finally{await b.close()}})().catch(e=>{console.error('TELEGRAM_SHELL_FAIL',e.stack||e);process.exit(1)});
+async function baselineRepro(browser){
+ const baseline='http://127.0.0.1:8767/',page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});let api=[],unexpected=[],nonget=[];
+ page.on('request',r=>{if(!['GET','HEAD'].includes(r.method()))nonget.push(r.method());if(/\/api\/|\/v1\/chat|\/lead(?:\/|$)|\/speech(?:\/|$)/i.test(new URL(r.url()).pathname))api.push(new URL(r.url()).pathname)});
+ await page.route('**/*',r=>{const u=r.request().url();if(u.startsWith(baseline)||u.startsWith('data:')||u.startsWith('blob:'))return r.continue();if(u!==sdkURL)unexpected.push(u);return r.abort()});
+ try{
+  await page.goto(baseline+'?guide=off',{waitUntil:'domcontentloaded',timeout:30000});
+  await page.locator('#guideLaunch').click({timeout:25000});
+  const src=new URL(await page.locator('#mariaConsultDialog iframe').getAttribute('src'),baseline);assert.equal(src.searchParams.get('v'),'20261231-room-first-r1');
+  await page.waitForFunction(()=>document.querySelector('#mariaConsultDialog iframe')?.contentWindow?.location?.pathname?.endsWith('/maria.html'),null,{timeout:25000});
+  const frame=page.frames().find(f=>f.url().includes('maria.html'));assert(frame);
+  await frame.locator('#chatQuestion').waitFor({state:'visible',timeout:25000});await wait(frame,()=>Boolean(window.mariaApp?.state.products.length));
+  const shortlist=await consult(frame),gap=await priorPreferenceGap(frame);
+  assert(shortlist>0&&gap.floorCard===0&&!gap.surfaces.includes('floor'),'baseline exact gap must be demonstrated');
+  assert.deepEqual(api,[]);assert.deepEqual(nonget,[]);assert.deepEqual(unexpected,[]);
+  console.log('TELEGRAM_BASELINE_EXISTING_PREFERENCE_GAP',JSON.stringify({browser:process.env.BROWSER||'chromium',baseline:'f4600628fa7495aeda0aa7240d9521e9271de91b',shortlist,gap,modelLeadNetwork:0}));
+  return gap
+ }finally{await page.close()}
+}
+(async()=>{const b=await engine.launch({headless:true});try{const a=await pageFor(b,'blocked'),c=await pageFor(b,'mock-late'),original=await baselineRepro(b);assert.deepEqual(a,original);assert.deepEqual(c,original);console.log('TELEGRAM_SHELL_BOTH_PASS_BASELINE_GAP_REPRODUCED_NO_ACTUAL_PHONE_NO_NETWORK')}finally{await b.close()}})().catch(e=>{console.error('TELEGRAM_SHELL_FAIL',e.stack||e);process.exit(1)});
