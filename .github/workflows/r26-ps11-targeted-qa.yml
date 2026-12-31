@@ -1,0 +1,115 @@
+name: R26 PS11 targeted exact two-face QA
+on:
+  push:
+    branches: ['qa/r26-ps11-20261231']
+    paths: ['.github/workflows/r26-ps11-targeted-qa.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '851aec087116c3c50fbc0a47d3c8a4336bf9cc9a'
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Verify exact raw receipts and mobile browser
+        run: |
+          test "$(git rev-parse HEAD)" = '851aec087116c3c50fbc0a47d3c8a4336bf9cc9a'
+          mkdir -p proof
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/r26-qa-server.log 2>&1 &
+          python - <<'PY'
+          #!/usr/bin/env python3
+          """R26 PS11 exact two face runtime/browser acceptance; execute in exact candidate checkout with local server only."""
+          import hashlib,json,os,time,urllib.request
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          BASE='http://127.0.0.1:8765'
+          KEY='AGE ART|PS11'
+          EXPECTED=[
+           ('7cbbf4e36b4b006c4493547d7bb10cb80582adf045d425cdd2c8979ce8613536',37643,'https://ageart.ru/catalog/101764_2.jpg'),
+           ('cf442632ff10e0530a8d9473688d3853f87eeb7f4a959d8a8b2996d6f6089c1e',34618,'https://ageart.ru/catalog/101764_4.jpg')
+          ]
+          CROSS='3cd71e847535682c08eca3a377e8fbacb834358b33e81f829e27a359aaa8775d'
+          review=json.loads(Path('data/tile-gallery-reviewed.json').read_text())
+          manifest=json.loads(Path('data/tile-faces-reviewed.json').read_text())['products']
+          gallery=json.loads(Path('data/tile-surface-gallery.json').read_text())['products']
+          assert len(review['approved'])==165 and len(review['rejected'])==28 and KEY in review['approved'] and KEY not in review['rejected']
+          assert len(manifest)==33 and sum(len(p['faces']) for p in manifest.values())==126
+          assert any(f['sha256']==CROSS for f in manifest['AGE ART|АА157009DS']['faces'])
+          assert gallery[KEY]['face_count_verified']==2
+          assert gallery[KEY]['source_dimensions']==[539,1080] and gallery[KEY]['sha256']==EXPECTED[0][0]
+          for f,(sha,size,url) in zip(manifest[KEY]['faces'],EXPECTED):
+           assert f['sha256']==sha and f['source_image']==url and f['orientation']=='fixed'
+           assert f['path']==f'assets/tile-surfaces/{sha[:16]}.jpg'
+           raw=Path(f['path']).read_bytes();assert len(raw)==size and hashlib.sha256(raw).hexdigest()==sha
+           print('R26_PS11_RAW_EXACT',sha,len(raw),flush=True)
+          assert not any(f['sha256']==CROSS for f in manifest[KEY]['faces'])
+          for _ in range(20):
+           try:
+            urllib.request.urlopen(BASE+'/maria.html',timeout=1).close();break
+           except Exception:time.sleep(.25)
+          else:raise AssertionError('server not ready')
+          Path('proof').mkdir(exist_ok=True)
+          with sync_playwright() as pw:
+           browser=getattr(pw,os.environ['QA_ENGINE']).launch()
+           context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1)
+           page=context.new_page();errors=[];blocked=[]
+           page.on('pageerror',lambda e:errors.append(str(e)))
+           def route(r):
+            if r.request.url.startswith(BASE+'/') or r.request.url.startswith(('data:','blob:')):r.continue_()
+            else:blocked.append(r.request.url);r.abort()
+           page.route('**/*',route)
+           page.goto(BASE+'/maria.html',wait_until='domcontentloaded')
+           page.wait_for_function("window.mariaApp?.state.products.length===187",timeout=25000)
+           counts=page.evaluate("""()=>{const s=window.mariaApp.state;return [s.products.filter(p=>p.surface_photo).length,s.products.filter(p=>p.surface_photo_approximate).length]}""")
+           assert counts==[165,1],counts
+           page.locator('#buyerLiving').click()
+           page.wait_for_function("Boolean(window.mariaApp.state.scene)",timeout=20000)
+           def select(x):
+            before=page.evaluate('window.mariaApp.state.renderVersion||0')
+            page.evaluate('x=>window.mariaApp.importShowroomSelection(x)',x)
+            page.wait_for_function('a=>window.mariaApp.state.renderVersion>a[0]&&Object.keys(a[1]).every(k=>window.mariaApp.state.selected[k]?.name===a[1][k].split("|")[1]&&window.mariaApp.state.faceUsage?.[k]?.available===2)',arg=[before,x],timeout=30000)
+           def check_ps11(surface):
+            r=page.evaluate("""async t=>{const p=window.mariaApp.state.selected[t],m=p.format.match(/(\d{2,4})\s*[×xх*]\s*(\d{2,4})/i),fmt={a:Number(m[1]),b:Number(m[2])};const pack=await OmniRoomRenderer.loadVerifiedFaces(p.brand+"|"+p.name,p.surface_photo),im=new Image();im.src=p.surface_photo;await im.decode();const f=OmniRoomRenderer.sourceFit(im,fmt);return {usage:window.mariaApp.state.faceUsage[t],format:fmt,pack:pack.length,path:p.surface_photo,finish:p.surface||null,fit:f}}""",surface)
+            assert r['format']=={'a':1200,'b':600} and r['pack']==2 and r['usage']['available']==2 and r['usage']['used']==2,r
+            assert not r['usage']['schematic'] and not r['usage']['approximate'] and r['finish'] is None,r
+            f=r['fit'];assert f['sourceWidth']==539 and f['sourceHeight']==1080 and f['rotate90'] and abs(f['cropX']-539/540)<1e-6 and f['cropY']==1,r
+            assert r['path']==gallery[KEY]['path'],r
+            print('R26_PS11_RENDER',surface,json.dumps(r,ensure_ascii=False),flush=True)
+           other='AGE ART|Marmara White AA945007M'
+           select({'floor':KEY,'wall':other});check_ps11('floor')
+           page.screenshot(path='proof/r26-ps11-floor.png')
+           page.evaluate("()=>{window.mariaApp.state.areaOverrides.floor=12;document.getElementById('reserve').value='10'}")
+           calc=page.evaluate('window.mariaApp.calculate()')
+           assert calc['floor']['pieces']==19 and calc['floor']['packages']==5 and calc['floor']['orderPieces']==20 and abs(calc['floor']['orderArea']-14.4)<1e-8,calc
+           page.evaluate('q=>window.mariaApp.handleQuestion(q)','Предложи раскладку на пол')
+           page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'",timeout=25000)
+           assert page.evaluate("window.mariaApp.state.selected.wall.name==='Marmara White AA945007M'"),'wall changed during floor layout'
+           select({'floor':other,'wall':KEY});check_ps11('wall')
+           assert page.evaluate("window.mariaApp.state.selected.floor.name==='Marmara White AA945007M'"),'floor changed during wall selection'
+           page.screenshot(path='proof/r26-ps11-wall.png')
+           assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1')
+           assert not errors,errors
+           print('R26_PS11_EXACT_TWO_FACES_FLOOR_WALL_LAYOUT_ESTIMATE_PASS',os.environ['QA_ENGINE'],counts,len(blocked),flush=True)
+           browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r26-ps11-proof-${{ matrix.engine }}
+          path: proof/
+          if-no-files-found: ignore
+          retention-days: 3
