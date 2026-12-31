@@ -9,7 +9,7 @@
 <meta name="description" content="Мария — консультант по керамограниту OMNITITANALEX. Подбор коллекций, примерка на стены и пол, расчёт плитки и заявка.">
 <title>Мария — подбор керамогранита | OMNITITANALEX</title>
 <link rel="stylesheet" href="maria.css?v=20261230-mobile-r3">
-<link rel="stylesheet" href="maria-buyer-mobile.css?v=20261231-retail-review-r1">
+<link rel="stylesheet" href="maria-buyer-mobile.css?v=20261231-fullheight-r1">
 <script src="room-renderer.js?v=20261230-faces-r21" defer></script>
 <script src="sales-core.js?v=20261230-pilot-r2" defer></script>
 <script src="sales-tile-adapter.js?v=20261230-pilot-r2" defer></script>
@@ -17,7 +17,7 @@
 <script src="maria-retail-preview.js?v=20261231-retail-review-r1" defer></script>
 <script src="maria-retail-ui.js?v=20261231-retail-review-r1" defer></script>
 <script src="maria.js?v=20261231-pico-preview-r1" defer></script>
-<script src="maria-buyer-mobile.js?v=20261231-retail-review-r1" defer></script>
+<script src="maria-buyer-mobile.js?v=20261231-fullheight-r1" defer></script>
 <script src="maria-presence.js?v=20261227-r3" defer></script>
 <style id="maria-retail-preview-layout">
 #cuttingEstimate .dimensions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:8px 0}
@@ -45,7 +45,7 @@
  <div class="work-layout">
  <section class="assistant" id="mariaAssistant" aria-label="Консультант Мария">
   <div class="assistant-head">
-   <div id="mariaTalkTop" style="padding:8px 10px;display:grid;gap:7px"><strong class="buyer-mobile-only buyer-name">Мария</strong><span class="buyer-mobile-only buyer-subtitle">Подберу плитку для вашей комнаты</span><button type="button" id="mariaHeadVoice" class="video-button" aria-pressed="false" style="width:100%;font-weight:bold;padding:12px;background:#156087;color:white">🔊 Начать консультацию с голосом</button><div id="mariaHeadStatus" role="status" style="font-size:12px;color:#b7dbef">Чтобы Мария заговорила, нажмите один раз.</div><strong id="mariaNudgeText" style="font-size:13px">Подберу спокойное сочетание пола и стен, не изменяя ваши выбранные материалы.</strong><div id="mariaNudgeActions" style="display:flex;flex-wrap:wrap;gap:6px"></div></div><div id="portraitStage" class="portrait-stage show-full"><div class="portrait-box show-full" id="mariaPortraitBox">
+   <div id="mariaTalkTop" style="padding:8px 10px;display:grid;gap:7px"><strong class="buyer-mobile-only buyer-name">Мария</strong><span class="buyer-mobile-only buyer-subtitle">Подберу плитку для вашей комнаты</span><button type="button" id="mariaHeadVoice" class="video-button" aria-pressed="false" style="width:100%;font-weight:bold;padding:12px;background:#156087;color:white">🔊 Начать консультацию с голосом</button><button type="button" id="mariaMobileFullHeight" class="buyer-mobile-only" aria-expanded="false" aria-controls="portraitStage">Мария в полный рост ▾</button><div id="mariaMobileFullHeightNote" class="buyer-mobile-only" hidden><span>Фото в полный рост. Мимика и небольшие движения при голосе; ходьба — отдельная запись.</span><button type="button" id="mariaMobileRecordedMotion">▶ Посмотреть запись движения</button></div><div id="mariaHeadStatus" role="status" style="font-size:12px;color:#b7dbef">Чтобы Мария заговорила, нажмите один раз.</div><strong id="mariaNudgeText" style="font-size:13px">Подберу спокойное сочетание пола и стен, не изменяя ваши выбранные материалы.</strong><div id="mariaNudgeActions" style="display:flex;flex-wrap:wrap;gap:6px"></div></div><div id="portraitStage" class="portrait-stage show-full"><div class="portrait-box show-full" id="mariaPortraitBox">
     <img src="assets/maria-alex-approved-20261227.webp" alt="Мария — виртуальный консультант" id="mariaPortrait" width="720" height="1047">
     <div class="sound-bars" id="soundBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <button id="avatarPipClose" class="avatar-pip-close" type="button" aria-label="Закрыть маленькое окно Марии" hidden>×</button>
