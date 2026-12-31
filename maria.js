@@ -1224,7 +1224,18 @@ function handleQuestion(raw){
  if(/^(?:покажи(?:те)? (?:себя|как ты (?:ходишь|идешь|двигаешься)|видеоприветствие|видео марии|мария в движении)|пройдись|покажись в движении)(?: пожалуйста)?$/.test(q)){
   mariaWalkWelcome=false;reply("Покажу записанную сцену в шоуруме. После неё снова можем подбирать и примерять плитку.",false);playMariaWalk();return
  }
- const room=roomOf(q),newRoom=Boolean(room&&state.roomName&&room!==state.roomName);if(room){const chosen=Object.values(demoRooms).find(x=>x.gen===room);if(chosen&&state.sceneSrc!=="custom"&&state.sceneSrc!==chosen.src)chooseDemoRoom(chosen.id);else state.roomName=room}
+ const room=roomOf(q),newRoom=Boolean(room&&state.roomName&&room!==state.roomName);
+ // A named room in an informational question is not consent to replace the
+ // selected scene or reset its dimensions/quote. Explicit room navigation
+ // still uses the established demo-room path.
+ const explicitRoomSwitch=/(?:^| )(?:переключи(?:те)?|перейдем|перейти|открой(?:те)?|выбери(?:те)?|меняем|сменим)(?: |$)/.test(q);
+ const roomInquiry=/(?:^| )(?:сколько|стоимость|цена|цену|стоит|дороже|дешевле|подойдет|подходит|можно ли|какой|какая|какие|какую|что лучше|что посоветуешь)(?: |$)/.test(q);
+ if(newRoom&&roomInquiry&&!explicitRoomSwitch){
+  dlg.nextAction=savedNext;
+  reply("Сейчас оставляю примерку для "+state.roomName+" без изменений. "+(/сколько|стоим|цен[ауые]|стоит|дороже|дешевле/.test(q)?"Для "+room+" нужен отдельный расчёт: скажите площадь пола или стен и какую коллекцию хотите посчитать.":"Могу отдельно обсудить плитку для "+room+".")+" Если хотите посмотреть другой интерьер, скажите «Покажи "+(Object.values(demoRooms).find(x=>x.gen===room)?.acc||"другую комнату")+"».");
+  return
+ }
+ if(room){const chosen=Object.values(demoRooms).find(x=>x.gen===room);if(chosen&&state.sceneSrc!=="custom"&&state.sceneSrc!==chosen.src)chooseDemoRoom(chosen.id);else state.roomName=room}
  const surface=surfaceOf(q);if(newRoom&&!surface)dlg.activeSurface=null;
  const target=surface==="both"?null:surface||dlg.activeSurface;
  const price=/цен[ауые]|стоим|стоит|налич|достав|купить|скидк|рубл/.test(q);
