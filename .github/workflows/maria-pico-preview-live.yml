@@ -1,0 +1,58 @@
+name: Maria live preview receiving audio
+on:
+  push:
+    branches: [maria-pico-voice-preview-20261231]
+    paths: ['.github/workflows/maria-pico-preview-live.yml']
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Exact published asset and actual receiver audio
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict'),crypto=require('node:crypto'), {chromium,webkit}=require('playwright');
+          const base='https://ckgspb2004.github.io/omnititan-tile-miniapp/';
+          const expected={
+            'maria.js':'a7c42442583bb6389879258e5c5fac4ad0239611',
+            'maria.html':'e5c88e77f8917856610f6b4dd83bf107dc309040',
+            'maria-showroom-entry.js':'bfb7e036ed6e824e6ad26839289f5425e98c7459',
+            'index.html':'f107e70e25cc7447dfcaa94557a832cb8e02403b',
+            'assets/maria-voice/maria-pico-server.mjs':'82616dc53374bf2e3e65be571cf6458ee2e6d19f'
+          };
+          async function checkAssets(){
+            for(const [name,sha] of Object.entries(expected)){
+              const r=await fetch(base+name+'?v=20261231-pico-preview-r1',{redirect:'error',signal:AbortSignal.timeout(15000)});
+              assert.equal(r.status,200,name);
+              const b=Buffer.from(await r.arrayBuffer()), h=crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
+              assert.equal(h,sha,name);console.log('PUBLIC_EXACT_ASSET',name,h,b.length);
+            }
+          }
+          async function receiver(engine,name){
+            const b=await engine.launch({headless:true});
+            try{
+              const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+              const calls=[];
+              p.on('request',r=>{if(r.url().includes('/api/maria/speech')&&r.method()==='POST')calls.push(r.postDataJSON())});
+              await p.route('**/*',r=>{let u=r.request().url();return u.startsWith(base)||u==='https://ageart.com.ru/omnititan-maria/api/maria/speech'||u.startsWith('data:')||u.startsWith('blob:')?r.continue():r.abort()});
+              await p.goto(base+'maria.html?voice=pico-server&v=20261231-pico-preview-r1',{waitUntil:'domcontentloaded',timeout:30000});
+              await p.locator('#chatQuestion').waitFor({state:'visible',timeout:30000});
+              assert.equal(calls.length,0,'no autoplay');
+              await p.locator('#toggleVoice:visible,#mariaHeadVoice:visible,#mariaQuickVoice:visible,#mariaWalkVoice:visible').first().click();
+              await p.waitForFunction(()=>{const d=window.mariaAudioPlaybackDiagnostics;return d?.engine==='kitten-pico-olga-native'&&['playing','ended'].includes(d?.status)},null,{timeout:35000});
+              const d=await p.evaluate(()=>window.mariaAudioPlaybackDiagnostics);
+              assert.equal(calls.length,1);assert.equal(calls[0].engine,'pico-experimental');
+              assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
+              console.log('LIVE_RECEIVER_PASS',name,JSON.stringify({engine:d.engine,status:d.status,samples:d.samples??null,sampleRate:d.sampleRate??null,route:d.route,context:d.contextState}));
+              await p.close();
+            } finally{await b.close()}
+          }
+          (async()=>{await checkAssets();await receiver(chromium,'chromium');await receiver(webkit,'webkit')})().catch(e=>{console.error(e.name,e.message);process.exit(1)});
+          JS
