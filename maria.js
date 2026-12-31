@@ -753,9 +753,9 @@ function variedProducts(pool,target,limit=5){
  for(const x of sorted){if(result.length>=limit)break;if(!result.includes(x))result.push(x)}
  return result
 }
-function recommended(p={},excluded=new Set(),target=null){return variedProducts(eligibleProducts(p,excluded),target,5)}
+function recommended(p={},excluded=new Set(),target=null){return variedProducts(filterBudgetPool(eligibleProducts(p,excluded),target),target,5)}
 function starterProducts(pref={},excluded=new Set(),target=null){
- const pool=eligibleProducts(pref,excluded),photo=pool.filter(x=>x.surface_photo&&!x.surface_photo_approximate&&parseFormat(x));
+ const pool=filterBudgetPool(eligibleProducts(pref,excluded),target),photo=pool.filter(x=>x.surface_photo&&!x.surface_photo_approximate&&parseFormat(x));
  // For a floor, the matt designation is only a visual preference. If a
  // photographed candidate has contradictory finish metadata, say so in text.
  return variedProducts(photo.length>=3?photo:pool,target,3)
@@ -785,7 +785,7 @@ function showRecommendations(items,intro,target=null,pref={},options={}){
  clearBrowseHint();dlg.nextAction=null;dlg.starterOffer=Boolean(options.starter);state.shortlist=items.slice(0,5);const bucket=offerSeen[offerBucket(target)];for(const p of state.shortlist)bucket.add(productKey(p));dlg.shortlistSurface=target;dlg.pendingChoice=null;dlg.awaiting="choice";dlg.consultation={kind:"shortlist",products:[...state.shortlist],surface:target,field:null,pref:{...pref}};
  if(target==="floor"||target==="wall"){const retained=state.buyerJourney?buyerRetainedOffers(target):[];state.buyerOffer={kind:"alternatives",items:state.shortlist.slice(0,2).map(p=>({surface:target,product:p,reason:buyerOfferReason(p,target)})),retained}};
  if(!state.shortlist.length){state.catalogFocus=[];$("catalogSearch").value="";$("brandSelect").value="all";renderProducts();switchTo("catalogSection");reply(intro+(pref.finish?" Больше нет вариантов с подтверждённым типом поверхности по этим условиям. Остальные нужно сверить с источником.":" Новых точных вариантов с этими условиями больше нет.")+" Можем изменить оттенок или формат, либо вернуться к уже показанным.");return}
- const names=state.shortlist.map((p,i)=>(i+1)+". "+p.brand+" · "+p.name+" ("+(p.format||"формат уточняется")+") — "+recommendationReason(p,target)+".");
+ const names=state.shortlist.map((p,i)=>(i+1)+". "+p.brand+" · "+p.name+" ("+(p.format||"формат уточняется")+")"+(options.budgetPrice&&window.MariaRetail?.priceInfo(p)?"; "+window.MariaRetail.priceInfo(p).label:"")+" — "+recommendationReason(p,target)+".");
  const warning=recommendationContext(target,pref,options.starter,state.shortlist);
  const next=target?"Какой вариант примерим "+surfaceAction(target)+"? Можно назвать номер или попросить другой оттенок." :(state.roomName?"С чего начнём для "+state.roomName+": пол или стены? Какой оттенок вам ближе — светлый, серый или бежевый?":"Для какой комнаты подбираем? Начнём с пола или стен? Можно назвать оттенок или размер.");
  const toneOfName=p=>{
@@ -805,7 +805,7 @@ function showRecommendations(items,intro,target=null,pref={},options={}){
  const caveat=target==="floor"?(state.roomName==="ванной"?"Пригодность для мокрого пола уточним. ":"Пригодность для пола ещё нужно проверить. "):"";
  const question=target?"Какой "+(count===1?"вариант":"из вариантов")+" примерим "+surfaceAction(target)+"?":"С чего начнём: с пола или стен?";
  const visualEvidence=state.shortlist.slice(0,2).every(p=>p.surface_photo&&!p.surface_photo_approximate)?"У первых вариантов есть фото фактуры. ":"";
- const spoken=greeting+firstSentence+colours+size+visualEvidence+caveat+question;
+ const spoken=greeting+(options.budgetPrice?"Эти позиции укладываются в заданную розничную цену. Наличие и окончательную стоимость уточним у менеджера. ":firstSentence)+colours+size+visualEvidence+caveat+question;
  state.catalogFocus=state.shortlist.map(productKey);$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();switchTo("catalogSection");showMariaQuickOffer(state.shortlist);
  // A new meaningful offer gets exactly one reuse of the owner-approved muted
  // recording. Cards stay usable; real voice begins after the recording.
@@ -925,18 +925,49 @@ function statedBudget(raw,q){
  return {amount,unit:perArea?"area":total?"total":null}
 }
 function budgetText(b){return formatNumber(b.amount,b.amount%1?2:0)+" ₽"+(b.unit==="area"?"/м²":b.unit==="total"?" всего":" (единица не уточнена)")}
+
+// Exact dated price per m²; no stock or final-price promise.
+function budgetCap(target){
+ const b=(target==="floor"||target==="wall"?dlg.budgets?.[target]:null)||dlg.budgets?.general;
+ return b?.unit==="area"&&Number.isFinite(b.amount)&&b.amount>0?BigInt(Math.round(b.amount*100)):null;
+}
+function filterBudgetPool(pool,target,cap=budgetCap(target)){
+ if(cap===null)return pool;
+ const safe=target==="floor"?pool.filter(p=>!/керамическая плитка/i.test(p.name)):pool;
+ return window.MariaRetail?.budgetCandidates?.(safe,cap)||[];
+}
+function showBudgetOptions(q,raw,surface,cap,relative=false){
+ const where=surface==="both"?null:surface||dlg.activeSurface;
+ if(where!=="floor"&&where!=="wall"){reply("Для какой поверхности подобрать варианты в пределах бюджета: для пола или стен?");return true}
+ if(typeof cap!=="bigint"||cap<=0n){reply("Уточните комфортную цену за квадратный метр. Сравню опубликованные розничные цены.");return true}
+ if(!window.MariaRetail?.budgetCandidates||!window.MariaRetail?.rub){reply("Розничные цены сейчас недоступны. Сохраню бюджет, но не стану предлагать непроверенные цены.");return true}
+ const current={...(dlg.preferences[where]||{}),...preferences(q,raw)};
+ const excluded=priorOffers(where);
+ if(state.selected[where])excluded.add(productKey(state.selected[where]));
+ const opposite=where==="floor"?"wall":"floor";if(state.selected[opposite])excluded.add(productKey(state.selected[opposite]));
+ const pool=filterBudgetPool(eligibleProducts(current,excluded),where,cap),fresh=variedProducts(pool,where,5);
+ if(!fresh.length){reply("По этим условиям новых вариантов в пределах "+window.MariaRetail.rub(cap)+"/м² с подтверждённой розничной ценой не нашла. Могу сохранить выбранные материалы и показать ранее рассмотренные позиции или уточнить условия.");return true}
+ dlg.activeSurface=where;dlg.preferences[where]=current;
+ showRecommendations(fresh,(relative?"Нашла более доступные варианты":"В пределах бюджета по розничным ценам сайта от 30.12.2026")+" (до "+window.MariaRetail.rub(cap)+"/м²). Наличие и окончательную цену подтвердит менеджер:",where,current,{budgetPrice:true});return true;
+}
 function budgetReply(q,raw,surface){
  const budget=statedBudget(raw,q),key=surface&&surface!=="both"?surface:"general";
  if(budget){
   dlg.budgets={...(dlg.budgets||{}),[key]:budget};dlg.budgetPending=budget.unit?null:key;
+  if(budget.unit==="area"&&surface!=="both"&&(surface||dlg.activeSurface))return showBudgetOptions(q,raw,surface,BigInt(Math.round(budget.amount*100)));
   reply("Запомнила "+(key==="general"?"ваш бюджет":"бюджет для "+surfaceName(key))+": до "+budgetText(budget)+". "+(budget.unit?"":"Это за квадратный метр или за весь заказ? ")+"Сравним с розничным ориентиром сайта, а действующую цену подтвердит менеджер. Сохраню ограничение для запроса.");return true
  }
  if(dlg.budgetPending&&/^(?:(?:это |да )?за |на )?(?:м2|м|квадратный метр|квадрат|метр|весь заказ|все|всю плитку|всего)$/.test(q)){
   const key=dlg.budgetPending,b=dlg.budgets?.[key];if(!b)return false;
   b.unit=/весь|все|всю|всего/.test(q)?"total":"area";dlg.budgetPending=null;
+  if(b.unit==="area"&&(key!=="general"||dlg.activeSurface))return showBudgetOptions(q,raw,key==="general"?null:key,BigInt(Math.round(b.amount*100)));
   reply("Поняла: до "+budgetText(b)+". Сохраню это ограничение для запроса менеджеру. Сейчас точную цену подтвердить не могу.");return true
  }
  if(/^(?:дорого|слишком дорого|подешевле|дешевле|можно дешевле|есть подешевле|а подешевле|а дешевле)(?: |$)/.test(q)&&!/перв|втор|трет|четверт|пят/.test(q)){
+  const where=surface==="both"?null:surface||dlg.activeSurface||null;
+  const cap=budgetCap(where),item=(where&&state.selected[where])||dlg.lastProduct;
+  const ref=(where&&item)?window.MariaRetail?.unitPriceMinor?.(item):null;
+  if(where&&(cap!==null||typeof ref==="bigint")){const bound=typeof ref==="bigint"?(cap===null||ref-1n<cap?ref-1n:cap):cap;return showBudgetOptions(q,raw,where,bound,true)}
   const b=dlg.budgets?.[key]||dlg.budgets?.general;
   reply((b?"Помню ограничение: до "+budgetText(b)+". ":"Какой бюджет за квадратный метр вам комфортен? ")+"Могу сравнить розничные цены сайта от 30.12.2026, но действующую цену, наличие и особые условия уточнит менеджер. Предложу варианты после проверки.");return true
  }
@@ -1284,7 +1315,8 @@ function handleQuestion(raw){
  const target=surface==="both"?null:surface||dlg.activeSurface;
  const price=/цен[ауые]|стоим|стоит|налич|достав|купить|скидк|рубл/.test(q);
  const quantity=/рас+ч|посчит|сколько.*плитк|сколько.*(?:штук|упаков|заказ)|колич|площад|квадрат|метр|упаков|короб|поддон/.test(q)&&!(price&&/сколько.*(?:стоит|стоим)|цен[ауые]|стоимость/.test(q));
- if(budgetReply(q,raw,surface)){dlg.nextAction=savedNext;return}
+ const priorBudgetShortlist=state.shortlist;
+ if(budgetReply(q,raw,surface)){if(state.shortlist===priorBudgetShortlist)dlg.nextAction=savedNext;return}
  if(/^(?:спасибо(?: большое)?|большое спасибо|благодарю|понятно|ясно|ок|отлично)$/.test(q)){
   dlg.nextAction=savedNext;reply("Пожалуйста! "+(savedNext==="estimate"?"Можем посчитать количество, когда будете готовы.":savedNext==="remaining-surface"?"Можем подобрать плитку на оставшуюся поверхность.":"Если нужно, продолжим подбор."));return
  }
