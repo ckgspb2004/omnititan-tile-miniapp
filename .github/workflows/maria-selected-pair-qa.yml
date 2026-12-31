@@ -1,0 +1,59 @@
+name: Isolated selected pair dialogue browser QA
+on:
+  push:
+    branches: [maria-selected-pair-dialogue-20261231]
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-qa-server.log 2>&1 &
+      - name: Real browser selected pair consultation
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict'),{chromium,webkit}=require('playwright');
+          (async()=>{
+            const mobile=process.env.ENGINE==='webkit';
+            const browser=await (mobile?webkit:chromium).launch({headless:true});
+            try{
+              const page=await browser.newPage(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true}:{viewport:{width:1340,height:940}});
+              await page.route('**/api/maria/speech',r=>r.fulfill({status:503,body:'{"error":"QA only"}'}));
+              const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+              await page.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===187,{timeout:20000});
+              assert.equal(await page.locator('.buyer-room-options button').count(),6);
+              const ask=async(q)=>{await page.evaluate(q=>window.mariaApp.handleQuestion(q),q);return page.evaluate(()=>window.mariaApp.state.lastReply)};
+              const snapshot=()=>page.evaluate(()=>{const a=window.mariaApp,s=a.state;return JSON.stringify({room:s.roomName,f:s.selected.floor?.name,w:s.selected.wall?.name,dimensions:a.calculate().dimensions,shortlist:s.shortlist.map(p=>p.name),quote:document.querySelector('#quoteText').value,active:document.querySelector('section.active')?.id})});
+              let t=await ask('Они сочетаются?');assert.match(t,/Сначала выберем плитку на пол и на стены/);
+              await page.locator('#buyerBedroom').click();
+              await page.waitForFunction(()=>window.mariaApp.state.roomName==='спальни');
+              const p=await page.evaluate(()=>{let s=window.mariaApp.state.products;let f=s.find(p=>p.brand==='AXIMA'&&p.name==='Barcelona кофейная'),w=s.find(p=>p.name.includes('AA60902P'));return {f:f.brand+'|'+f.name,w:w.brand+'|'+w.name,fn:f.name,wn:w.name}});
+              await page.evaluate(p=>window.mariaApp.importShowroomSelection({floor:p.f}),p);
+              let z=await snapshot(); t=await ask('Сочетаются ли они?');assert.match(t,/Пока вижу только пол/);assert.equal(await snapshot(),z);
+              await page.evaluate(p=>window.mariaApp.importShowroomSelection({wall:p.w}),p);
+              z=await snapshot();
+              for(const q of ['А они хорошо сочетаются?','Как они сочетаются?','Как пол и стены смотрятся вместе?','Сочетаются ли они?']){
+                t=await ask(q);assert.ok(t.includes(p.fn)&&t.includes(p.wn),t);assert.match(t,/Для спальни/);assert.match(t,/Реальный тон и пригодность/);assert.equal(await snapshot(),z,q);
+              }
+              t=await ask('Как они сочетаются вместе и не скользят ли?');assert.match(t,/противоскольжения/);
+              assert.equal(await snapshot(),z);
+              assert.equal(errors.length,0,errors.join(' | '));
+              assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+              console.log('MARIA_SELECTED_PAIR_READONLY_PASS '+process.env.ENGINE+' 6 rooms; 187 positions; no selection, calc or quote mutation');
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
