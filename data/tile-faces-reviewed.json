@@ -1591,6 +1591,28 @@
           "orientation": "fixed"
         }
       ]
+    },
+    "AGE ART|Marmara White AA945007M": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/9d7a424af8a36132.jpg",
+          "sha256": "9d7a424af8a361325e2d863e23a630b8fd91c6b6b3777b8842d4c5fabdb727fc",
+          "source_image": "https://ageart.ru/catalog/100049_2.jpg",
+          "product_source": "https://ageart.ru/katalog/marmara-white-aa945007m",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/72fa818031b05314.jpg",
+          "sha256": "72fa818031b053146fabdc643dbc40d00da70c7469cb3bc47f25b1603a364025",
+          "source_image": "https://ageart.ru/catalog/100049_3.jpg",
+          "product_source": "https://ageart.ru/katalog/marmara-white-aa945007m",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
     }
   }
 }

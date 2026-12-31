@@ -789,8 +789,23 @@
       "score": 0
     },
     "AGE ART|Marmara White AA945007M": {
-      "status": "no_surface_candidate",
-      "gallery_count": 5
+      "status": "gallery_surface_candidate",
+      "gallery_count": 5,
+      "path": "assets/tile-surfaces/9d7a424af8a36132.jpg",
+      "source_image": "https://ageart.ru/catalog/100049_2.jpg",
+      "product_source": "https://ageart.ru/katalog/marmara-white-aa945007m",
+      "review": "visual-slab-photo",
+      "score": 0,
+      "source_kind": "factory_primary_photo",
+      "sha256": "9d7a424af8a361325e2d863e23a630b8fd91c6b6b3777b8842d4c5fabdb727fc",
+      "source_sha256": "9d7a424af8a361325e2d863e23a630b8fd91c6b6b3777b8842d4c5fabdb727fc",
+      "source_dimensions": [
+        550,
+        275
+      ],
+      "face_count_verified": 2,
+      "rights": "approved-project-scope",
+      "review_note": "Exact AGE ART SKU/H1/900×450, actual own li[data-src] gallery. Source JPEGs visibly flat with different horizontal mineral band groups; native broad D4 luma 0.39223/highpass 0.36329, refined luma 0.22746/highpass 0.25699; no translated/reflected duplicate established. Raw 550×275 EXIF1, no crop or color modification."
     },
     "AGE ART|Metallic Grey AA60775L": {
       "status": "gallery_surface_candidate",

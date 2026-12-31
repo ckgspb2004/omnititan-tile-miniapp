@@ -160,7 +160,8 @@
     "AXIMA|Bergen светло-бежевый",
     "AXIMA|Geneva бежевая",
     "AXIMA|Geneva светло-серая",
-    "AXIMA|Bergen светло-кофейный"
+    "AXIMA|Bergen светло-кофейный",
+    "AGE ART|Marmara White AA945007M"
   ],
   "rejected": [
     "AGE ART Slim|Alabastri Light rey PR21",
@@ -243,7 +244,8 @@
     "AXIMA|Bergen светло-бежевый",
     "AXIMA|Geneva бежевая",
     "AXIMA|Geneva светло-серая",
-    "AXIMA|Bergen светло-кофейный"
+    "AXIMA|Bergen светло-кофейный",
+    "AGE ART|Marmara White AA945007M"
   ],
   "r7_revision": {
     "date": "2026-12-30",
@@ -305,5 +307,26 @@
       52935420636,
       52936071595
     ]
+  },
+  "r24_revision": {
+    "date": "2026-12-31",
+    "new_exact_photos": [
+      "AGE ART|Marmara White AA945007M"
+    ],
+    "additional_verified_faces": [
+      "AGE ART|Marmara White AA945007M"
+    ],
+    "source_run": 52936450700,
+    "image_qa_run": 52937313012,
+    "source_review": "Exact own first-party AGE ART SKU and 900×450 format; raw JPEG 550×275, EXIF1, separate flat faces. No geometry edit.",
+    "raw_stage_run": 52937927880,
+    "pair_d4": {
+      "broad_luma": 0.39223,
+      "broad_highpass": 0.36329,
+      "refined_luma": 0.22746,
+      "refined_highpass": 0.25699,
+      "min_overlap": 0.35,
+      "visual": "two distinct full flat slab mineral bands"
+    }
   }
 }
