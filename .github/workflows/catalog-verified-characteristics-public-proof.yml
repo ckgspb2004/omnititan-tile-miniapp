@@ -1,0 +1,72 @@
+name: Audited catalog characteristics public exact proof
+on:
+  push:
+    branches: [catalog-verified-characteristics-public-proof-20261231]
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify six exact public runtime blobs
+        run: |
+          set -eu
+          base=https://ckgspb2004.github.io/omnititan-tile-miniapp
+          mkdir -p /tmp/brisbane-public
+          cat >/tmp/brisbane-expected <<'EOF'
+          892fd8e05c04807ea6c2d2ae0e8971fd587e774e data/official-axima-catalog.json
+          f81df131de7d0270365cb8ead1ab89a0ed60d3bc data/official-china-catalog.json
+          709ee1cdd11798bf3b44bf288d750f63c5c4c06e catalog-finish-evidence.js
+          c0bae8b50b0f3be01bd82332e305464305dfbfe5 maria.js
+          e07365e30bca0f45541833cd86a5cfe044b35909 maria.html
+          2698866498aafc4672193d4aaee26fc8d33e7c03 index.html
+          EOF
+          for attempt in $(seq 1 24); do
+            ok=0
+            while read -r expected file; do
+              dest="/tmp/brisbane-public/$(printf '%s' "$file" | tr / _)"
+              status=$(curl -sS -L --max-time 15 -o "$dest" -w '%{http_code}' "$base/$file?v=verified-characteristics-ed09-$attempt" || true)
+              actual=$(git hash-object "$dest" 2>/dev/null || true)
+              if test "$status" = 200 && test "$actual" = "$expected"; then
+                echo "PUBLIC_PASS $file $status $actual"; ok=$((ok+1))
+              else echo "PUBLIC_WAIT $file $status $actual expected $expected"; fi
+            done </tmp/brisbane-expected
+            if test "$ok" = 6; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Actual public source and verified fact consultation
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict'),crypto=require('node:crypto'),{chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try{
+              const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+              await page.route('**/api/maria/speech',r=>r.fulfill({status:503,body:'{"error":"QA only"}'}));
+              const scripts=[];page.on('response',r=>{if(/\/maria\.js\?v=20261231-verified-characteristics-r1$/.test(r.url()))scripts.push(r)});
+              const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+              const doc=await page.goto('https://ckgspb2004.github.io/omnititan-tile-miniapp/maria.html?v=20261231-verified-characteristics-r1',{waitUntil:'domcontentloaded'});assert.equal(doc.status(),200);
+              await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===187,{timeout:20000});
+              assert.equal(scripts.length,1);
+              const b=await scripts[0].body();assert.equal(crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex'),'c0bae8b50b0f3be01bd82332e305464305dfbfe5');
+              const counts=await page.evaluate(()=>{const s=window.mariaApp.state;return [s.products.filter(p=>p.surface).length,s.products.filter(p=>p.surface_photo).length]});assert.deepEqual(counts,[12,155]);
+              for(const [name,finish] of [['Geneva бежевая','матовая'],['Azul Fantastico АА120913Р','полированная']]){
+                await page.evaluate(name=>window.mariaApp.handleQuestion('Какая поверхность у '+name+'?'),name);
+                const r=await page.evaluate(()=>window.mariaApp.state.lastReply);assert.ok(r.includes(name)&&r.includes(finish),r);
+              }
+              await page.evaluate(()=>window.mariaApp.handleQuestion('Какая толщина у Delhi бежевый?'));
+              assert.match(await page.evaluate(()=>window.mariaApp.state.lastReply),/10 мм по карточке поставщика, 11 мм по заводскому прайсу/);
+              assert.equal(await page.evaluate(()=>window.mariaApp.state.selected.floor===null&&window.mariaApp.state.selected.wall===null),true);
+              assert.equal(errors.length,0,errors.join(' | '));
+              console.log('PUBLIC_12_VERIFIED_FINISH_AND_DELHI_CONFLICT_PASS');
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
