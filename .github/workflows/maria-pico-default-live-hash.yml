@@ -1,0 +1,31 @@
+name: Default voice published bytes
+on:
+  push:
+    branches: [maria-pico-default-20261231]
+    paths: ['.github/workflows/maria-pico-default-live-hash.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact published files including old Telegram menu entry
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict'), crypto=require('node:crypto');
+          const base='https://ckgspb2004.github.io/omnititan-tile-miniapp/';
+          const files={'maria.js':'cbae07db308dba8fd9a033644c571c08f9ff9fcf','maria.html':'5d1cb3ad939093ff15cb701802fe7162a9528081','index.html':'4ce34d6219b96f7dbf42a2274e1e0202c5fa0aa0','maria-showroom-entry.js':'08567fccb982d71704574bc4180dc653aa99a9f8','assets/maria-voice/maria-pico-server.mjs':'9dc0fe443a638c10b102ab64ba05e68e63a16488'};
+          (async()=>{
+             for(const [name,h] of Object.entries(files)){
+              const query=name==='index.html'?'?v=20261219-10':'?v=20261231-pico-default-r1';
+              const r=await fetch(base+name+query,{redirect:'error',signal:AbortSignal.timeout(15000)});
+              assert.equal(r.status,200,name);
+              const b=Buffer.from(await r.arrayBuffer()), actual=crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
+              assert.equal(actual,h,name);console.log('DEFAULT_PUBLIC_EXACT',name,actual);
+            }
+          })().catch(e=>{console.error(e.name,e.message);process.exit(1)});
+          JS
