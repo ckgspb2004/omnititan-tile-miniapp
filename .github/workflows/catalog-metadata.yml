@@ -1,40 +1,39 @@
-name: Verify catalog formats and descriptions from public supplier pages
+name: Catalog priority metadata evidence (manual, read-only)
 on:
-  push:
-    paths:
-      - scripts/enrich_catalog_metadata.py
-      - .github/workflows/catalog-metadata.yml
   workflow_dispatch:
+    inputs:
+      approval:
+        description: Enter AUDIT_10_PUBLIC_PRODUCTS after explicit scope review
+        required: true
+        type: string
 permissions:
-  contents: write
+  contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 14
+    if: ${{ inputs.approval == 'AUDIT_10_PUBLIC_PRODUCTS' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: true
-      - name: Fetch supplier facts with controlled concurrency
-        run: python3 scripts/enrich_catalog_metadata.py
-      - name: Commit sourced catalog data
+          persist-credentials: false
+      - name: Produce bounded review evidence (no catalog write)
         run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/official-axima-catalog.json data/official-china-catalog.json
-          if git diff --cached --quiet; then echo "NO_METADATA_CHANGES"; exit 0; fi
-          git commit -m "Enrich product dimensions and descriptions from supplier product pages"
-          git fetch origin main
-          git rebase origin/main
-          git push origin HEAD:main
-      - name: Summarize resulting product metadata
-        run: |
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          p=[x for f in ('data/official-axima-catalog.json','data/official-china-catalog.json') for x in json.loads(Path(f).read_text())['products']]
-          print('SOURCED_FORMATS',sum(x.get('format')!='Формат уточняется' for x in p))
-          print('SOURCED_DESCRIPTIONS',sum(bool(x.get('description')) for x in p))
-          print('TOTAL_SKU',len(p))
+          set -eu
+          mkdir -p audit-output
+          python3 -B scripts/audit_priority_finish_readonly.py --execute > audit-output/priority-finish-evidence.json
+          python3 -B - <<'PY'
+          import hashlib,json,pathlib
+          p=pathlib.Path("audit-output/priority-finish-evidence.json")
+          d=json.loads(p.read_text(encoding="utf-8"))
+          assert d["applied"] is False and len(d["records"])==10
+          print("READ_ONLY_EVIDENCE_SHA256",hashlib.sha256(p.read_bytes()).hexdigest())
+          print("REVIEW_REQUIRED_NO_CATALOG_WRITE",len(d["records"]))
           PY
+          git diff --exit-code -- data/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: priority-finish-evidence
+          path: audit-output/priority-finish-evidence.json
+          retention-days: 7
+          if-no-files-found: error
