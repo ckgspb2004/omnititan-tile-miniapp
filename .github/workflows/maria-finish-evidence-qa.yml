@@ -1,0 +1,90 @@
+name: Verified finish gate and parser contract
+on:
+  push:
+    branches: [maria-finish-evidence-20261231]
+permissions:
+  contents: read
+jobs:
+  parser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -B - <<'PY'
+          import sys
+          sys.path.insert(0,'scripts')
+          from enrich_catalog_metadata import verified_product_surface as surface
+          title='Pure Baby Cream matt C2'
+          nav='<nav>Поверхность <a>Полированная (глянцевая)</a> <a>Матовая</a></nav>'
+          head='<h1>Керамогранит AGE ART Slim '+title+', размер 1200x600</h1>'
+          def row(s='Матовый',next='Форма'):
+              return '<h2>Характеристики</h2><div>Тип плитки</div><div>Поверхность:</div><a>'+s+'</a><div>'+next+'</div>'
+          assert surface(nav+head+row(),title)=='матовая'
+          assert surface(nav+head+row('Матовая'),title)=='матовая'
+          assert surface(nav+head+row('Полированная (глянцевая)'),title)=='полированная'
+          assert surface(nav+head+row('Глянец'),title)=='глянцевая'
+          assert surface(nav+head+row('Рельефная'),title)=='рельефная'
+          assert surface(nav+head,title) is None
+          assert surface(nav+head+row(),'Pure Baby Khaki matt C4') is None
+          assert surface(nav+head+row('Полированная (глянцевая) Матовая'),title) is None
+          assert surface(nav+head+row('неизвестно'),title) is None
+          assert surface(nav+head+row('Матовый','Описание'),title) is None
+          assert surface(nav+head+row()+row('Полированная'),title) is None
+          assert surface(nav+head+head+row(),title) is None
+          print('FINISH_PARSER_PRODUCT_SCOPE_12_FIXTURES_PASS')
+          PY
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-qa-server.log 2>&1 &
+      - name: Real browser finish claims fail closed in both public entry points
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict'),{chromium,webkit}=require('playwright');
+          (async()=>{
+            const mobile=process.env.ENGINE==='webkit',browser=await (mobile?webkit:chromium).launch({headless:true});
+            try{
+              const page=await browser.newPage(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true}:{viewport:{width:1340,height:940}});
+              await page.route('**/api/maria/speech',r=>r.fulfill({status:503,body:'{"error":"QA only"}'}));
+              const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+              await page.goto('http://127.0.0.1:8765/maria.html',{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===187,{timeout:20000});
+              const facts=await page.evaluate(()=>window.mariaApp.state.products.filter(p=>p.surface).map(p=>[p.brand,p.name,p.surface]));
+              assert.deepEqual(facts.sort(),[['AXIMA','Barcelona кофейная','матовая'],['AXIMA','Brisbane серый','матовая'],['AGE ART Slim','Pure Baby Cream matt C2','матовая'],['AGE ART','Carrara AA60902P','полированная']].sort());
+              assert.equal(await page.locator('.buyer-room-options button').count(),6);
+              const ask=async(q)=>{await page.evaluate(q=>window.mariaApp.handleQuestion(q),q);return page.evaluate(()=>window.mariaApp.state.lastReply)};
+              const unknown=await ask('Какая поверхность у Pure Baby Khaki matt C4?');assert.match(unknown,/тип поверхности не подтверждён/);assert.doesNotMatch(unknown,/Полированная поверхность|полированная|матовая поверхность/i);
+              for(const [name,finish] of [['Barcelona кофейная','матовая'],['Brisbane серый','матовая'],['Pure Baby Cream matt C2','матовая'],['Carrara AA60902P','полированная']]){
+                const reply=await ask('Какая поверхность у '+name+'?');assert.ok(reply.includes(name)&&reply.includes(finish),reply);
+              }
+              assert.equal(await page.evaluate(()=>{const p=window.mariaApp.state.products.find(p=>p.name==='Barcelona кофейная');return window.MariaFinishEvidence.verified({...p,source:'https://ageart.ru/katalog/wrong'})}),null);
+              await ask('Подбери полированную плитку на стены');
+              assert.ok(await page.evaluate(()=>window.mariaApp.state.shortlist.every(p=>p.surface==='полированная')));
+              await page.goto('http://127.0.0.1:8765/?guide=off',{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>document.querySelector('#catalogueCount')?.textContent.includes('193'),{timeout:20000});
+              for(const [name,text] of [['Barcelona кофейная','Поверхность: матовая'],['Pure Baby Khaki matt C4','Поверхность: уточняется']]){
+                await page.locator('#catalogueSearch').fill(name);
+                await page.locator('#products .product').first().click();
+                await page.waitForFunction(()=>document.querySelector('#tileDetail')?.open);
+                assert.match(await page.locator('#tileDetailNote').innerText(),new RegExp(text));
+                await page.locator('#closeTileDetail').click();
+              }
+              assert.equal(errors.length,0,errors.join(' | '));
+              console.log('VERIFIED_FINISH_GATE_4_OF_187_MARIA_AND_LEGACY_PASS '+process.env.ENGINE);
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
