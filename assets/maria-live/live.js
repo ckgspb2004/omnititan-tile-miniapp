@@ -86,8 +86,10 @@ function connectBasic(source,audioContext){
  const samples=new Float32Array(analyser.fftSize),byteSamples=new Uint8Array(analyser.fftSize);
  try{source.connect(analyser);analyser.connect(audioContext.destination)}catch(e){try{source.disconnect(analyser)}catch{}try{analyser.disconnect(audioContext.destination)}catch{}throw e}
  const token={source,analyser,mode:'basic'};active=token;stats.mode='basic';canvas.dataset.live='speaking';canvas.dataset.mode='basic';
- let envelope=0;
- function loop(){
+ let envelope=0,lastFrame=0;
+ function loop(now){
+  if(options.gentle&&lastFrame&&now-lastFrame<33){raf=requestAnimationFrame(loop);return}
+  const dt=lastFrame?Math.max(1,Math.min(100,now-lastFrame)):33;lastFrame=now;
   if(active!==token||gl.isContextLost())return;
   let power=0;
   if(typeof analyser.getFloatTimeDomainData==='function'){
@@ -97,8 +99,8 @@ function connectBasic(source,audioContext){
    analyser.getByteTimeDomainData(byteSamples);
    for(let i=0;i<byteSamples.length;i++){const x=(byteSamples[i]-128)/128;power+=x*x}
   }
-  const rms=Math.sqrt(power/samples.length),target=Math.max(0,Math.min(.32,(rms-.012)*2.35));
-  envelope+=(target-envelope)*(target>envelope ? .46 : .24);
+  const rms=Math.sqrt(power/samples.length),target=Math.max(0,Math.min(options.gentle?.17:.32,(rms-.012)*(options.gentle?1.35:2.35)));
+  envelope+=(target-envelope)*(options.gentle?(1-Math.exp(-dt/(target>envelope?110:155))):(target>envelope?.46:.24));
   const jaw=envelope<.008?0:envelope;
   setWeights({jaw_drop:jaw,lower_lip_depressor_l:jaw*.07,lower_lip_depressor_r:jaw*.07});
   stats.basicAudioFrames++;if(rms>.012)stats.basicSignalFrames++;stats.basicEnergyMax=Math.max(stats.basicEnergyMax,rms);stats.basicJawMax=Math.max(stats.basicJawMax,jaw);

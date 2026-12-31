@@ -2,6 +2,7 @@
 (()=>{
  const $=id=>document.getElementById(id),mobile=window.matchMedia("(max-width:790px)");
  const key=p=>p.brand+"|"+p.name;
+ if(new URLSearchParams(location.search).get("embedded")==="1")document.body.classList.add("embedded-maria");
  function app(){return window.mariaApp}
  function activeSection(){return document.querySelector(".workspace-section.active")?.id||"catalogSection"}
  function scrollToWorkspace(){if(!mobile.matches)return;requestAnimationFrame(()=>{document.querySelector(".workspace")?.scrollIntoView({block:"start",behavior:"instant"})})}
@@ -67,7 +68,7 @@
   const a=app();if(!a)return;
   const s=a.state,f=!!s.selected.floor,w=!!s.selected.wall,room=currentRoom(s),section=activeSection(),ready=s.products.length>0;
   for(const entry of Object.values(rooms)){const button=$("buyer"+entry.cap);button.disabled=!ready;button.setAttribute("aria-pressed",String(room===entry.id));}
-  $("buyerStepLabel").textContent=!room&&!f&&!w?"Для какой комнаты подбираем плитку?":section==="calcSection"?"Рассчитайте количество":f&&w?"Пол и стены выбраны":room?"Сравните плитку для "+rooms[room].gen:"Выберите поверхность";
+  $("buyerStepLabel").textContent=!room&&!f&&!w?"1. Выберите комнату":section==="calcSection"?"Рассчитайте количество":f&&w?"Пол и стены выбраны":room?"2. Сравните плитку для "+rooms[room].gen:"Выберите поверхность";
   $("buyerCurrentChoice").textContent=(f?"Пол: выбран":"Пол: не выбран")+" · "+(w?"Стены: выбраны":"Стены: не выбраны");
   const next=$("buyerNext");next.textContent=f&&w?"Рассчитать количество":f?"Выбрать плитку на стены":w?"Выбрать плитку на пол":"Выбрать плитку на пол";
   $("buyerNextHint").textContent=f&&w?"Укажите реальные размеры своей комнаты.":f||w?"Выбранная плитка сохранится.":"Плитку на пол и стены выбираем отдельно.";
@@ -82,6 +83,7 @@
  }
  function chooseRoom(room){
   const a=app();if(!a?.state.products.length)return;
+  if(mobile.matches)setMobileFullHeight(false);
   a.buyerOpenRoom(room);sync();
   // Preserve the visible seller flow. Do not jump to the lower catalogue.
  }
@@ -120,6 +122,8 @@
  }
  fullHeightButton?.addEventListener("click",()=>setMobileFullHeight(fullHeightButton.getAttribute("aria-expanded")!=="true"));
  $("mariaMobileRecordedMotion")?.addEventListener("click",()=>$("playIntro")?.click());
+ $("mariaMobileRoomReturn")?.addEventListener("click",()=>{setMobileFullHeight(false);scrollToPlan()});
+ setMobileFullHeight(false);
  function layout(){if(!mobile.matches)setMobileFullHeight(false);if(mobile.matches){$("buyerAdvanced").open=false}else $("buyerAdvanced").open=true;sync()}
  document.addEventListener("maria-buyer-followup",()=>{sync();scrollToPlan()});
  mobile.addEventListener("change",layout);layout();
