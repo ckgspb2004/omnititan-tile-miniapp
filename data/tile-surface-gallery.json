@@ -625,11 +625,22 @@
     },
     "AGE ART|AA157008": {
       "status": "gallery_surface_candidate",
-      "path": "assets/tile-surfaces/d2cb00aa3f22d051.jpg",
-      "source_image": "https://ageart.ru/catalog/101765_9.jpg",
+      "path": "assets/tile-surfaces/ffd9ec079a6d9b8f.jpg",
+      "source_image": "https://ageart.ru/catalog/101765_6.jpg",
       "product_source": "https://ageart.ru/katalog/aa157008",
       "gallery_count": 8,
-      "score": 0
+      "score": 0,
+      "review": "visual-slab-photo",
+      "source_kind": "factory_primary_photo",
+      "sha256": "ffd9ec079a6d9b8ff7ed9a8d93990765abe074a0f7bfad03cbfb148fe789e4a7",
+      "source_sha256": "ffd9ec079a6d9b8ff7ed9a8d93990765abe074a0f7bfad03cbfb148fe789e4a7",
+      "source_dimensions": [
+        548,
+        1080
+      ],
+      "face_count_verified": 2,
+      "rights": "approved-project-scope",
+      "review_note": "Exact AGE ART AA157008 H1/1500×750 and observed own li[data-src] gallery. Two full white stone slabs with dense burgundy-brown vein/breccia patterns independently directly visually reviewed, different structures, no margin/padding or scene. Native D4 broad luma .39911/highpass .12364 and refined luma .29926/highpass .04781 (792 shifts/min35% overlap); immutable cross-SKU SHA/tree/manifest/gallery preflight passed. Raw both 548×1080 EXIF1 unchanged. Native ratio1.970803 vs physical2:1, relative deviation1.4599% within 1.5% gate. Renderer centers physical fit losing nominal 8 px of 548 source-short width only (~4px each edge), not the source file; identity/pattern retained. Finish not verified."
     },
     "AGE ART|AA157010DS": {
       "status": "gallery_surface_candidate",
