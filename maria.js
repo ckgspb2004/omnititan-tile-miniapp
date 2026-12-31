@@ -1235,8 +1235,23 @@ function selectedPairAdvice(q){
  speak("Я вижу обе выбранные поверхности. "+tone+" "+photo+" Сверим реальный тон на образцах.");
  return true
 }
+// Logistics is not a catalogue-price query. No live inventory or freight feed
+// is connected here; answer before product, room, budget or quote mutations.
+function logisticsInquiry(q){
+ const delivery=/(?:^| )(?:достав[а-я]*|привез[а-я]*|привоз[а-я]*|перевоз[а-я]*|транспортиров[а-я]*|отгруз[а-я]*|срок[а-я]* (?:поставк[а-я]*|получени[а-я]*))(?: |$)/.test(q);
+ const pickup=/(?:^| )(?:самовывоз[а-я]*|забрать (?:сам[а-я]*|со склада|сегодня)|где (?:забрать|склад[а-я]*)|адрес склада)(?: |$)/.test(q);
+ const stock=/(?:^| )(?:в наличии|налич(?:ие|ия|ию|ием)|остат(?:ок|ка|ки|ков|ках)|на складе|складские остатки)(?: |$)/.test(q)
+  && !/(?:^| )налич(?:ие|ия|ию|ием) (?:фото[а-я]*|изображени[а-я]*|цен[а-я]*|характеристик[а-я]*|фактур[а-я]*)(?: |$)/.test(q);
+ if(!delivery&&!pickup&&!stock)return null;
+ const parts=[];
+ if(stock)parts.push("Актуальных складских остатков у меня нет. Наличие выбранного или указанного артикула, нужное количество, тон и калибр должен подтвердить менеджер.");
+ if(delivery)parts.push("Стоимость и срок доставки пока не подтверждены. Для расчёта перевозки нужны город или район, объём заказа и требования к разгрузке.");
+ if(pickup)parts.push("Возможность самовывоза, адрес склада, время и готовность заказа уточняет менеджер.");
+ return parts.join(" ")+" Текущую примерку и выбор не меняю. Можем продолжить подбор или подготовить отдельный запрос менеджеру.";
+}
 function handleQuestion(raw){
  const q=norm(raw);if(!q)return;appendMessage("user",raw);
+ const logistics=logisticsInquiry(q);if(logistics){reply(logistics);return}
  if(/(?:предлож|подбер|посовет|покаж|сдела|кака[яую]).*раскладк|раскладк.*(?:предлож|подбер|посовет)/.test(q)){const where=surfaceOf(q);if(where==="both"){reply("С какой поверхности начнём: с пола или стен? Раскладку для каждой можно предложить отдельно.");return}recommendDesigner(where||dlg.activeSurface);return}
  if(/(?:^| )(?:bobo|бобо)(?: |$)/.test(q)&&!/[a-zа-я]+\d/i.test(q)){
   const c=BOBO_COLLECTIONS.find(c=>(" "+q+" ").includes(" "+c.name.toLowerCase()+" "));
