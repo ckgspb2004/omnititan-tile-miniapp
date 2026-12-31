@@ -1,0 +1,35 @@
+name: Integrated six-room and mobile full-height acceptance
+on:
+  push:
+    branches: [maria-sixrooms-fullheight-integrated-20261231]
+    paths: ['.github/workflows/maria-sixrooms-integrated-qa.yml']
+permissions:
+  contents: read
+jobs:
+  integrated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check maria.js && node --check maria-buyer-mobile.js && node --check maria-showroom-entry.js && node --check room-renderer.js
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Verify every new room in both mobile engines
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/sixrooms-http.log 2>&1 &
+          node tests/extra-rooms-browser.cjs
+      - name: Verify expanded full-height photo in both engines and 3 sizes
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 >/tmp/fullheight-http.log 2>&1 &
+          node qa/maria-mobile-fullheight-r1.cjs chromium
+          node qa/maria-mobile-fullheight-r1.cjs webkit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-mobile-rooms-proof
+          path: |
+            room-test-evidence/
+            proof-*.png
