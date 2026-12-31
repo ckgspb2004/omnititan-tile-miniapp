@@ -1,0 +1,69 @@
+name: Maria selected pair public exact proof
+on:
+  push:
+    branches: [maria-selected-pair-public-proof-20261231]
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact public runtime
+        run: |
+          set -eu
+          base=https://ckgspb2004.github.io/omnititan-tile-miniapp
+          for attempt in $(seq 1 24); do
+            ok=0
+            for file in maria.html maria.js; do
+              case "$file" in
+                maria.html) expected=b5fe0c5b8a2993c59b6ecdf9cd3aef8b75e015e1;;
+                maria.js) expected=da50e91f879fe292eebf3ad0be9f685b34771cfd;;
+              esac
+              status=$(curl -sS -L --max-time 15 -o "/tmp/$file" -w '%{http_code}' "$base/$file?v=pair-a00db4516-$attempt" || true)
+              actual=$(git hash-object "/tmp/$file" 2>/dev/null || true)
+              if test "$status" = 200 && test "$actual" = "$expected"; then
+                echo "PUBLIC_PASS $file $status $actual"; ok=$((ok+1))
+              else echo "PUBLIC_WAIT $file $status $actual expected $expected"; fi
+            done
+            test "$ok" -ne 2 || exit 0
+            sleep 10
+          done
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Verify actual deployed natural question
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict'),crypto=require('node:crypto'),{chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try{
+              const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+              await page.route('**/api/maria/speech',r=>r.fulfill({status:503,body:'{"error":"QA only"}'}));
+              const scripts=[];page.on('response',r=>{if(/\/maria\.js\?v=20261231-pair-advice-r1$/.test(r.url()))scripts.push(r)});
+              const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+              const doc=await page.goto('https://ckgspb2004.github.io/omnititan-tile-miniapp/maria.html?v=20261231-pair-advice-r1',{waitUntil:'domcontentloaded'});
+              assert.equal(doc.status(),200);
+              await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===187,{timeout:20000});
+              assert.equal(scripts.length,1);
+              const b=await scripts[0].body();
+              assert.equal(crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex'),'da50e91f879fe292eebf3ad0be9f685b34771cfd');
+              await page.locator('#buyerBedroom').click();
+              await page.waitForFunction(()=>window.mariaApp.state.roomName==='спальни');
+              await page.evaluate(()=>window.mariaApp.importShowroomSelection({floor:'AXIMA|Barcelona кофейная',wall:window.mariaApp.state.products.find(p=>p.name.includes('AA60902P')).brand+'|'+window.mariaApp.state.products.find(p=>p.name.includes('AA60902P')).name}));
+              const state=()=>page.evaluate(()=>{const s=window.mariaApp.state;return [s.roomName,s.selected.floor?.name,s.selected.wall?.name,document.querySelector('#floorArea').textContent,document.querySelector('#wallArea').textContent,document.querySelector('#quoteText').value]});
+              const before=await state();
+              await page.evaluate(()=>window.mariaApp.handleQuestion('А они хорошо сочетаются?'));
+              const reply=await page.evaluate(()=>window.mariaApp.state.lastReply);
+              assert.match(reply,/Для спальни/);assert.ok(reply.includes(before[1])&&reply.includes(before[2]));assert.match(reply,/Реальный тон и пригодность/);
+              assert.deepEqual(await state(),before);
+              assert.equal(errors.length,0,errors.join(' | '));
+              console.log('PUBLIC_SELECTED_PAIR_DIALOGUE_PASS exact-script actual site without changes to selected materials or quote');
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
