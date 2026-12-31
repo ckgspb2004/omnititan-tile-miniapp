@@ -162,7 +162,10 @@
     "AXIMA|Geneva светло-серая",
     "AXIMA|Bergen светло-кофейный",
     "AGE ART|Marmara White AA945007M",
-    "AGE ART|Azul Fantastico АА120913Р"
+    "AGE ART|Azul Fantastico АА120913Р",
+    "AXIMA|Amsterdam коричневый",
+    "AGE ART|Nero Marquina marble AA120706P",
+    "AGE ART|AA120872MC"
   ],
   "rejected": [
     "AGE ART Slim|Alabastri Light rey PR21",
@@ -179,14 +182,12 @@
     "AGE ART|AA120211AS",
     "AGE ART|AA120213AS",
     "AGE ART|AA120214",
-    "AGE ART|AA120872MC",
     "AGE ART|AA157007DS",
     "AGE ART|AA157008",
     "AGE ART|AA157010DS",
     "AGE ART|Arabescato Orobico Marmi AA120918P",
     "AGE ART|Calacata Infinity AA120904P",
     "AGE ART|Light Onyx AA960042P",
-    "AGE ART|Nero Marquina marble AA120706P",
     "AGE ART|Palissandro Gold AA120701P",
     "AGE ART|PC60001 + PC60885+АА120901+АА120703+Victory Dark 1,8X1,2М",
     "AGE ART|PC60885 + AA60902P",
@@ -194,7 +195,6 @@
     "AGE ART|PS11",
     "AGE ART|Travertino Ivory AA120102T",
     "AGE ART|Travertino White AA120101T",
-    "AXIMA|Amsterdam коричневый",
     "AXIMA|Brooklyn белый",
     "AXIMA|Portland"
   ],
@@ -246,7 +246,10 @@
     "AXIMA|Geneva светло-серая",
     "AXIMA|Bergen светло-кофейный",
     "AGE ART|Marmara White AA945007M",
-    "AGE ART|Azul Fantastico АА120913Р"
+    "AGE ART|Azul Fantastico АА120913Р",
+    "AXIMA|Amsterdam коричневый",
+    "AGE ART|Nero Marquina marble AA120706P",
+    "AGE ART|AA120872MC"
   ],
   "r7_revision": {
     "date": "2026-12-30",
@@ -352,5 +355,66 @@
       "hold_possible_repeat": 0,
       "review": "Exact own first-party AGE ART Cyrillic SKU/H1 and 1200×600; seven separate complete 2000×1000 raw JPEGs visually inspected, no crop/color edit; rejected source _10 not reused, square _9 not split."
     }
+  },
+  "r25_revision": {
+    "date": "2026-12-31",
+    "new_exact_photos": [
+      "AXIMA|Amsterdam коричневый",
+      "AGE ART|Nero Marquina marble AA120706P",
+      "AGE ART|AA120872MC"
+    ],
+    "source_run": 52938343338,
+    "image_qa_runs": [
+      52938763571,
+      52938890917,
+      52939218599
+    ],
+    "source_review": "Three exact own supplier H1, 1200×600 and actual li[data-src] source records; full flat original JPEGs visually independently reviewed; no crop, resize or color correction. Physical ratio2 with one-pixel max source aspect deviation; one face individually per product, no multiface increment. Existing Amsterdam matte10 characteristics preserved; Nero and AA120872MC finish unverified.",
+    "source_images": [
+      {
+        "key": "AXIMA|Amsterdam коричневый",
+        "url": "https://ageart.ru/catalog/101694_4.jpg",
+        "sha256": "63838c4fe0c3859be1505681c4367a1fd5aa453c9ef7dedffaa795c482f166d9",
+        "page_sha256": "b3a01367ca63a52395406079afefe2aa3a2cda920b9fa19de36a0dde494218cc",
+        "dimensions": [
+          1181,
+          591
+        ],
+        "bytes": 977770,
+        "exif_orientation": 1
+      },
+      {
+        "key": "AGE ART|Nero Marquina marble AA120706P",
+        "url": "https://ageart.ru/catalog/101366_3.jpg",
+        "sha256": "7f25742fc8ef90ba0116e8ea1fd3c718936d8df450d1120e9b7d7d09defd8ab5",
+        "page_sha256": "1834c71045c04b1cb49679784c96b8aee04207295ce830ac2e6a9340c7699792",
+        "dimensions": [
+          1000,
+          2000
+        ],
+        "bytes": 473689,
+        "exif_orientation": null
+      },
+      {
+        "key": "AGE ART|AA120872MC",
+        "url": "https://ageart.ru/catalog/101756_2.jpg",
+        "sha256": "1f69133fc0d7dbc098adcfcc7e55072c37895ce866f5ea461f646126b7688bff",
+        "page_sha256": "78c403905092747e56b08cd52caa802ce1892c6c7dac1b3290de61516ff25bd9",
+        "dimensions": [
+          429,
+          859
+        ],
+        "bytes": 121010,
+        "exif_orientation": 1
+      }
+    ],
+    "previous_rejected_sources": [
+      "https://ageart.ru/catalog/101694_8.jpg",
+      "https://ageart.ru/catalog/101366_7.jpg",
+      "https://ageart.ru/catalog/101756_7.jpeg",
+      "https://ageart.ru/catalog/101694_7.jpg"
+    ],
+    "raw_stage_run": 52939986638,
+    "raw_stage_commit": "46f8b37e0cc9ab7af099ca020f40e9495832f080"
   }
 }
