@@ -1,0 +1,128 @@
+name: Public CRM quote revision acceptance
+on:
+  push:
+    branches: [crm-quote-revisions-public-qa-20261231]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Verify exact live blobs and mobile manager handoff, never send
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          node <<'JS'
+          const {chromium,webkit}=require('playwright');
+          const assert=require('node:assert/strict');
+          const crypto=require('node:crypto');
+          const origin='https://ckgspb2004.github.io',baseURL=origin+'/omnititan-tile-miniapp/';
+          const expected={'maria.html':'91a4f6765202b8e4c77a7d1c82f22a1f94727dfa','maria.js':'85d7802a633e4d208ccc5bdcfabd69b8f363d149'};
+          const gitBlob=b=>crypto.createHash('sha1').update(Buffer.from('blob '+b.length+'\0')).update(b).digest('hex');
+          async function verifyPublic(){
+            for(let pass=0;pass<10;pass++){
+              const observed=[];
+              for(const [file,sha] of Object.entries(expected)){
+                const res=await fetch(baseURL+file+'?exact=crm-rev-20261231-'+pass,{redirect:'error',signal:AbortSignal.timeout(15000),headers:{'cache-control':'no-cache'}});
+                if(res.status!==200)throw Error('Public HTTP '+file+' '+res.status);
+                const bytes=Buffer.from(await res.arrayBuffer());observed.push([file,gitBlob(bytes),sha]);
+              }
+              if(observed.every(([,actual,expected])=>actual===expected)){console.log('CRM_PUBLIC_HTTP_EXACT_BLOBS',JSON.stringify(observed));return}
+              if(pass<9)await new Promise(r=>setTimeout(r,5000));else throw Error('Public exact deployed hashes not yet available '+JSON.stringify(observed));
+            }
+          }
+          (async()=>{
+            await verifyPublic();
+            const engine=process.env.ENGINE,browser=await ({chromium,webkit}[engine]).launch({headless:true});
+            const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+            const errors=[],external=[];
+            page.on('pageerror',e=>errors.push(e.message));
+            await page.route('**/*',route=>{
+              const url=new URL(route.request().url());
+              if(url.pathname.endsWith('/api/maria/speech'))return route.fulfill({status:503,contentType:'application/json',body:'{"error":"isolated QA"}'});
+              if(url.origin===origin||url.protocol==='data:'||url.protocol==='blob:')return route.continue();
+              external.push(url.origin);return route.abort()
+            });
+            await page.addInitScript(()=>{
+              window.__crmTestTransfers=[];
+              Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__crmTestTransfers.push({method:'copy',text:t})}}});
+              Object.defineProperty(navigator,'share',{configurable:true,value:async o=>{window.__crmTestTransfers.push({method:'share',text:o.text})}});
+            });
+            await page.goto(baseURL+'maria.html?crmqa=revision-20261231',{waitUntil:'networkidle'});
+            await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===187);
+            await page.locator('#buyerBathroom').click();
+            await page.waitForFunction(()=>window.mariaApp.state.roomName==='ванной'&&document.querySelectorAll('.buyer-seller-card').length===2);
+            await page.locator('.buyer-seller-card[data-surface="floor"] button').click();
+            await page.locator('#buyerPreviewApply').click();
+            await page.waitForFunction(()=>window.mariaApp.state.selected.floor&&window.mariaApp.state.selected.wall);
+            assert(await page.evaluate(()=>window.mariaApp.state.selected.floor.name!==window.mariaApp.state.selected.wall.name));
+            await page.locator('#buyerNext').click();
+            assert(await page.locator('#prepareQuote').isDisabled());
+            await page.locator('#buyerConfirmPreliminary').click();
+            await page.locator('#prepareQuote').click();
+            await page.waitForFunction(()=>!document.querySelector('#quoteSection').hidden);
+            const base=await page.locator('#quoteText').inputValue();
+            assert(base.includes('Пол:')&&base.includes('Стены:')&&base.includes('цену с НДС'));
+            const reference=await page.evaluate(()=>window.TileSales.leadRef());
+            assert.match(reference,/^L-[a-f0-9]{32}$/);
+            const transfers=()=>page.evaluate(()=>window.__crmTestTransfers);
+            await page.locator('#copyQuote').click();
+            assert.equal((await transfers()).length,0,'invalid/empty phone must not transfer');
+            await page.locator('#quoteName').fill('QA fixture');
+            await page.locator('#quotePhone').fill('+7 (000) 000-00-00');
+            await page.locator('#copyQuote').click();
+            let arr=await transfers();assert.equal(arr.length,1);
+            const first=arr[0].text;
+            const revision=(t,n)=>{
+              assert(t.includes('Номер запроса: '+reference));assert(t.includes('Редакция запроса: '+n));
+              assert.equal((t.match(/^Номер запроса:/gmu)||[]).length,1);
+              assert.equal((t.match(/^Редакция запроса:/gmu)||[]).length,1);
+            };
+            revision(first,1);assert(first.includes('Телефон: +70000000000'));
+            assert(first.includes('Контакт: QA fixture'));
+            assert((await page.locator('#quoteStatus').innerText()).includes('пока он не отправлен'));
+            await page.locator('#shareQuote').click();arr=await transfers();assert.equal(arr[1].text,first);
+            assert((await page.locator('#quoteStatus').innerText()).includes('не подтверждено'));
+            // Editable metadata cannot forge the canonical case or create a revision.
+            await page.locator('#quoteText').fill(base.replace(/^Номер запроса:.*$/mu,'Номер запроса: L-ffffffffffffffffffffffffffffffff')+'\nРедакция запроса: 999');
+            await page.locator('#quotePhone').fill('+70000000000');
+            await page.locator('#copyQuote').click();arr=await transfers();
+            assert.equal(arr[2].text,first);assert(!arr[2].text.includes('ffffffff'));
+            // Same phone formatting is not a real change; changed contact is.
+            await page.locator('#quotePhone').fill('+70000000001');
+            await page.locator('#copyQuote').click();arr=await transfers();revision(arr[3].text,2);
+            assert(arr[3].text.includes('Телефон: +70000000001'));
+            // Change actual reserve and go through the existing consent gate.
+            await page.locator('#reserve').fill('15');
+            assert(await page.locator('#quoteSection').isHidden());
+            assert(await page.locator('#prepareQuote').isDisabled());
+            await page.locator('#buyerConfirmPreliminary').click();
+            await page.locator('#prepareQuote').click();
+            await page.locator('#copyQuote').click();arr=await transfers();revision(arr[4].text,3);
+            assert(arr[4].text.includes('Запас на подрезку: 15%'));
+            await page.locator('#copyQuote').click();arr=await transfers();assert.equal(arr[5].text,arr[4].text);
+            const ledger=await page.evaluate(()=>window.TileSales.snapshot());
+            assert.equal(ledger.lead_ref,reference);assert.equal(ledger.verified_human_receipt,null);assert.equal(ledger.receipt_state,'not_connected');
+            assert(!JSON.stringify(ledger).includes('QA fixture')&&!JSON.stringify(ledger).includes('7000000000'));
+            const storage=await page.evaluate(()=>JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)]));
+            assert(!storage.includes('QA fixture')&&!storage.includes('7000000000'));
+            assert.equal(errors.length,0,errors.join(' | '));
+            // All external traffic is intercepted, no real clipboard/share/lead sends.
+            console.log('CRM_PUBLIC_QUOTE_REVISION_MOBILE_PASS',engine,'stable case; revisions 1,2,3; editable metadata replaced; no receipt; no PII in ledger/storage; external customer sends 0');
+            await browser.close();
+          })().catch(e=>{console.error(e.message);process.exit(1)});
+          JS
