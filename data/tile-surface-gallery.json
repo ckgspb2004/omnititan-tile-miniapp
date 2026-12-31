@@ -643,11 +643,22 @@
     },
     "AGE ART|Azul Fantastico АА120913Р": {
       "status": "gallery_surface_candidate",
-      "path": "assets/tile-surfaces/8bd4eba208590337.jpg",
-      "source_image": "https://ageart.ru/catalog/101351_10.jpg",
-      "product_source": "https://ageart.ru/katalog/azul-fantastico",
       "gallery_count": 10,
-      "score": 0
+      "path": "assets/tile-surfaces/8acc90d934e5479d.jpg",
+      "source_image": "https://ageart.ru/catalog/101351_2.jpg",
+      "product_source": "https://ageart.ru/katalog/azul-fantastico",
+      "review": "visual-slab-photo",
+      "score": 0,
+      "source_kind": "factory_primary_photo",
+      "sha256": "8acc90d934e5479d32ae07d196edbfd4da4afdcbd4416e5fa60978d43db0c09e",
+      "source_sha256": "8acc90d934e5479d32ae07d196edbfd4da4afdcbd4416e5fa60978d43db0c09e",
+      "source_dimensions": [
+        2000,
+        1000
+      ],
+      "face_count_verified": 7,
+      "rights": "approved-project-scope",
+      "review_note": "Exact AGE ART SKU/H1/1200×600 own li[data-src] gallery. Seven complete raw flat JPEGs 2000×1000 EXIF null, visually distinct cloud bands; 21 pair mirror/180°/translated overlap checks, maximum broad luma .6174, highpass .3367, zero holds. Independently read back all seven raw SHA/byte lengths. Rejected _10 not reused; square _9 not split. No crop or color modification."
     },
     "AGE ART|Bardiglio Nuvolato AA120705P": {
       "status": "gallery_surface_candidate",

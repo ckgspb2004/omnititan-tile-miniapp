@@ -161,7 +161,8 @@
     "AXIMA|Geneva бежевая",
     "AXIMA|Geneva светло-серая",
     "AXIMA|Bergen светло-кофейный",
-    "AGE ART|Marmara White AA945007M"
+    "AGE ART|Marmara White AA945007M",
+    "AGE ART|Azul Fantastico АА120913Р"
   ],
   "rejected": [
     "AGE ART Slim|Alabastri Light rey PR21",
@@ -183,7 +184,6 @@
     "AGE ART|AA157008",
     "AGE ART|AA157010DS",
     "AGE ART|Arabescato Orobico Marmi AA120918P",
-    "AGE ART|Azul Fantastico АА120913Р",
     "AGE ART|Calacata Infinity AA120904P",
     "AGE ART|Light Onyx AA960042P",
     "AGE ART|Nero Marquina marble AA120706P",
@@ -245,7 +245,8 @@
     "AXIMA|Geneva бежевая",
     "AXIMA|Geneva светло-серая",
     "AXIMA|Bergen светло-кофейный",
-    "AGE ART|Marmara White AA945007M"
+    "AGE ART|Marmara White AA945007M",
+    "AGE ART|Azul Fantastico АА120913Р"
   ],
   "r7_revision": {
     "date": "2026-12-30",
@@ -311,10 +312,12 @@
   "r24_revision": {
     "date": "2026-12-31",
     "new_exact_photos": [
-      "AGE ART|Marmara White AA945007M"
+      "AGE ART|Marmara White AA945007M",
+      "AGE ART|Azul Fantastico АА120913Р"
     ],
     "additional_verified_faces": [
-      "AGE ART|Marmara White AA945007M"
+      "AGE ART|Marmara White AA945007M",
+      "AGE ART|Azul Fantastico АА120913Р"
     ],
     "source_run": 52936450700,
     "image_qa_run": 52937313012,
@@ -327,6 +330,27 @@
       "refined_highpass": 0.25699,
       "min_overlap": 0.35,
       "visual": "two distinct full flat slab mineral bands"
+    },
+    "azul": {
+      "source_run": 52936813515,
+      "image_qa_run": 52937790077,
+      "raw_stage_run": 52938179442,
+      "source_page_sha256": "48de06b3f19ef623921069af5d8732814aff0f9f48009841942298800c221f0f",
+      "source_images": [
+        "https://ageart.ru/catalog/101351_2.jpg",
+        "https://ageart.ru/catalog/101351_3.jpg",
+        "https://ageart.ru/catalog/101351_4.jpg",
+        "https://ageart.ru/catalog/101351_5.jpg",
+        "https://ageart.ru/catalog/101351_6.jpg",
+        "https://ageart.ru/catalog/101351_7.jpg",
+        "https://ageart.ru/catalog/101351_8.jpg"
+      ],
+      "face_count": 7,
+      "pairwise_count": 21,
+      "max_broad_luma": 0.6174,
+      "max_highpass": 0.3367,
+      "hold_possible_repeat": 0,
+      "review": "Exact own first-party AGE ART Cyrillic SKU/H1 and 1200×600; seven separate complete 2000×1000 raw JPEGs visually inspected, no crop/color edit; rejected source _10 not reused, square _9 not split."
     }
   }
 }

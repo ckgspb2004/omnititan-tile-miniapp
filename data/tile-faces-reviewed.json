@@ -1613,6 +1613,73 @@
           "orientation": "fixed"
         }
       ]
+    },
+    "AGE ART|Azul Fantastico АА120913Р": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/8acc90d934e5479d.jpg",
+          "sha256": "8acc90d934e5479d32ae07d196edbfd4da4afdcbd4416e5fa60978d43db0c09e",
+          "source_image": "https://ageart.ru/catalog/101351_2.jpg",
+          "product_source": "https://ageart.ru/katalog/azul-fantastico",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/fa588139dcaf6868.jpg",
+          "sha256": "fa588139dcaf6868b453b8b98dec6d128d2af1c7d3d60c30797205b7f10d1d8d",
+          "source_image": "https://ageart.ru/catalog/101351_3.jpg",
+          "product_source": "https://ageart.ru/katalog/azul-fantastico",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/b50745705097ae7a.jpg",
+          "sha256": "b50745705097ae7a7d4d57dc5271dd1cfc84fbcf8212e08e284dbc5a09c59861",
+          "source_image": "https://ageart.ru/catalog/101351_4.jpg",
+          "product_source": "https://ageart.ru/katalog/azul-fantastico",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/bafface1e2b9bfc1.jpg",
+          "sha256": "bafface1e2b9bfc176b2bec9f8bf66cc76f5afef6d5ff6ead92fabe073ebf80a",
+          "source_image": "https://ageart.ru/catalog/101351_5.jpg",
+          "product_source": "https://ageart.ru/katalog/azul-fantastico",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/44c8cf9cb429e7c6.jpg",
+          "sha256": "44c8cf9cb429e7c68b0b795e14ee7928ef648fc4c98832c579acc5c358600305",
+          "source_image": "https://ageart.ru/catalog/101351_6.jpg",
+          "product_source": "https://ageart.ru/katalog/azul-fantastico",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/bdb2353ff80236e9.jpg",
+          "sha256": "bdb2353ff80236e98148c1ade18bbebc1f83c06eccddf8a95f53b6702053e0e3",
+          "source_image": "https://ageart.ru/catalog/101351_7.jpg",
+          "product_source": "https://ageart.ru/katalog/azul-fantastico",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/7fb1ff35fe04ef39.jpg",
+          "sha256": "7fb1ff35fe04ef39c7b336ce1c4e7886fe783f614b06cf98e62611fc4fb84af4",
+          "source_image": "https://ageart.ru/catalog/101351_8.jpg",
+          "product_source": "https://ageart.ru/katalog/azul-fantastico",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
     }
   }
 }
