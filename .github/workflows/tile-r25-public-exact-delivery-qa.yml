@@ -1,0 +1,98 @@
+name: R25 exact live public raw and mobile proof
+on:
+  push:
+    branches: [tile-r25-public-exact-delivery-qa-20261231]
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps chromium
+      - name: Exact live public delivery and real material sample
+        run: |
+          set -euo pipefail
+          mkdir -p proof
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import json,hashlib,urllib.request,time
+          base='https://ckgspb2004.github.io/omnititan-tile-miniapp'
+          EXPECTED=json.loads(r'''{"data/tile-gallery-reviewed.json":"f5692ac35de0b5eed6cdae59a8ecb320832a6e4f","data/tile-surface-gallery.json":"00bf803754c4903d2cf8c674be3e8217527019f5","assets/tile-surfaces/63838c4fe0c3859b.jpg":"040499ff08cb4705ee265746c56ecfc4ccf4efb4","assets/tile-surfaces/7f25742fc8ef90ba.jpg":"41d44d38ce776def3572bc53703b1c5a10bb8e16","assets/tile-surfaces/1f69133fc0d7dbc0.jpg":"ce1bc9efdb67c526b32d633ae50b2d97d5f83ed8"}''')
+          SPEC=json.loads(r'''[{"bytes":977770,"dimensions":[1181,591],"exif_orientation":1,"git_blob":"040499ff08cb4705ee265746c56ecfc4ccf4efb4","path":"assets/tile-surfaces/63838c4fe0c3859b.jpg","sha256":"63838c4fe0c3859be1505681c4367a1fd5aa453c9ef7dedffaa795c482f166d9","sku":"Amsterdam коричневый","url":"https://ageart.ru/catalog/101694_4.jpg","key":"AXIMA|Amsterdam коричневый"},{"bytes":473689,"dimensions":[1000,2000],"exif_orientation":null,"git_blob":"41d44d38ce776def3572bc53703b1c5a10bb8e16","path":"assets/tile-surfaces/7f25742fc8ef90ba.jpg","sha256":"7f25742fc8ef90ba0116e8ea1fd3c718936d8df450d1120e9b7d7d09defd8ab5","sku":"Nero Marquina marble AA120706P","url":"https://ageart.ru/catalog/101366_3.jpg","key":"AGE ART|Nero Marquina marble AA120706P"},{"bytes":121010,"dimensions":[429,859],"exif_orientation":1,"git_blob":"ce1bc9efdb67c526b32d633ae50b2d97d5f83ed8","path":"assets/tile-surfaces/1f69133fc0d7dbc0.jpg","sha256":"1f69133fc0d7dbc098adcfcc7e55072c37895ce866f5ea461f646126b7688bff","sku":"AA120872MC","url":"https://ageart.ru/catalog/101756_2.jpg","key":"AGE ART|AA120872MC"}]''')
+          def obtain(path,want):
+              req=urllib.request.Request(base+'/'+path+'?qa=20261231-r25-public',headers={'Cache-Control':'no-cache','Accept-Encoding':'identity'})
+              with urllib.request.urlopen(req,timeout=18) as res:
+                  raw=res.read(1400000);assert res.status==200
+              if hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()!=want:return None
+              return raw
+          # Only retry an unpublished/mismatched path, never repeat verified raw downloads.
+          files={}
+          for attempt in range(8):
+              for path,want in EXPECTED.items():
+                  if path in files:continue
+                  try:raw=obtain(path,want)
+                  except Exception:raw=None
+                  if raw is None:break
+                  files[path]=raw
+              if len(files)==len(EXPECTED):break
+              time.sleep(8)
+          assert len(files)==5,'PUBLIC_EXACT_BLOB_MISMATCH'
+          print('R25_PUBLIC_EXACT_5_HTTP_BLOBS_PASS',EXPECTED)
+          review=json.loads(files['data/tile-gallery-reviewed.json'])
+          gallery=json.loads(files['data/tile-surface-gallery.json'])['products']
+          assert len(review['approved'])==164
+          for p in SPEC:
+              key=p['key'];raw=files[p['path']]
+              assert key in review['approved'] and key not in review['rejected'] and len(raw)==p['bytes'] and hashlib.sha256(raw).hexdigest()==p['sha256']
+              assert gallery[key]['path']==p['path'] and gallery[key]['face_count_verified']==1 and gallery[key]['source_sha256']==p['sha256'] and gallery[key]['source_dimensions']==p['dimensions']
+              print('R25_PUBLIC_RAW_EXACT',key,len(raw),p['sha256'])
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch()
+              c=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1)
+              page=c.new_page();errs=[];blocked=[]
+              page.on('pageerror',lambda e:errs.append(str(e)))
+              def route(r):
+                  if r.request.url.startswith(base+'/') or r.request.url.startswith(('data:','blob:')):r.continue_()
+                  else:blocked.append(r.request.url);r.abort()
+              page.route('**/*',route)
+              page.goto(base+'/maria.html?v=20261231-r25-public-proof',wait_until='domcontentloaded')
+              page.wait_for_function('window.mariaApp?.state.products.length===187',timeout=25000)
+              result=page.evaluate("()=>{const s=window.mariaApp.state;return [s.products.filter(x=>x.surface).length,s.products.filter(x=>x.surface_photo).length,s.products.filter(x=>x.surface_photo_approximate).length]}")
+              assert result==[12,164,1],result
+              page.locator('#buyerLiving').click()
+              page.wait_for_function('Boolean(window.mariaApp.state.scene)',timeout=20000)
+              def select(selection):
+                  before=page.evaluate('window.mariaApp.state.renderVersion||0')
+                  page.evaluate('x=>window.mariaApp.importShowroomSelection(x)',selection)
+                  page.wait_for_function("a=>window.mariaApp.state.renderVersion>a[0]&&Object.keys(a[1]).every(k=>window.mariaApp.state.selected[k]?.name===a[1][k].split('|')[1]&&window.mariaApp.state.faceUsage?.[k]?.used===1)",arg=[before,selection],timeout=30000)
+              def check(t,spec):
+                  info=page.evaluate("""async t=>{const s=window.mariaApp.state,p=s.selected[t],i=new Image();i.src=p.surface_photo;await i.decode();const fit=OmniRoomRenderer.sourceFit(i,{a:1200,b:600});return {name:p.name,path:p.surface_photo,dimensions:[i.naturalWidth,i.naturalHeight],surface:p.surface,thickness:p.thickness_mm,usage:s.faceUsage[t],rotate:fit.rotate90,cropX:fit.cropX,cropY:fit.cropY,aspect:(fit.rotate90?fit.sourceHeight/fit.sourceWidth:fit.sourceWidth/fit.sourceHeight)*fit.cropX/fit.cropY}}""",t)
+                  assert info['name']==spec['sku'] and info['path']==spec['path'] and info['dimensions']==spec['dimensions'],info
+                  assert not info['usage']['approximate'] and not info['usage']['schematic'] and info['usage']['available']==1 and info['usage']['used']==1,info
+                  assert info['rotate']==(spec['dimensions'][0]<spec['dimensions'][1]) and abs(info['aspect']-2)<1e-9 and min(info['cropX'],info['cropY'])>=.998,info
+                  if spec['key'].startswith('AXIMA|'):assert info['surface']=='матовая' and info['thickness']==10,info
+                  else:assert info['surface'] is None,info
+                  print('R25_PUBLIC_REAL_PRIMARY',t,spec['key'],json.dumps(info,ensure_ascii=False))
+              pair={'floor':SPEC[0]['key'],'wall':SPEC[1]['key']}
+              select(pair);check('floor',SPEC[0]);check('wall',SPEC[1])
+              page.screenshot(path='proof/r25-mobile-public-one.png')
+              select({'floor':SPEC[2]['key']});check('floor',SPEC[2]);check('wall',SPEC[1])
+              page.evaluate('q=>window.mariaApp.handleQuestion(q)','Предложи раскладку на пол')
+              page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'",timeout=25000)
+              assert page.evaluate("window.mariaApp.state.faceUsage.wall.layout===null&&window.mariaApp.state.selected.wall.name==='Nero Marquina marble AA120706P'")
+              assert 'шт' in page.locator('#floorPieces').text_content() and 'шт' in page.locator('#wallPieces').text_content()
+              assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1') and not errs and not blocked,(errs,blocked)
+              page.screenshot(path='proof/r25-mobile-public-two.png')
+              print('R25_PUBLIC_REAL_MOBILE_THREE_PRIMARY_SEPARATE_FLOOR_WALL_ESTIMATE_PASS',result,'blocked',len(blocked))
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r25-public-proof
+          path: proof/
