@@ -89,6 +89,10 @@ jobs:
               select({'floor':MARMARA,'wall':AZUL});check('floor',MARMARA);check('wall',AZUL)
               page.screenshot(path='proof/r24-marmara-floor-azul-wall.png')
               page.evaluate('q=>window.mariaApp.handleQuestion(q)','Предложи раскладку на пол')
+              # Both actual source formats have physical ratio 2; recommendDesigner uses straight below ratio 3.
+              page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'",timeout=25000)
+              assert page.evaluate("window.mariaApp.state.faceUsage.wall.layout===null && window.mariaApp.state.selected.wall.name==='Azul Fantastico АА120913Р'")
+              page.locator('#designerMode').select_option('offset-third')
               page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='offset-third'",timeout=25000)
               assert page.evaluate("window.mariaApp.state.faceUsage.wall.layout===null && window.mariaApp.state.selected.wall.name==='Azul Fantastico АА120913Р'")
               assert 'шт' in page.locator('#floorPieces').text_content() and 'шт' in page.locator('#wallPieces').text_content()
