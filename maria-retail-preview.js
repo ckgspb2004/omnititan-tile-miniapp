@@ -20,6 +20,11 @@ function find(p){
  return r;
 }
 function priceInfo(p){const r=find(p);if(!r)return null;return {label:rub(scaled(r[4],2))+(r[5]==="m2"?"/м²":"/шт."),source:r[3],knownPack:r[6]!==null,observed:DATA.observed}}
+function unitPriceMinor(p){const r=find(p);return r&&r[5]==="m2"?scaled(r[4],2):null}
+function budgetCandidates(products,capMinor){
+ if(!Array.isArray(products)||typeof capMinor!=="bigint"||capMinor<=0n||capMinor>1000000000n)return [];
+ return products.map((product,index)=>({product,index,unit:unitPriceMinor(product)})).filter(x=>x.unit!==null&&x.unit<=capMinor).sort((a,b)=>a.unit<b.unit?-1:a.unit>b.unit?1:a.index-b.index).map(x=>x.product);
+}
 function materialLine(p,c){
  const r=find(p);if(!r||!c||r[5]!=="m2"||r[6]===null||!Number.isSafeInteger(c.orderPieces)||!Number.isSafeInteger(c.packages)||c.orderPieces<1||c.packages<1||c.orderPieces!==c.packages*r[6])return null;
  const size=r[1].match(/^(\d+) × (\d+) мм$/);if(!size)return null;
@@ -45,5 +50,5 @@ function linesText(e){
  else if(e.lines.length)a.push("Общий итог и скидка пока не рассчитаны: требуется уточнение выбранных позиций.");
  return a;
 }
-root.MariaRetail=Object.freeze({observed:DATA.observed,priceInfo,estimate,cutting,linesText,rub,area,cuttingRows:DATA.cutting.map(r=>({id:r[0],name:r[1],unit:r[2],price:rub(scaled(r[3],2))})),cutSource:DATA.cutSource,cutMin:DATA.cutMin});
+root.MariaRetail=Object.freeze({observed:DATA.observed,priceInfo,unitPriceMinor,budgetCandidates,estimate,cutting,linesText,rub,area,cuttingRows:DATA.cutting.map(r=>({id:r[0],name:r[1],unit:r[2],price:rub(scaled(r[3],2))})),cutSource:DATA.cutSource,cutMin:DATA.cutMin});
 })(typeof window==="undefined"?globalThis:window);
