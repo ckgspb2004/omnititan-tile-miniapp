@@ -58,7 +58,11 @@ def lead_and_rev(value):
 
 
 def validate_quote(text, lead, rev):
-    if not isinstance(text, str) or not 1 <= len(text.encode("utf-8")) <= MAX_TEXT:
+    try:
+        valid_size = isinstance(text,str) and 1 <= len(text.encode("utf-8")) <= MAX_TEXT
+    except UnicodeError:
+        valid_size = False
+    if not valid_size:
         reject(400, "INVALID_QUOTE")
     # Reserve these exact final lines; never infer a different lead or revision.
     lines = text.replace("\r\n", "\n").split("\n")
