@@ -1,0 +1,22 @@
+name: Maria real short voice latency
+on:
+  push:
+    branches: [maria-mobile-latency-motion-20261231]
+    paths: ['.github/workflows/maria-real-short-voice-latency.yml']
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Measure one real short local Pico request, not a phone network measurement
+        run: |
+          node <<'JS'
+          const start=performance.now();
+          (async()=>{
+            const r=await fetch('https://ageart.com.ru/omnititan-maria/api/maria/speech',{method:'POST',headers:{'Content-Type':'application/json','Origin':'https://ckgspb2004.github.io'},body:JSON.stringify({text:'Здравствуйте! Я Мария. Чем вам помочь?',engine:'pico-experimental'}),signal:AbortSignal.timeout(12000),redirect:'error'});
+            const raw=await r.text(),elapsed=Math.round(performance.now()-start);if(!r.ok)throw Error('HTTP '+r.status+' after '+elapsed+'ms');
+            const d=JSON.parse(raw);const audio=Buffer.from(d.audio,'base64');if(d.engine!=='kitten-pico-olga-native'||audio.subarray(0,4).toString()!=='RIFF')throw Error('unexpected audio');console.log('ACTUAL_PICO_SHORT_MS',elapsed,'duration',d.duration,'bytes',audio.length,'cors',r.headers.get('access-control-allow-origin'));
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
