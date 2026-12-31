@@ -156,7 +156,10 @@
     "AXIMA|Керамическая плитка Вегас серая",
     "AXIMA|Керамическая плитка Вегас синяя",
     "AXIMA|Керамическая плитка Вегас шампань",
-    "AXIMA|Brisbane серый"
+    "AXIMA|Brisbane серый",
+    "AXIMA|Bergen светло-бежевый",
+    "AXIMA|Geneva бежевая",
+    "AXIMA|Geneva светло-серая"
   ],
   "rejected": [
     "AGE ART Slim|Alabastri Light rey PR21",
@@ -190,7 +193,6 @@
     "AGE ART|Travertino Ivory AA120102T",
     "AGE ART|Travertino White AA120101T",
     "AXIMA|Amsterdam коричневый",
-    "AXIMA|Bergen светло-бежевый",
     "AXIMA|Brooklyn белый",
     "AXIMA|Portland"
   ],
@@ -236,7 +238,10 @@
     "AXIMA|Brooklyn белый",
     "AXIMA|Manchester",
     "AXIMA|Portland",
-    "AXIMA|Brisbane серый"
+    "AXIMA|Brisbane серый",
+    "AXIMA|Bergen светло-бежевый",
+    "AXIMA|Geneva бежевая",
+    "AXIMA|Geneva светло-серая"
   ],
   "r7_revision": {
     "date": "2026-12-30",
@@ -280,5 +285,16 @@
       "AXIMA|Brisbane серый"
     ],
     "source_review": "AXIMA factory project assortment, page18 direct embedded JPEG xref466; raw 362x724 exact flat face; corrected thickness11/matte. Old rejected website photo not reused."
+  },
+  "r23_revision": {
+    "date": "2026-12-31",
+    "new_exact_photos": [
+      "AXIMA|Bergen светло-бежевый",
+      "AXIMA|Geneva бежевая",
+      "AXIMA|Geneva светло-серая"
+    ],
+    "source_review": "Exact first-party product page/gallery linkage verified by native 52922549504 and original JPG byte/hash/dimensions inspected in native image QA 52935420636. Three raw distinct full-flat primary faces, 6:1, no color or dimension processing. Previous rejected 101700_1 remains rejected and not reused. No multiface count increase.",
+    "previous_rejected_source": "https://ageart.ru/catalog/101700_1.jpg",
+    "source_run": 52935420636
   }
 }
