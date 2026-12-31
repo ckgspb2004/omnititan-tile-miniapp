@@ -633,11 +633,22 @@
     },
     "AGE ART|AA157010DS": {
       "status": "gallery_surface_candidate",
-      "path": "assets/tile-surfaces/2bcf1c78b7960ee5.jpg",
-      "source_image": "https://ageart.ru/catalog/101771_10.jpg",
+      "path": "assets/tile-surfaces/8922ca0e75ed07b2.jpg",
+      "source_image": "https://ageart.ru/catalog/101771_3.jpg",
       "product_source": "https://ageart.ru/katalog/aa157010ds",
       "gallery_count": 10,
-      "score": 0.702
+      "score": 0.702,
+      "review": "visual-slab-photo",
+      "source_kind": "factory_primary_photo",
+      "sha256": "8922ca0e75ed07b274c29c23a3e8bb2c69a2f0a6e922a2b2967d0a71712c6684",
+      "source_sha256": "8922ca0e75ed07b274c29c23a3e8bb2c69a2f0a6e922a2b2967d0a71712c6684",
+      "source_dimensions": [
+        540,
+        1080
+      ],
+      "face_count_verified": 2,
+      "rights": "approved-project-scope",
+      "review_note": "Exact AGE ART AA157010DS H1/1500×750 and observed own li[data-src] gallery. Two full pale cream-beige mineral-pattern JPEGs independently directly visually reviewed; different vein structure, no borders or scene objects. Native D4 broad luma .39690/highpass .10122 and refined luma .35428/highpass .02214 (792 shifts/min35% overlap); immutable tree and cross-SKU SHA manifest/gallery preflight passed. Raw 540×1080 EXIF1 exact 2:1, no crop, resize or color correction. Finish not verified."
     },
     "AGE ART|AA60911P": {
       "status": "no_surface_candidate",

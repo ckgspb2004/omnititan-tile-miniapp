@@ -1702,6 +1702,28 @@
           "orientation": "fixed"
         }
       ]
+    },
+    "AGE ART|AA157010DS": {
+      "faces": [
+        {
+          "path": "assets/tile-surfaces/8922ca0e75ed07b2.jpg",
+          "sha256": "8922ca0e75ed07b274c29c23a3e8bb2c69a2f0a6e922a2b2967d0a71712c6684",
+          "source_image": "https://ageart.ru/catalog/101771_3.jpg",
+          "product_source": "https://ageart.ru/katalog/aa157010ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        },
+        {
+          "path": "assets/tile-surfaces/36dcd97198ab6939.jpg",
+          "sha256": "36dcd97198ab69399e8d6e6950f4330259c661e9656b16c09ca712e106aee7ad",
+          "source_image": "https://ageart.ru/catalog/101771_4.jpg",
+          "product_source": "https://ageart.ru/katalog/aa157010ds",
+          "review": "visual-slab-photo",
+          "rights": "approved",
+          "orientation": "fixed"
+        }
+      ]
     }
   }
 }

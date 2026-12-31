@@ -166,7 +166,8 @@
     "AXIMA|Amsterdam коричневый",
     "AGE ART|Nero Marquina marble AA120706P",
     "AGE ART|AA120872MC",
-    "AGE ART|PS11"
+    "AGE ART|PS11",
+    "AGE ART|AA157010DS"
   ],
   "rejected": [
     "AGE ART Slim|Alabastri Light rey PR21",
@@ -185,7 +186,6 @@
     "AGE ART|AA120214",
     "AGE ART|AA157007DS",
     "AGE ART|AA157008",
-    "AGE ART|AA157010DS",
     "AGE ART|Arabescato Orobico Marmi AA120918P",
     "AGE ART|Calacata Infinity AA120904P",
     "AGE ART|Light Onyx AA960042P",
@@ -250,7 +250,8 @@
     "AXIMA|Amsterdam коричневый",
     "AGE ART|Nero Marquina marble AA120706P",
     "AGE ART|AA120872MC",
-    "AGE ART|PS11"
+    "AGE ART|PS11",
+    "AGE ART|AA157010DS"
   ],
   "r7_revision": {
     "date": "2026-12-30",
@@ -498,6 +499,82 @@
       "https://ageart.ru/catalog/101764_7.jpg",
       "https://ageart.ru/catalog/101764_8.jpg",
       "https://ageart.ru/catalog/101764_9.jpg"
+    ]
+  },
+  "r27_revision": {
+    "date": "2026-12-31",
+    "new_exact_photos": [
+      "AGE ART|AA157010DS"
+    ],
+    "source_run": 52945193188,
+    "source_job": 163920912663,
+    "image_qa_run": 52945360401,
+    "image_qa_job": 163921481180,
+    "raw_stage_run": 52945658598,
+    "raw_stage_job": 163922484251,
+    "raw_stage_commit": "bcfff4450fd921865632d28bd94b753c0d8f5fd8",
+    "source_review": "Exact AGE ART AA157010DS H1/1500×750 and observed own li[data-src] gallery. Two full pale cream-beige mineral-pattern JPEGs independently directly visually reviewed; different vein structure, no borders or scene objects. Native D4 broad luma .39690/highpass .10122 and refined luma .35428/highpass .02214 (792 shifts/min35% overlap); immutable tree and cross-SKU SHA manifest/gallery preflight passed. Raw 540×1080 EXIF1 exact 2:1, no crop, resize or color correction. Finish not verified.",
+    "source_images": [
+      {
+        "key": "AGE ART|AA157010DS",
+        "url": "https://ageart.ru/catalog/101771_3.jpg",
+        "sha256": "8922ca0e75ed07b274c29c23a3e8bb2c69a2f0a6e922a2b2967d0a71712c6684",
+        "page_sha256": "f1f73dc81064c2f83f7e146ad1ab4b34dcbe4a495afbf4656256f23fe5146457",
+        "dimensions": [
+          540,
+          1080
+        ],
+        "bytes": 41899,
+        "exif_orientation": 1
+      },
+      {
+        "key": "AGE ART|AA157010DS",
+        "url": "https://ageart.ru/catalog/101771_4.jpg",
+        "sha256": "36dcd97198ab69399e8d6e6950f4330259c661e9656b16c09ca712e106aee7ad",
+        "page_sha256": "f1f73dc81064c2f83f7e146ad1ab4b34dcbe4a495afbf4656256f23fe5146457",
+        "dimensions": [
+          540,
+          1080
+        ],
+        "bytes": 47202,
+        "exif_orientation": 1
+      }
+    ],
+    "previous_rejected_sources": [
+      "https://ageart.ru/catalog/101771_1.jpg",
+      "https://ageart.ru/catalog/101771_2.jpg",
+      "https://ageart.ru/catalog/101771_10.jpg"
+    ],
+    "article_probe_rejections": {
+      "AA157008": [
+        "101765_9.jpg",
+        "101765_2.jpg",
+        "101765_3.jpg",
+        "101765_4.jpg",
+        "101765_5.jpg"
+      ],
+      "MR06": [
+        "101734_1.jpg",
+        "101734_2.jpg",
+        "101734_3.jpg",
+        "101734_4.jpg",
+        "101734_5.jpg"
+      ],
+      "MN23_exhausted": [
+        "101761_1.jpg",
+        "101761_2.jpg"
+      ]
+    },
+    "deferred_untouched": [
+      "https://ageart.ru/catalog/101765_6.jpg",
+      "https://ageart.ru/catalog/101765_7.jpg",
+      "https://ageart.ru/catalog/101765_8.jpg",
+      "https://ageart.ru/catalog/101771_5.jpg",
+      "https://ageart.ru/catalog/101771_6.jpg",
+      "https://ageart.ru/catalog/101771_7.jpg",
+      "https://ageart.ru/catalog/101771_8.jpg",
+      "https://ageart.ru/catalog/101771_9.jpg",
+      "https://ageart.ru/catalog/101734_6.jpg"
     ]
   }
 }
