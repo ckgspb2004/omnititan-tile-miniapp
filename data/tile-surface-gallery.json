@@ -1092,11 +1092,22 @@
     },
     "AXIMA|Bergen светло-бежевый": {
       "status": "gallery_surface_candidate",
-      "path": "assets/tile-surfaces/d61266792511d63a.jpg",
-      "source_image": "https://ageart.ru/catalog/101700_1.jpg",
-      "product_source": "https://ageart.ru/katalog/amsterdam-svetlo-bezhevyy-1710921538-1710921538",
       "gallery_count": 2,
-      "score": 1.401
+      "path": "assets/tile-surfaces/d5d14447b9d5f1ad.jpg",
+      "source_image": "https://ageart.ru/catalog/101700_2.jpg",
+      "product_source": "https://ageart.ru/katalog/amsterdam-svetlo-bezhevyy-1710921538-1710921538",
+      "review": "visual-slab-photo",
+      "score": 0,
+      "source_kind": "factory_primary_photo",
+      "sha256": "d5d14447b9d5f1ad2399fe8c50b0ba90f7d195c13a46a3e4a27c3c2015cb4a92",
+      "source_sha256": "d5d14447b9d5f1ad2399fe8c50b0ba90f7d195c13a46a3e4a27c3c2015cb4a92",
+      "source_dimensions": [
+        1200,
+        200
+      ],
+      "face_count_verified": 1,
+      "rights": "approved-project-scope",
+      "review_note": "Exact first-party product gallery link (native page evidence 52922549504; native image QA 52935420636); actual visual preview is clear full flat 6:1 slab, raw JPEG retained; no independent additional factory face claim."
     },
     "AXIMA|Bergen светло-кофейный": {
       "status": "no_surface_candidate",
@@ -1300,12 +1311,42 @@
       "score": 0
     },
     "AXIMA|Geneva бежевая": {
-      "status": "no_surface_candidate",
-      "gallery_count": 2
+      "status": "gallery_surface_candidate",
+      "gallery_count": 2,
+      "path": "assets/tile-surfaces/c0fa97e8d584b961.jpg",
+      "source_image": "https://ageart.ru/catalog/101265_2.jpg",
+      "product_source": "https://ageart.ru/katalog/geneva-bezhevaya",
+      "review": "visual-slab-photo",
+      "score": 0,
+      "source_kind": "factory_primary_photo",
+      "sha256": "c0fa97e8d584b961bc46323cbeb94b38e7064477173755b011c56d6e3637d3da",
+      "source_sha256": "c0fa97e8d584b961bc46323cbeb94b38e7064477173755b011c56d6e3637d3da",
+      "source_dimensions": [
+        3402,
+        567
+      ],
+      "face_count_verified": 1,
+      "rights": "approved-project-scope",
+      "review_note": "Exact first-party product gallery link (native page evidence 52922549504; native image QA 52935420636); actual visual preview is clear full flat 6:1 slab, raw JPEG retained; no independent additional factory face claim."
     },
     "AXIMA|Geneva светло-серая": {
-      "status": "no_surface_candidate",
-      "gallery_count": 2
+      "status": "gallery_surface_candidate",
+      "gallery_count": 2,
+      "path": "assets/tile-surfaces/4e55e1a6f958f9be.jpg",
+      "source_image": "https://ageart.ru/catalog/101267_2.jpg",
+      "product_source": "https://ageart.ru/katalog/geneva-svetlo-seraya",
+      "review": "visual-slab-photo",
+      "score": 0,
+      "source_kind": "factory_primary_photo",
+      "sha256": "4e55e1a6f958f9bebbc1cad8e75ebe165a3f911c932d78b3547ad0aa1e9edd84",
+      "source_sha256": "4e55e1a6f958f9bebbc1cad8e75ebe165a3f911c932d78b3547ad0aa1e9edd84",
+      "source_dimensions": [
+        3402,
+        567
+      ],
+      "face_count_verified": 1,
+      "rights": "approved-project-scope",
+      "review_note": "Exact first-party product gallery link (native page evidence 52922549504; native image QA 52935420636); actual visual preview is clear full flat 6:1 slab, raw JPEG retained; no independent additional factory face claim."
     },
     "AXIMA|Glasgow светло-бежевый": {
       "status": "gallery_surface_candidate",
