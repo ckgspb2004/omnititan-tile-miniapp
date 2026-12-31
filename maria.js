@@ -265,7 +265,7 @@ function loadImage(src){
  const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);im.onload=null;im.onerror=null;
   if(!value&&imgCache.get(src)===promise)imgCache.delete(src);resolveImage(value);};
  const timer=setTimeout(()=>finish(null),15000);
- im.onload=()=>finish(im.naturalWidth&&im.naturalHeight?im:null);im.onerror=()=>finish(null);im.src=/^assets\/demo-(?:bathroom|living)\.svg$/.test(src)?src+"?v="+UI_BUILD:src;
+ im.onload=()=>finish(im.naturalWidth&&im.naturalHeight?im:null);im.onerror=()=>finish(null);im.src=/^assets\/demo-(?:(?:bathroom|living)\.svg|(?:bedroom|nursery|kitchen|hallway)\.webp)$/.test(src)?src+"?v="+UI_BUILD:src;
  return promise;
 }
 function selectTile(p,surface){
@@ -354,12 +354,15 @@ function designerChanged(){
 }
 for(const id of ["designerMode","designerDirection","designerJoint"])$(id)?.addEventListener("change",designerChanged);syncDesignerControls();
 function setCalibrationStatus(text){const el=$("roomCalibrationStatus");if(el)el.textContent=text;}
+const demoRooms={"bath":{"id":"bath","cap":"Bathroom","label":"Ванная","gen":"ванной","acc":"ванную","src":"assets/demo-bathroom.svg","dims":[2.2,2,2.5,2]},"living":{"id":"living","cap":"Living","label":"Гостиная","gen":"гостиной","acc":"гостиную","src":"assets/demo-living.svg","dims":[4.5,3.4,2.6,3]},"bedroom":{"id":"bedroom","cap":"Bedroom","label":"Спальня","gen":"спальни","acc":"спальню","dims":[4.2,3.6,2.6,3],"src":"assets/demo-bedroom.webp"},"nursery":{"id":"nursery","cap":"Nursery","label":"Детская","gen":"детской","acc":"детскую","dims":[3.6,3.4,2.6,2.8],"src":"assets/demo-nursery.webp"},"kitchen":{"id":"kitchen","cap":"Kitchen","label":"Кухня","gen":"кухни","acc":"кухню","dims":[3.3,3,2.6,2.8],"src":"assets/demo-kitchen.webp"},"hallway":{"id":"hallway","cap":"Hallway","label":"Прихожая","gen":"прихожей","acc":"прихожую","dims":[3,2.1,2.6,2],"src":"assets/demo-hallway.webp"}};
+const roomDimensionsByScene=new Map();
+function chooseDemoRoom(id){const room=demoRooms[id];if(!room)return;const previous=Object.values(demoRooms).find(x=>x.src===state.sceneSrc&&x.gen===state.roomName);if(!previous||previous.id!==id){if(previous)roomDimensionsByScene.set(previous.id,{values:["length","width","height","openings"].map(k=>$(k).value),overrides:{...state.areaOverrides}});const saved=roomDimensionsByScene.get(id);["length","width","height","openings"].forEach((k,i)=>$(k).value=(saved?.values||room.dims)[i]);state.areaOverrides=saved?.overrides||{floor:null,wall:null};buyerInvalidateQuote();}state.roomName=room.gen;updateScene(room.src);calculate();}
 function setRoomControls(){
  const custom=state.sceneSrc==="custom";
  if(!calibration)canvas.parentElement.style.borderRadius="";
  if($("roomManualControls"))$("roomManualControls").hidden=!custom;
  if(!custom){const bath=state.sceneSrc.endsWith("demo-bathroom.svg");
-  setCalibrationStatus(bath?"Компактная ванная без окна (примерно 2,0 × 2,2 × 2,5 м): плитка от пола до белого потолка. Зеркало, мебель и сантехника защищены от наложения. Масштаб ориентировочный, шов 2 мм.":"Гостиная (примерно 3,4 × 4,5 м): белый потолок, плитка по отдельно выбранным плоскостям. Мебель, окно и балконная дверь защищены. Масштаб ориентировочный, шов 2 мм.");
+  const extra=Object.values(demoRooms).find(r=>r.src===state.sceneSrc&&r.id!=="bath"&&r.id!=="living");if(extra)setCalibrationStatus(extra.label+" (демонстрационный интерьер, "+extra.dims.slice(0,3).join(" × ")+" м): плитка на независимых плоскостях пола и стен; белый потолок, мебель и проёмы защищены. Масштаб ориентировочный, шов 2 мм.");else setCalibrationStatus(bath?"Компактная ванная без окна (примерно 2,0 × 2,2 × 2,5 м): плитка от пола до белого потолка. Зеркало, мебель и сантехника защищены от наложения. Масштаб ориентировочный, шов 2 мм.":"Гостиная (примерно 3,4 × 4,5 м): белый потолок, плитка по отдельно выбранным плоскостям. Мебель, окно и балконная дверь защищены. Масштаб ориентировочный, шов 2 мм.");
  }else if(!calibration){
   const named=["floor","wall"].filter(t=>manualGeometry[t].length).map(t=>t==="floor"?"пол":"стены");
   setCalibrationStatus(named.length?"Размечено: "+named.join(", ")+". При необходимости отметьте мебель или предметы как исключения. Масштаб по указанным размерам помещения ориентировочный.":"Отметьте четыре угла пола или стены по фотографии. До разметки плитка не наносится.");
@@ -494,8 +497,7 @@ async function loadUploadedImage(file,cb){
 }
 $("roomUpload").addEventListener("change",e=>{const id=++roomLoadId;loadUploadedImage(e.target.files?.[0],im=>{if(id!==roomLoadId)return;state.sceneSrc="custom";state.scene=im;manualGeometry={floor:[],wall:[]};calibration=null;setRoomControls();drawRoom();appendMessage("maria","Фотография комнаты добавлена. Отметьте углы пола или стены; без ручной разметки ничего не накладываю.")})});
 $("tileUpload").addEventListener("change",e=>loadUploadedImage(e.target.files?.[0],im=>{state.textures[state.surface]=im;drawRoom();appendMessage("maria","Добавила вашу фотографию поверхности плитки на "+(state.surface==="floor"?"пол":"стену")+". Это предварительная визуализация.")}));
-$("demoBathroom").addEventListener("click",()=>{state.roomName="ванной";updateScene("assets/demo-bathroom.svg")});
-$("demoLiving").addEventListener("click",()=>{state.roomName="гостиной";updateScene("assets/demo-living.svg")});
+for(const room of Object.values(demoRooms))$("demo"+room.cap).addEventListener("click",()=>chooseDemoRoom(room.id));
 $("backToCatalog").addEventListener("click",()=>switchTo("catalogSection"));
 $("roomChooseWall").addEventListener("click",()=>{switchSurface("wall");switchTo("catalogSection");renderProducts()});
 $("roomChooseFloor").addEventListener("click",()=>{switchSurface("floor");switchTo("catalogSection");renderProducts()});
@@ -616,7 +618,7 @@ const floorRe=/(?:^| )(?:пол(?:а|у|ом|ы)?|напольн[а-я]*)(?: |$)
 const wallRe=/(?:^| )(?:стен[а-я]*|настенн[а-я]*|фартук[а-я]*)(?: |$)/;
 const surfaceOf=q=>floorRe.test(q)&&wallRe.test(q)?"both":floorRe.test(q)?"floor":wallRe.test(q)?"wall":null;
 const brandOf=q=>/эйдж арт слим|age art slim/.test(q)?"AGE ART Slim":/эйдж арт|age art/.test(q)?"AGE ART":/аксима|axima/.test(q)?"AXIMA":/бобо|bobo/.test(q)?"BOBO":null;
-const roomOf=q=>/ванн|санузл|душев/.test(q)?"ванной":/кухн/.test(q)?"кухни":/гостин|(?:^| )зал(?: |$)/.test(q)?"гостиной":/прихож|коридор/.test(q)?"прихожей":/спальн/.test(q)?"спальни":null;
+const roomOf=q=>/ванн|санузл|душев/.test(q)?"ванной":/кухн/.test(q)?"кухни":/гостин|(?:^| )зал(?: |$)/.test(q)?"гостиной":/прихож|коридор/.test(q)?"прихожей":/детск|детей|реб[её]нк/.test(q)?"детской":/спальн/.test(q)?"спальни":null;
 const toneRules=[
  ["beige",/(?:^| )(?:беж[а-я]*|крем[а-я]*|песочн[а-я]*|beige|cream|ivory|sand)(?: |$)/,/(?:^| )(?:беж[а-я]*|крем[а-я]*|песочн[а-я]*|beige|cream|ivory|sand)(?: |$)/,"бежевые"],
  ["grey",/(?:^| )(?:сер[а-я]*|grey|gray|grigio)(?: |$)/,/(?:^| )(?:сер[а-я]*|grey|gray|grigio|greige)(?: |$)/,"серые"],
@@ -984,10 +986,10 @@ function buyerRetainedOffers(surface){
  const plan=state.buyerOffer;return [...new Map([...(plan?.items||[]),...(plan?.retained||[])].filter(x=>x.surface!==surface&&!state.selected[x.surface]).map(x=>[x.surface+"|"+productKey(x.product),x])).values()]
 }
 function buyerOpenRoom(room){
- if(!state.products.length||(room!=="bath"&&room!=="living"))return;
+ if(!state.products.length||!demoRooms[room])return;
  state.userEngaged=true;salesEvent("consultation_started");hideMariaQuickOffer();
- const nextRoom=room==="bath"?"ванной":"гостиной";if(state.roomName!==nextRoom){state.buyerDimensionConsent=null;$("quoteSection").hidden=true}
- state.buyerJourney=true;state.buyerOfferConsent=null;dlg.nextAction=null;dlg.guidedFollowup=null;dlg.activeSurface=null;dlg.shortlistSurface=null;dlg.consultation=null;dlg.pendingChoice=null;dlg.awaiting=null;dlg.starterOffer=false;state.shortlist=[];state.catalogFocus=null;$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();$(room==="bath"?"demoBathroom":"demoLiving").click();
+ const nextRoom=demoRooms[room].gen;if(state.roomName!==nextRoom){state.buyerDimensionConsent=null;$("quoteSection").hidden=true}
+ state.buyerJourney=true;state.buyerOfferConsent=null;dlg.nextAction=null;dlg.guidedFollowup=null;dlg.activeSurface=null;dlg.shortlistSurface=null;dlg.consultation=null;dlg.pendingChoice=null;dlg.awaiting=null;dlg.starterOffer=false;state.shortlist=[];state.catalogFocus=null;$("catalogSearch").value="";$("brandSelect").value="all";state.limit=12;renderProducts();$("demo"+demoRooms[room].cap).click();
  const blocked=new Set([state.selected.floor,state.selected.wall].filter(Boolean).map(productKey)),items=[];
  for(const surface of ["floor","wall"]){
   if(state.selected[surface])continue;
@@ -995,7 +997,7 @@ function buyerOpenRoom(room){
   blocked.add(productKey(p));offerSeen[offerBucket(surface)].add(productKey(p));items.push({surface,product:p,reason:buyerOfferReason(p,surface)});
  }
  state.buyerOffer={kind:"pair",items};
- const prefix=room==="bath"?"Для ванной":"Для гостиной";
+ const prefix="Для "+demoRooms[room].gen;
  const text=items.length?prefix+" предлагаю "+items.map(x=>(x.surface==="floor"?"на пол ":"на стены ")+x.product.brand+" «"+x.product.name+"»").join("; ")+". "+(items.some(x=>x.surface==="floor")?"Пригодность для пола и противоскольжение подтвердит менеджер. ":"")+"Нажмите на любой вариант, чтобы примерить.":state.selected.floor&&state.selected.wall?"Все выбранные материалы сохранены. Можно перейти к расчёту или посмотреть другие варианты.":"С текущими условиями больше нет вариантов с подтверждёнными фото. Измените оттенок или откройте каталог.";
  reply(text,false);
  speak(items.length?prefix+" предлагаю "+(items.length===2?"сравнить два разных материала: один для пола, другой для стен. ":"вариант для оставшейся поверхности. ")+"Посмотрите фотографии и нажмите «Примерить». "+(items.some(x=>x.surface==="floor")?"Пригодность для пола уточним.":""):state.selected.floor&&state.selected.wall?"Выбранные материалы сохранены. Можем перейти к расчёту.":"Измените условия подбора или откройте каталог.");
@@ -1198,7 +1200,7 @@ function handleQuestion(raw){
  if(/^(?:покажи(?:те)? (?:себя|как ты (?:ходишь|идешь|двигаешься)|видеоприветствие|видео марии|мария в движении)|пройдись|покажись в движении)(?: пожалуйста)?$/.test(q)){
   mariaWalkWelcome=false;reply("Покажу записанную сцену в шоуруме. После неё снова можем подбирать и примерять плитку.",false);playMariaWalk();return
  }
- const room=roomOf(q),newRoom=Boolean(room&&state.roomName&&room!==state.roomName);if(room){state.roomName=room;const scene=room==="ванной"?"assets/demo-bathroom.svg":room==="гостиной"?"assets/demo-living.svg":null;if(scene&&state.sceneSrc!=="custom"&&state.sceneSrc!==scene)updateScene(scene)}
+ const room=roomOf(q),newRoom=Boolean(room&&state.roomName&&room!==state.roomName);if(room){const chosen=Object.values(demoRooms).find(x=>x.gen===room);if(chosen&&state.sceneSrc!=="custom"&&state.sceneSrc!==chosen.src)chooseDemoRoom(chosen.id);else state.roomName=room}
  const surface=surfaceOf(q);if(newRoom&&!surface)dlg.activeSurface=null;
  const target=surface==="both"?null:surface||dlg.activeSurface;
  const price=/цен[ауые]|стоим|стоит|налич|достав|купить|скидк|рубл/.test(q);
