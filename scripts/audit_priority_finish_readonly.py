@@ -100,7 +100,9 @@ def get(row):
             body=bytearray()
             while True:
                 if time.monotonic()-start>REQUEST_DEADLINE:raise TimeoutError("REQUEST_DEADLINE")
-                block=resp.read(min(65536,MAX_BYTES+1-len(body)))
+                read=getattr(resp,"read1",resp.read)
+                block=read(min(16384,MAX_BYTES+1-len(body)))
+                if time.monotonic()-start>REQUEST_DEADLINE:raise TimeoutError("REQUEST_DEADLINE")
                 if not block:break
                 body.extend(block)
                 if len(body)>MAX_BYTES:raise ValueError("BODY_LIMIT")
