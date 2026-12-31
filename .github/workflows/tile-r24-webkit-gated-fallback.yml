@@ -1,0 +1,134 @@
+name: R24 WebKit gated fallback exact pack browser QA
+on:
+  push:
+    branches: [tile-r24-webkit-gated-fallback-20261231]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  buyer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit]
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Gate app execution on exact previous WebKit job
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            row=$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/163900099788")
+            status=$(jq -r .status <<<"$row")
+            result=$(jq -r .conclusion <<<"$row")
+            echo "R24_FALLBACK_GATE prior_status=$status prior_conclusion=$result"
+            if [ "$status" = completed ]; then
+              if [ "$result" = success ]; then
+                echo 'run_app=false' >>"$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo 'run_app=true' >>"$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 7
+          done
+          echo R24_FALLBACK_GATE_TIMEOUT_NO_APP_EXECUTION
+          exit 1
+      - name: Local exact mobile browser proof
+        if: steps.gate.outputs.run_app == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p proof
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/r24-qa-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          python - <<'PY'
+          import hashlib,json,os,time,urllib.request
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          base='http://127.0.0.1:8765'
+          expected=json.loads(r'''{"AGE ART|Azul Fantastico АА120913Р":{"dimensions":[2000,1000],"source":"https://ageart.ru/katalog/azul-fantastico","physical":[600,1200],"faces":[{"path":"assets/tile-surfaces/8acc90d934e5479d.jpg","sha":"8acc90d934e5479d32ae07d196edbfd4da4afdcbd4416e5fa60978d43db0c09e","url":"https://ageart.ru/catalog/101351_2.jpg","bytes":390142},{"path":"assets/tile-surfaces/fa588139dcaf6868.jpg","sha":"fa588139dcaf6868b453b8b98dec6d128d2af1c7d3d60c30797205b7f10d1d8d","url":"https://ageart.ru/catalog/101351_3.jpg","bytes":381670},{"path":"assets/tile-surfaces/b50745705097ae7a.jpg","sha":"b50745705097ae7a7d4d57dc5271dd1cfc84fbcf8212e08e284dbc5a09c59861","url":"https://ageart.ru/catalog/101351_4.jpg","bytes":402286},{"path":"assets/tile-surfaces/bafface1e2b9bfc1.jpg","sha":"bafface1e2b9bfc176b2bec9f8bf66cc76f5afef6d5ff6ead92fabe073ebf80a","url":"https://ageart.ru/catalog/101351_5.jpg","bytes":363178},{"path":"assets/tile-surfaces/44c8cf9cb429e7c6.jpg","sha":"44c8cf9cb429e7c68b0b795e14ee7928ef648fc4c98832c579acc5c358600305","url":"https://ageart.ru/catalog/101351_6.jpg","bytes":374285},{"path":"assets/tile-surfaces/bdb2353ff80236e9.jpg","sha":"bdb2353ff80236e98148c1ade18bbebc1f83c06eccddf8a95f53b6702053e0e3","url":"https://ageart.ru/catalog/101351_7.jpg","bytes":373497},{"path":"assets/tile-surfaces/7fb1ff35fe04ef39.jpg","sha":"7fb1ff35fe04ef39c7b336ce1c4e7886fe783f614b06cf98e62611fc4fb84af4","url":"https://ageart.ru/catalog/101351_8.jpg","bytes":356591}]},"AGE ART|Marmara White AA945007M":{"dimensions":[550,275],"physical":[450,900],"source":"https://ageart.ru/katalog/marmara-white-aa945007m","faces":[{"path":"assets/tile-surfaces/9d7a424af8a36132.jpg","sha":"9d7a424af8a361325e2d863e23a630b8fd91c6b6b3777b8842d4c5fabdb727fc","url":"https://ageart.ru/catalog/100049_2.jpg","bytes":59098},{"path":"assets/tile-surfaces/72fa818031b05314.jpg","sha":"72fa818031b053146fabdc643dbc40d00da70c7469cb3bc47f25b1603a364025","url":"https://ageart.ru/catalog/100049_3.jpg","bytes":57317}]}}''')
+          AZUL="AGE ART|Azul Fantastico АА120913Р"
+          MARMARA="AGE ART|Marmara White AA945007M"
+          gallery=json.loads(Path('data/tile-surface-gallery.json').read_text())['products']
+          review=json.loads(Path('data/tile-gallery-reviewed.json').read_text())
+          manifest=json.loads(Path('data/tile-faces-reviewed.json').read_text())
+          assert len(review['approved'])==161
+          assert len(manifest['products'])==32 and sum(len(v['faces']) for v in manifest['products'].values())==124
+          for key,i in expected.items():
+              e=gallery[key];pack=manifest['products'][key]['faces']
+              assert key in review['approved'] and key not in review['rejected'] and len(pack)==len(i['faces'])
+              assert e['face_count_verified']==len(pack) and e['sha256']==i['faces'][0]['sha'] and e['source_dimensions']==i['dimensions']
+              assert e['source_image']==i['faces'][0]['url'] and e['source_kind']=='factory_primary_photo'
+              assert len({f['sha256'] for f in pack})==len(pack)
+              for f,want in zip(pack,i['faces']):
+                  assert f['path']==want['path'] and f['sha256']==want['sha'] and f['source_image']==want['url'] and f['product_source']==i['source'] and f['orientation']=='fixed'
+                  raw=Path(f['path']).read_bytes();assert hashlib.sha256(raw).hexdigest()==want['sha'] and len(raw)==want['bytes']
+                  print('R24_RAW_EXACT',key,len(raw),want['sha'])
+          for _ in range(20):
+              try:
+                  urllib.request.urlopen(base+'/maria.html',timeout=1).close();break
+              except Exception:time.sleep(.25)
+          else:raise AssertionError('server not ready')
+          with sync_playwright() as pw:
+              browser=getattr(pw,os.environ['QA_ENGINE']).launch()
+              context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1)
+              page=context.new_page();errors=[];blocked=[]
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              def route(r):
+                  if r.request.url.startswith(base+'/') or r.request.url.startswith(('data:','blob:')):r.continue_()
+                  else:blocked.append(r.request.url);r.abort()
+              page.route('**/*',route)
+              page.goto(base+'/maria.html',wait_until='domcontentloaded')
+              page.wait_for_function("window.mariaApp?.state.products.length===187",timeout=25000)
+              counts=page.evaluate("""()=>{const s=window.mariaApp.state;return [s.products.filter(p=>p.surface).length,s.products.filter(p=>p.surface_photo).length,s.products.filter(p=>p.surface_photo_approximate).length]}""")
+              assert counts==[12,161,1],counts
+              page.locator('#buyerLiving').click()
+              page.wait_for_function("Boolean(window.mariaApp.state.scene)",timeout=20000)
+              def select(selection):
+                  version=page.evaluate('window.mariaApp.state.renderVersion||0')
+                  page.evaluate('x=>window.mariaApp.importShowroomSelection(x)',selection)
+                  page.wait_for_function('a=>window.mariaApp.state.renderVersion>a[0]&&Object.keys(a[1]).every(k=>window.mariaApp.state.selected[k]?.name===a[1][k].split("|")[1]&&window.mariaApp.state.faceUsage?.[k]?.available===a[2][a[1][k]])',arg=[version,selection,{k:len(i['faces']) for k,i in expected.items()}],timeout=30000)
+              def check(surface,key):
+                  i=expected[key]
+                  res=page.evaluate("""async t=>{const p=window.mariaApp.state.selected[t],m=p.format.match(/(\d{2,4})\s*[×xх*]\s*(\d{2,4})/i),fmt={a:Number(m[1]),b:Number(m[2])};const pack=await OmniRoomRenderer.loadVerifiedFaces(p.brand+"|"+p.name,p.surface_photo),image=new Image();image.src=p.surface_photo;await image.decode();const fit=OmniRoomRenderer.sourceFit(image,fmt);return {usage:window.mariaApp.state.faceUsage[t],fmt,pack:pack.length,path:p.surface_photo,fit:{w:fit.sourceWidth,h:fit.sourceHeight,rotate:fit.rotate90,aspect:(fit.rotate90?fit.sourceHeight/fit.sourceWidth:fit.sourceWidth/fit.sourceHeight)*fit.cropX/fit.cropY},sku:p.name,surface:p.surface,thickness:p.thickness_mm}}""",surface)
+                  assert res['usage']['used']>=2 and res['usage']['available']==len(i['faces']) and res['pack']==len(i['faces']) and not res['usage']['schematic'] and not res['usage']['approximate'],res
+                  assert sorted(res['fmt'].values())==i['physical'] and abs(res['fit']['aspect']-res['fmt']['a']/res['fmt']['b'])<1e-9,res
+                  assert [res['fit']['w'],res['fit']['h']]==i['dimensions'] and res['usage']['sourceAlignment']['cropped']==0,res
+                  assert res['path']==gallery[key]['path'],res
+                  print('R24_REAL_MULTIFACE',surface,key,json.dumps(res,ensure_ascii=False))
+              select({'floor':AZUL,'wall':MARMARA});check('floor',AZUL);check('wall',MARMARA)
+              assert page.evaluate("window.mariaApp.state.faceUsage.floor.used===7")
+              page.screenshot(path='proof/r24-azul-floor-marmara-wall.png')
+              select({'floor':MARMARA,'wall':AZUL});check('floor',MARMARA);check('wall',AZUL)
+              page.screenshot(path='proof/r24-marmara-floor-azul-wall.png')
+              page.evaluate('q=>window.mariaApp.handleQuestion(q)','Предложи раскладку на пол')
+              # Both actual source formats have physical ratio 2; recommendDesigner uses straight below ratio 3.
+              page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'",timeout=25000)
+              assert page.evaluate("window.mariaApp.state.faceUsage.wall.layout===null && window.mariaApp.state.selected.wall.name==='Azul Fantastico АА120913Р'")
+              page.locator('#designerMode').select_option('offset-third')
+              page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='offset-third'",timeout=25000)
+              assert page.evaluate("window.mariaApp.state.faceUsage.wall.layout===null && window.mariaApp.state.selected.wall.name==='Azul Fantastico АА120913Р'")
+              assert 'шт' in page.locator('#floorPieces').text_content() and 'шт' in page.locator('#wallPieces').text_content()
+              assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1')
+              assert not errors,errors
+              assert not blocked,blocked
+              print('R24_MOBILE_TWO_EXACT_MULTIFACE_SEPARATE_FLOOR_WALL_ESTIMATE_PASS',os.environ['QA_ENGINE'],counts,len(blocked))
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.gate.outputs.run_app == 'true'
+        with:
+          name: r24-two-packs-${{ matrix.engine }}
+          path: proof/
