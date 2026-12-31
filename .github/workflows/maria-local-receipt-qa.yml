@@ -1,0 +1,131 @@
+name: Maria local receipt disabled pilot acceptance
+on:
+  push:
+    branches: [maria-local-receipt-qa-20261231]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B server/test_maria_lead_receipt.py
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: python3 -B server/fixture_maria_local_receipt.py >/tmp/maria-receipt-fixture.log 2>&1 &
+      - name: Actual Maria mobile -> real local SQLite receipt -> fixture manager ACK -> browser status
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          node <<'JS'
+          const {chromium,webkit}=require('playwright');
+          const assert=require('node:assert/strict');
+          const base='http://127.0.0.1:8766';
+          (async()=>{
+            const engine=process.env.ENGINE,browser=await ({chromium,webkit}[engine]).launch({headless:true});
+            const options={viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true};
+            const setup=async(enabled)=>{
+              const page=await browser.newPage(options),errors=[],network=[],external=[];
+              page.on('pageerror',e=>errors.push(e.message));
+              page.on('request',req=>{if(req.url().includes('/api/maria/lead/'))network.push(new URL(req.url()).pathname)});
+              await page.route('**/*',route=>{
+                const url=new URL(route.request().url());
+                if(url.pathname.endsWith('/api/maria/speech'))return route.fulfill({status:503,contentType:'application/json',body:'{"error":"synthetic QA"}'});
+                if(url.origin===base||url.protocol==='data:'||url.protocol==='blob:')return route.continue();
+                external.push(url.origin);return route.abort()
+              });
+              await page.addInitScript(({enabled})=>{
+                if(enabled){window.MARIA_LEAD_RECEIPT_ENABLED=true;window.MARIA_LEAD_RECEIPT_LOCAL_FIXTURE=true}
+                window.__qaCopy=[];
+                Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__qaCopy.push(t)}}});
+              },{enabled});
+              await page.goto(base+'/maria.html',{waitUntil:'networkidle'});
+              await page.waitForFunction(()=>window.mariaApp?.state?.products?.length===187);
+              return {page,errors,network,external};
+            };
+            const chooseQuote=async page=>{
+              await page.locator('#buyerBathroom').click();
+              await page.waitForFunction(()=>window.mariaApp.state.roomName==='ванной'&&document.querySelectorAll('.buyer-seller-card').length===2);
+              await page.locator('.buyer-seller-card[data-surface="floor"] button').click();
+              await page.locator('#buyerPreviewApply').click();
+              await page.waitForFunction(()=>window.mariaApp.state.selected.floor&&window.mariaApp.state.selected.wall);
+              await page.locator('#buyerNext').click();assert(await page.locator('#prepareQuote').isDisabled());
+              await page.locator('#buyerConfirmPreliminary').click();await page.locator('#prepareQuote').click();
+              await page.waitForFunction(()=>!document.querySelector('#quoteSection').hidden);
+            };
+            const disabled=await setup(false);await chooseQuote(disabled.page);
+            assert(await disabled.page.locator('#managerLeadTransfer').isHidden());
+            await disabled.page.locator('#quotePhone').fill('+70000000000');
+            await disabled.page.locator('#copyQuote').click();
+            assert.equal((await disabled.page.evaluate(()=>window.__qaCopy.length)),1);
+            assert.equal(disabled.network.length,0);assert.equal(disabled.errors.length,0,disabled.errors.join(' | '));
+            await disabled.page.close();
+            const {page,errors,network}=await setup(true);await chooseQuote(page);
+            assert(await page.locator('#managerLeadTransfer').isVisible());
+            assert(await page.locator('#managerLeadSubmit').isDisabled());assert.equal(network.length,0);
+            await page.locator('#managerLeadConsent').check();await page.locator('#managerLeadSubmit').click();
+            assert.equal(network.length,0,'invalid phone must not initiate receipt');
+            await page.locator('#quoteName').fill('Synthetic QA');
+            await page.locator('#quotePhone').fill('+70000000000');
+            assert(!(await page.locator('#managerLeadConsent').isChecked()));
+            assert(await page.locator('#managerLeadSubmit').isDisabled());
+            await page.locator('#managerLeadConsent').check();await page.locator('#managerLeadSubmit').click();
+            await page.waitForFunction(()=>document.querySelector('#managerLeadStatus').textContent.includes('принят локальной очередью'));
+            const first=await page.locator('#managerLeadStatus').innerText(),id=first.match(/R-[a-f0-9]{32}/)?.[0];
+            assert(id);assert(first.includes('ещё не подтверждено'));
+            assert.deepEqual(network,['/api/maria/lead/session','/api/maria/lead/submit']);
+            await page.locator('#managerLeadCheck').click();
+            await page.waitForFunction(()=>!document.querySelector('#managerLeadCheck').disabled);
+            assert((await page.locator('#managerLeadStatus').innerText()).includes(id));
+            await page.locator('#managerLeadSubmit').click();
+            await page.waitForFunction(()=>!document.querySelector('#managerLeadSubmit').disabled);
+            assert((await page.locator('#managerLeadStatus').innerText()).includes(id));
+            // A forged response cannot display manager success.
+            await page.route('**/api/maria/lead/status',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({lead_id:'L-'+'f'.repeat(32),revision:1,receipt_id:id,receipt_mac:'a'.repeat(64),state:'manager_accepted',received_at:100,accepted_at:101})}));
+            await page.locator('#managerLeadCheck').click();
+            await page.waitForFunction(()=>document.querySelector('#managerLeadStatus').textContent.includes('Нового подтверждения'));
+            await page.unroute('**/api/maria/lead/status');
+            // Change real contact -> clear consent and receipt; same case next revision.
+            await page.locator('#quotePhone').fill('+70000000001');
+            assert(!(await page.locator('#managerLeadConsent').isChecked()));assert(await page.locator('#managerLeadCheck').isHidden());
+            await page.locator('#managerLeadConsent').check();await page.locator('#managerLeadSubmit').click();
+            await page.waitForFunction(()=>document.querySelector('#managerLeadStatus').textContent.includes('принят локальной очередью'));
+            const second=await page.locator('#managerLeadStatus').innerText(),id2=second.match(/R-[a-f0-9]{32}/)?.[0];
+            assert(id2&&id2!==id);
+            const lead=await page.evaluate(()=>window.TileSales.leadRef());
+            // QA only: authenticated fixture-manager uses the real private read→ACK methods.
+            const ack=await page.request.post(base+'/__fixture/ack',{data:{lead_id:lead,revision:2}});
+            assert.equal(ack.status(),200);const rv=await ack.json();assert.equal(rv.state,'manager_accepted');assert.equal(rv.receipt_id,id2);
+            await page.locator('#managerLeadCheck').click();
+            await page.waitForFunction(()=>document.querySelector('#managerLeadStatus').textContent.includes('Менеджер подтвердил получение именно этой редакции'));
+            const summary=await (await page.request.post(base+'/__fixture/summary',{data:{test:true}})).json();
+            assert.deepEqual(summary.rows,[{rev:1,accepted:0},{rev:2,accepted:1}]);
+            const ledger=await page.evaluate(()=>window.TileSales.snapshot());
+            assert.equal(ledger.verified_human_receipt,null);assert(!JSON.stringify(ledger).includes('Synthetic QA'));
+            const storage=await page.evaluate(()=>JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)]));
+            assert(!storage.includes('7000000000')&&!storage.includes('Synthetic QA'));
+            await page.locator('#copyQuote').click();const clip=await page.evaluate(()=>window.__qaCopy.at(-1));
+            assert(clip.includes('Номер запроса: '+lead)&&clip.includes('Редакция запроса: 2'));
+            assert.equal(errors.length,0,errors.join(' | '));
+            console.log('MARIA_LOCAL_RECEIPT_MOBILE_PASS',engine,'default-off; consent; actual local receipt; exact retries; real isolated manager read/ack; forged rejection; no live sends');
+            await browser.close();
+          })().catch(e=>{console.error(e.message);process.exit(1)});
+          JS
