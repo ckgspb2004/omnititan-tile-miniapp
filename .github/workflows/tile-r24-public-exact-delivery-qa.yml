@@ -1,0 +1,88 @@
+name: R24 exact live public raw and mobile proof
+on:
+  push:
+    branches: [tile-r24-public-exact-delivery-qa-20261231]
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps chromium
+      - name: Exact live public delivery and real material sample
+        run: |
+          set -euo pipefail
+          mkdir -p proof
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import json,hashlib,urllib.request,time
+          base='https://ckgspb2004.github.io/omnititan-tile-miniapp'
+          EXPECTED=json.loads(r'''{"data/tile-faces-reviewed.json":"63a1be7addaddace25f0c16a86ce71163bfe26e2","data/tile-gallery-reviewed.json":"d10f3c54d4af2e3926377c1a3141ace03a605ffb","data/tile-surface-gallery.json":"5187d5d1daf613be920e1248dfe9b0da3c15b5e3","assets/tile-surfaces/8acc90d934e5479d.jpg":"8a82920d93a153663e965430d61abc37fbdab0f1","assets/tile-surfaces/fa588139dcaf6868.jpg":"3a440aa6e60dcc8ce52200bb06141ba1b350933c","assets/tile-surfaces/b50745705097ae7a.jpg":"327cce46ae11aee93af08d4a6b586bdb3d3f5088","assets/tile-surfaces/bafface1e2b9bfc1.jpg":"d39aba8167959f26430bda2da95bd41fdf940f4a","assets/tile-surfaces/44c8cf9cb429e7c6.jpg":"a2af42fa28f65cccae1c8aa5a2a421a8a0729a6e","assets/tile-surfaces/bdb2353ff80236e9.jpg":"aee56af0e34f1a89730b717d8c2dc14831ab32f8","assets/tile-surfaces/7fb1ff35fe04ef39.jpg":"fd43faa980e14631c1fa5833ddfcc905c151d3fc","assets/tile-surfaces/9d7a424af8a36132.jpg":"e411d19d720181253768840c3b5c5a80cd43d979","assets/tile-surfaces/72fa818031b05314.jpg":"de462059f5e7622f7fe19878120d0814360cdcd3"}''')
+          SPEC=json.loads(r'''[{"bytes":390142,"dimensions":[2000,1000],"exif_orientation":null,"git_blob":"8a82920d93a153663e965430d61abc37fbdab0f1","page_sha256":"48de06b3f19ef623921069af5d8732814aff0f9f48009841942298800c221f0f","path":"assets/tile-surfaces/8acc90d934e5479d.jpg","sha256":"8acc90d934e5479d32ae07d196edbfd4da4afdcbd4416e5fa60978d43db0c09e","sku":"Azul Fantastico АА120913Р","url":"https://ageart.ru/catalog/101351_2.jpg"},{"bytes":381670,"dimensions":[2000,1000],"exif_orientation":null,"git_blob":"3a440aa6e60dcc8ce52200bb06141ba1b350933c","page_sha256":"48de06b3f19ef623921069af5d8732814aff0f9f48009841942298800c221f0f","path":"assets/tile-surfaces/fa588139dcaf6868.jpg","sha256":"fa588139dcaf6868b453b8b98dec6d128d2af1c7d3d60c30797205b7f10d1d8d","sku":"Azul Fantastico АА120913Р","url":"https://ageart.ru/catalog/101351_3.jpg"},{"bytes":402286,"dimensions":[2000,1000],"exif_orientation":null,"git_blob":"327cce46ae11aee93af08d4a6b586bdb3d3f5088","page_sha256":"48de06b3f19ef623921069af5d8732814aff0f9f48009841942298800c221f0f","path":"assets/tile-surfaces/b50745705097ae7a.jpg","sha256":"b50745705097ae7a7d4d57dc5271dd1cfc84fbcf8212e08e284dbc5a09c59861","sku":"Azul Fantastico АА120913Р","url":"https://ageart.ru/catalog/101351_4.jpg"},{"bytes":363178,"dimensions":[2000,1000],"exif_orientation":null,"git_blob":"d39aba8167959f26430bda2da95bd41fdf940f4a","page_sha256":"48de06b3f19ef623921069af5d8732814aff0f9f48009841942298800c221f0f","path":"assets/tile-surfaces/bafface1e2b9bfc1.jpg","sha256":"bafface1e2b9bfc176b2bec9f8bf66cc76f5afef6d5ff6ead92fabe073ebf80a","sku":"Azul Fantastico АА120913Р","url":"https://ageart.ru/catalog/101351_5.jpg"},{"bytes":374285,"dimensions":[2000,1000],"exif_orientation":null,"git_blob":"a2af42fa28f65cccae1c8aa5a2a421a8a0729a6e","page_sha256":"48de06b3f19ef623921069af5d8732814aff0f9f48009841942298800c221f0f","path":"assets/tile-surfaces/44c8cf9cb429e7c6.jpg","sha256":"44c8cf9cb429e7c68b0b795e14ee7928ef648fc4c98832c579acc5c358600305","sku":"Azul Fantastico АА120913Р","url":"https://ageart.ru/catalog/101351_6.jpg"},{"bytes":373497,"dimensions":[2000,1000],"exif_orientation":null,"git_blob":"aee56af0e34f1a89730b717d8c2dc14831ab32f8","page_sha256":"48de06b3f19ef623921069af5d8732814aff0f9f48009841942298800c221f0f","path":"assets/tile-surfaces/bdb2353ff80236e9.jpg","sha256":"bdb2353ff80236e98148c1ade18bbebc1f83c06eccddf8a95f53b6702053e0e3","sku":"Azul Fantastico АА120913Р","url":"https://ageart.ru/catalog/101351_7.jpg"},{"bytes":356591,"dimensions":[2000,1000],"exif_orientation":null,"git_blob":"fd43faa980e14631c1fa5833ddfcc905c151d3fc","page_sha256":"48de06b3f19ef623921069af5d8732814aff0f9f48009841942298800c221f0f","path":"assets/tile-surfaces/7fb1ff35fe04ef39.jpg","sha256":"7fb1ff35fe04ef39c7b336ce1c4e7886fe783f614b06cf98e62611fc4fb84af4","sku":"Azul Fantastico АА120913Р","url":"https://ageart.ru/catalog/101351_8.jpg"},{"path":"assets/tile-surfaces/9d7a424af8a36132.jpg","sha256":"9d7a424af8a361325e2d863e23a630b8fd91c6b6b3777b8842d4c5fabdb727fc","bytes":59098,"git_blob":"e411d19d720181253768840c3b5c5a80cd43d979","dimensions":[550,275],"sku":"Marmara White AA945007M"},{"path":"assets/tile-surfaces/72fa818031b05314.jpg","sha256":"72fa818031b053146fabdc643dbc40d00da70c7469cb3bc47f25b1603a364025","bytes":57317,"git_blob":"de462059f5e7622f7fe19878120d0814360cdcd3","dimensions":[550,275],"sku":"Marmara White AA945007M"}]''')
+          def obtain(path,want):
+              req=urllib.request.Request(base+'/'+path+'?qa=20261231-r24-public',headers={'Cache-Control':'no-cache','Accept-Encoding':'identity'})
+              with urllib.request.urlopen(req,timeout=18) as res:
+                  raw=res.read(1400000);assert res.status==200
+              if hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()!=want:return None
+              return raw
+          # Only retry an unpublished/mismatched path, never repeat verified raw downloads.
+          files={}
+          for attempt in range(8):
+              for path,want in EXPECTED.items():
+                  if path in files:continue
+                  try:raw=obtain(path,want)
+                  except Exception:raw=None
+                  if raw is None:break
+                  files[path]=raw
+              if len(files)==len(EXPECTED):break
+              time.sleep(8)
+          assert len(files)==12,'PUBLIC_EXACT_BLOB_MISMATCH'
+          print('R24_PUBLIC_EXACT_12_HTTP_BLOBS_PASS',EXPECTED)
+          review=json.loads(files['data/tile-gallery-reviewed.json'])
+          gallery=json.loads(files['data/tile-surface-gallery.json'])['products']
+          manifest=json.loads(files['data/tile-faces-reviewed.json'])['products']
+          assert len(review['approved'])==161 and len(manifest)==32 and sum(len(v['faces']) for v in manifest.values())==124
+          for p in SPEC:
+              key='AGE ART|'+p['sku'];raw=files[p['path']]
+              assert key in review['approved'] and key not in review['rejected'] and len(raw)==p['bytes'] and hashlib.sha256(raw).hexdigest()==p['sha256']
+              assert any(f['sha256']==p['sha256'] and f['path']==p['path'] for f in manifest[key]['faces'])
+              print('R24_PUBLIC_RAW_EXACT',key,len(raw),p['sha256'])
+          assert gallery['AGE ART|Azul Fantastico АА120913Р']['face_count_verified']==7 and gallery['AGE ART|Marmara White AA945007M']['face_count_verified']==2
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch()
+              c=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1)
+              page=c.new_page();errs=[];blocked=[]
+              page.on('pageerror',lambda e:errs.append(str(e)))
+              def route(r):
+                  if r.request.url.startswith(base+'/') or r.request.url.startswith(('data:','blob:')):r.continue_()
+                  else:blocked.append(r.request.url);r.abort()
+              page.route('**/*',route)
+              page.goto(base+'/maria.html?v=20261231-r24-public-proof',wait_until='domcontentloaded')
+              page.wait_for_function('window.mariaApp?.state.products.length===187',timeout=25000)
+              result=page.evaluate("()=>{const s=window.mariaApp.state;return [s.products.filter(x=>x.surface).length,s.products.filter(x=>x.surface_photo).length,s.products.filter(x=>x.surface_photo_approximate).length]}")
+              assert result==[12,161,1],result
+              page.locator('#buyerLiving').click()
+              page.wait_for_function('Boolean(window.mariaApp.state.scene)',timeout=20000)
+              pair={'floor':'AGE ART|Azul Fantastico АА120913Р','wall':'AGE ART|Marmara White AA945007M'}
+              before=page.evaluate('window.mariaApp.state.renderVersion||0')
+              page.evaluate('x=>window.mariaApp.importShowroomSelection(x)',pair)
+              page.wait_for_function("a=>window.mariaApp.state.renderVersion>a[0] && Object.keys(a[1]).every(k=>window.mariaApp.state.selected[k]?.name===a[1][k].split('|')[1]&&window.mariaApp.state.faceUsage?.[k]?.used===(k==='floor'?7:2))",arg=[before,pair],timeout=30000)
+              info=page.evaluate("""async()=>{const s=window.mariaApp.state,result={};for(const t of ['floor','wall']){const p=s.selected[t],i=new Image();i.src=p.surface_photo;await i.decode();result[t]={name:p.name,path:p.surface_photo,dimensions:[i.naturalWidth,i.naturalHeight],surface:p.surface,thickness:p.thickness_mm,usage:s.faceUsage[t]}}return result}""")
+              for t,sku,n,dim in [('floor','Azul Fantastico АА120913Р',7,[2000,1000]),('wall','Marmara White AA945007M',2,[550,275])]:
+                  item=info[t];assert item['path']==gallery['AGE ART|'+sku]['path'] and item['dimensions']==dim
+                  assert not item['usage']['approximate'] and not item['usage']['schematic'] and item['usage']['available']==n and item['usage']['used']==n and item['usage']['sourceAlignment']['cropped']==0,item
+              assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1') and not errs and not blocked,(errs,blocked)
+              page.screenshot(path='proof/r24-mobile-public.png')
+              print('R24_PUBLIC_REAL_MOBILE_MULTIFACE_PASS',json.dumps(info,ensure_ascii=False),result,'blocked',len(blocked))
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r24-public-proof
+          path: proof/
