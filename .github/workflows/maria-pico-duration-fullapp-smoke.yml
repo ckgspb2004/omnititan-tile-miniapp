@@ -1,0 +1,63 @@
+name: Pico duration one full app mobile smoke
+on:
+  push:
+    branches: [maria-pico-duration-fullapp-smoke-20261231]
+    paths: ['.github/workflows/maria-pico-duration-fullapp-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  fullapp-chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONNOUSERSITE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact clean runtime source pins and syntax
+        run: |
+          set -euo pipefail
+          test "$(git hash-object assets/maria-live/live.js)" = 23d9fc4ba6c653b19c8a145c57e5baf30e5b4246
+          test "$(git hash-object assets/maria-voice/maria-pico-server.mjs)" = ca302709452bd5b5e64d4d29748b4ee46c86ab55
+          test "$(git hash-object maria.js)" = c1b3093030b7c910725bd65a7a92ac4801b27943
+          test "$(git hash-object maria.html)" = 67c723aa27c2118e18abb64b1b7eec47adf4d84a
+          test "$(git hash-object index.html)" = 282b4d8b3016dea13d659cef6d0c6c0e880f206c
+          test "$(git hash-object maria-showroom-entry.js)" = 43b4ef54e711f95d0c4da8550868879021e030c5
+          test "$(git hash-object assets/maria-live/rig.json)" = 26624d8d1ef02188de99ab53079914bbd62702fa
+          node --check maria.js
+          node --check assets/maria-live/live.js
+          node --check assets/maria-voice/maria-pico-server.mjs
+          node --check maria-showroom-entry.js
+          node --check qa/pico-duration-fullapp/test.cjs
+      - name: Pinned public model and one generic synthetic fixture
+        run: |
+          set -euo pipefail
+          test "$(git hash-object qa/pico-duration-fullapp/stage.py)" = f4b186c95aaf080d86d489360b2381db9da33804
+          test "$(git hash-object qa/pico-duration-fullapp/requirements.txt)" = 4ecd0d8fe350f4234c05f76286ff17ebe18e678c
+          test "$(git hash-object qa/pico-duration-fullapp/duration.py)" = 5d4dc0fa88e26440dd33b5d55f94a89e7a696a0f
+          python -m pip --isolated install --index-url https://pypi.org/simple --no-cache-dir --only-binary=:all: --require-hashes --no-deps --target /tmp/pico-native-deps -r qa/pico-duration-fullapp/requirements.txt
+          timeout 60s python3 -B qa/pico-duration-fullapp/stage.py
+          PYTHONPATH=/tmp/pico-native-deps timeout 45s python3 -B qa/pico-duration-fullapp/make_fixture.py /tmp/pico-native /tmp/pico-fullapp-fixture
+      - name: Existing standard public hosted Chromium
+        run: |
+          set -euo pipefail
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Actual full app real existing published asset smoke (one fixture)
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/pico-fullapp-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          timeout 145s node qa/pico-duration-fullapp/test.cjs /tmp/pico-fullapp-fixture/fullapp-fixture.json
