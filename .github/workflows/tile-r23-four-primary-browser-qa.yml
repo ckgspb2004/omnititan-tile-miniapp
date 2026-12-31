@@ -1,0 +1,101 @@
+name: R23 exact four primary slab browser QA
+on:
+  push:
+    branches: [tile-r23-four-primary-browser-qa-20261231]
+permissions:
+  contents: read
+jobs:
+  buyer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Local exact mobile browser proof
+        run: |
+          set -euo pipefail
+          mkdir -p proof
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/r23-qa-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          python - <<'PY'
+          import hashlib,json,os,time,urllib.request
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          base='http://127.0.0.1:8765'
+          expected=json.loads(r'''[{"key":"AXIMA|Bergen светло-бежевый","url":"https://ageart.ru/catalog/101700_2.jpg","page":"https://ageart.ru/katalog/amsterdam-svetlo-bezhevyy-1710921538-1710921538","sha":"d5d14447b9d5f1ad2399fe8c50b0ba90f7d195c13a46a3e4a27c3c2015cb4a92","dimensions":[1200,200],"bytes":62326,"exif":null},{"key":"AXIMA|Geneva бежевая","url":"https://ageart.ru/catalog/101265_2.jpg","page":"https://ageart.ru/katalog/geneva-bezhevaya","sha":"c0fa97e8d584b961bc46323cbeb94b38e7064477173755b011c56d6e3637d3da","dimensions":[3402,567],"bytes":425411,"exif":1},{"key":"AXIMA|Geneva светло-серая","url":"https://ageart.ru/catalog/101267_2.jpg","page":"https://ageart.ru/katalog/geneva-svetlo-seraya","sha":"4e55e1a6f958f9bebbc1cad8e75ebe165a3f911c932d78b3547ad0aa1e9edd84","dimensions":[3402,567],"bytes":676085,"exif":1},{"key":"AXIMA|Bergen светло-кофейный","url":"https://ageart.ru/catalog/101699_3.jpg","page":"https://ageart.ru/katalog/bergen-svetlo-kofeynyy","sha":"14fa2af46f3eef23ccf486d2fefe1745fe36a1ac35cf0e611902eec33f056c77","dimensions":[1200,200],"bytes":54417,"exif":null}]''')
+          gallery=json.loads(Path('data/tile-surface-gallery.json').read_text())['products']
+          review=json.loads(Path('data/tile-gallery-reviewed.json').read_text())
+          manifest=json.loads(Path('data/tile-faces-reviewed.json').read_text())
+          assert len(review['approved'])==159
+          assert len(manifest['products'])==30 and sum(len(v['faces']) for v in manifest['products'].values())==115
+          assert 'https://ageart.ru/catalog/101700_1.jpg' in review['r23_revision']['previous_rejected_sources']
+          for i in expected:
+              e=gallery[i['key']];assert i['key'] in review['approved'] and i['key'] not in manifest['products']
+              assert e['face_count_verified']==1 and e['sha256']==i['sha'] and e['source_sha256']==i['sha'] and e['source_dimensions']==i['dimensions']
+              assert e['source_image']==i['url'] and e['source_kind']=='factory_primary_photo'
+              raw=Path(e['path']).read_bytes();assert hashlib.sha256(raw).hexdigest()==i['sha'] and len(raw)==i['bytes']
+              print('R23_RAW_EXACT',i['key'],len(raw),i['sha'])
+          for _ in range(20):
+              try:
+                  urllib.request.urlopen(base+'/maria.html',timeout=1).close();break
+              except Exception:time.sleep(.25)
+          else:raise AssertionError('server not ready')
+          with sync_playwright() as pw:
+              browser=getattr(pw,os.environ['QA_ENGINE']).launch()
+              context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1)
+              page=context.new_page();errors=[];blocked=[]
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              def route(r):
+                  if r.request.url.startswith(base+'/') or r.request.url.startswith(('data:','blob:')):r.continue_()
+                  else:blocked.append(r.request.url);r.abort()
+              page.route('**/*',route)
+              page.goto(base+'/maria.html',wait_until='domcontentloaded')
+              page.wait_for_function("window.mariaApp?.state.products.length===187",timeout=25000)
+              counts=page.evaluate("""()=>{const s=window.mariaApp.state;return [s.products.filter(p=>p.surface).length,s.products.filter(p=>p.surface_photo).length,s.products.filter(p=>p.surface_photo_approximate).length]}""")
+              assert counts==[12,159,1],counts
+              page.locator('#buyerLiving').click()
+              page.wait_for_function("Boolean(window.mariaApp.state.scene)",timeout=20000)
+              def select(selection):
+                  version=page.evaluate('window.mariaApp.state.renderVersion||0')
+                  page.evaluate('x=>window.mariaApp.importShowroomSelection(x)',selection)
+                  page.wait_for_function('a=>window.mariaApp.state.renderVersion>a[0]&&Object.keys(a[1]).every(k=>window.mariaApp.state.selected[k]?.name===a[1][k].split("|")[1]&&window.mariaApp.state.faceUsage?.[k]?.available===1)',arg=[version,selection],timeout=30000)
+              def check(surface,i):
+                  res=page.evaluate("""async t=>{const p=window.mariaApp.state.selected[t],m=p.format.match(/(\d{2,4})\s*[×xх*]\s*(\d{2,4})/i),fmt={a:Number(m[1]),b:Number(m[2])};const pack=await OmniRoomRenderer.loadVerifiedFaces(p.brand+"|"+p.name,p.surface_photo),image=new Image();image.src=p.surface_photo;await image.decode();const fit=OmniRoomRenderer.sourceFit(image,fmt);return {usage:window.mariaApp.state.faceUsage[t],fmt,pack:pack.length,path:p.surface_photo,fit:{w:fit.sourceWidth,h:fit.sourceHeight,rotate:fit.rotate90,aspect:(fit.rotate90?fit.sourceHeight/fit.sourceWidth:fit.sourceWidth/fit.sourceHeight)*fit.cropX/fit.cropY},sku:p.name,surface:p.surface,thickness:p.thickness_mm}}""",surface)
+                  assert res['usage']['used']==1 and res['pack']==0 and not res['usage']['schematic'] and not res['usage']['approximate'],res
+                  assert res['fmt']=={'a':200,'b':1200} and res['fit']['rotate'] and abs(res['fit']['aspect']-1/6)<1e-9,res
+                  assert [res['fit']['w'],res['fit']['h']]==i['dimensions'],res
+                  assert res['path']==gallery[i['key']]['path'] and res['surface']=='матовая' and res['thickness']==10,res
+                  print('R23_REAL_PRIMARY_ONLY',i['key'],json.dumps(res,ensure_ascii=False))
+              pair1={'floor':expected[0]['key'],'wall':expected[1]['key']}
+              select(pair1);check('floor',expected[0]);check('wall',expected[1])
+              page.screenshot(path='proof/r23-pair-one.png')
+              select({'floor':expected[2]['key']});check('floor',expected[2]);check('wall',expected[1])
+              select({'wall':expected[3]['key']});check('floor',expected[2]);check('wall',expected[3])
+              page.screenshot(path='proof/r23-pair-two.png')
+              assert page.evaluate("window.mariaApp.state.selected.floor.name==='Geneva светло-серая' && window.mariaApp.state.selected.wall.name==='Bergen светло-кофейный'")
+              q='Предложи раскладку на пол'
+              page.evaluate('q=>window.mariaApp.handleQuestion(q)',q)
+              page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='offset-third'",timeout=25000)
+              assert page.evaluate("window.mariaApp.state.faceUsage.wall.layout===null && window.mariaApp.state.selected.wall.name==='Bergen светло-кофейный'")
+              assert 'шт' in page.locator('#floorPieces').text_content() and 'шт' in page.locator('#wallPieces').text_content()
+              assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1')
+              assert not errors,errors
+              print('R23_MOBILE_FOUR_EXACT_PRIMARY_SEPARATE_FLOOR_WALL_ESTIMATE_PASS',os.environ['QA_ENGINE'],counts,len(blocked))
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r23-primary-${{ matrix.engine }}
+          path: proof/
