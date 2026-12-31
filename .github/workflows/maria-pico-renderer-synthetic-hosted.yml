@@ -1,0 +1,50 @@
+name: Pico timing actual renderer synthetic integration
+on:
+  push:
+    branches: [maria-pico-synthetic-clock-hosted-20261231]
+    paths: ['.github/workflows/maria-pico-renderer-synthetic-hosted.yml']
+permissions:
+  contents: read
+jobs:
+  renderer-synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      PYTHONNOUSERSITE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pinned public open model and official reference source
+        run: |
+          set -euo pipefail
+          test "$(git hash-object qa/pico-native-server/stage.py)" = f4b186c95aaf080d86d489360b2381db9da33804
+          test "$(git hash-object qa/pico-native-server/requirements.txt)" = 4ecd0d8fe350f4234c05f76286ff17ebe18e678c
+          test "$(git hash-object qa/pico-duration-clock/duration.py)" = 5d4dc0fa88e26440dd33b5d55f94a89e7a696a0f
+          python -m pip --isolated install --index-url https://pypi.org/simple --no-cache-dir --only-binary=:all: --require-hashes --no-deps --target /tmp/pico-native-deps -r qa/pico-native-server/requirements.txt
+          timeout 60s python3 -B qa/pico-native-server/stage.py
+      - name: Regenerate generic synthetic PCM and deliberately dummy geometry
+        run: |
+          set -euo pipefail
+          node --check qa/pico-duration-renderer/live.mjs
+          node --check qa/pico-duration-renderer/client.mjs
+          node --check qa/pico-duration-renderer/test.cjs
+          PYTHONPATH=/tmp/pico-native-deps timeout 60s python3 -B qa/pico-duration-clock/duration.py --assets /tmp/pico-native --out /tmp/pico-renderer-source
+          timeout 20s python3 -B qa/pico-duration-renderer/make_fixture.py /tmp/pico-renderer-source /tmp/pico-renderer-fixture
+      - name: Existing hosted free Chromium implementation
+        run: |
+          set -euo pipefail
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Real WebAudio and real WebGL renderer loop, no private assets
+        run: timeout 75s node qa/pico-duration-renderer/test.cjs /tmp/pico-renderer-fixture
