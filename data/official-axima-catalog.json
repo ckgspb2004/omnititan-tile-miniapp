@@ -65,8 +65,29 @@
       "source": "https://ageart.ru/katalog/amsterdam-korichnevyy",
       "description": "В нашем интернет-магазине вы можете купить Керамический гранит (керамогранит) Amsterdam коричневый 1200x600 от Axima  с доставкой. Так же предоставляем услуги резки плитки в день заказа. Составим дизайн-проект бесплатно!",
       "pack_pieces": 2,
-      "surface": "полированная",
-      "thickness_mm": 10.0
+      "surface": "матовая",
+      "thickness_mm": 10,
+      "characteristic_evidence": {
+        "source_url": "https://ageart.ru/katalog/amsterdam-korichnevyy",
+        "observed_utc": "2026-12-31T07:13:14.227548+00:00",
+        "source_h1": "Керамический гранит (керамогранит) Axima Amsterdam коричневый, размер 1200x600 мм",
+        "page_sha256": "82bf59100559684234ad117d22d5650b430c1e50164564a88e1251843dc8a54a",
+        "page_bytes": 73313,
+        "fields": {
+          "surface": {
+            "value": "матовая",
+            "source_row": "Поверхность Матовая",
+            "literal_value": "Матовая"
+          },
+          "thickness_mm": {
+            "value": 10,
+            "source_row": "Толщина, мм 10.00",
+            "literal_value": "10.00"
+          }
+        }
+      },
+      "surface_source": "AGE ART, характеристики карточки товара, 31.12.2026",
+      "thickness_source": "AGE ART, характеристики карточки товара, 31.12.2026"
     },
     {
       "brand": "AXIMA",
@@ -309,9 +330,30 @@
       "source": "https://ageart.ru/katalog/delhi-bezhevyy",
       "description": "В нашем интернет-магазине вы можете купить Керамический гранит (керамогранит) Delhi бежевый 1200x600 от Axima  с доставкой. Так же предоставляем услуги резки плитки в день заказа. Составим дизайн-проект бесплатно!",
       "pack_pieces": 2,
-      "surface": "полированная",
-      "thickness_mm": 11.0,
-      "thickness_source": "AXIMA, заводской прайс от 01.08.2026, строка 121"
+      "surface": null,
+      "thickness_mm": null,
+      "thickness_source": "AXIMA, заводской прайс от 01.08.2026, строка 121",
+      "characteristic_evidence": {
+        "source_url": "https://ageart.ru/katalog/delhi-bezhevyy",
+        "observed_utc": "2026-12-31T07:13:14.227548+00:00",
+        "source_h1": "Керамический гранит (керамогранит) Axima Delhi бежевый, размер 1200x600 мм",
+        "page_sha256": "b06d6735169ab052405933c004f1c39c62d4c80f60a3cd1a176a5166940a5038",
+        "page_bytes": 66793,
+        "fields": {
+          "thickness_mm": {
+            "value": 10,
+            "source_row": "Толщина, мм 10.00",
+            "literal_value": "10.00"
+          }
+        }
+      },
+      "surface_source": "Тип поверхности не подтверждён по проверенной карточке",
+      "thickness_conflict": {
+        "manufacturer_mm": 11,
+        "supplier_mm": 10,
+        "manufacturer_source": "AXIMA, заводской прайс от 01.08.2026, строка 121",
+        "supplier_source": "AGE ART, характеристики карточки товара, 31.12.2026"
+      }
     },
     {
       "brand": "AXIMA",
@@ -332,8 +374,29 @@
       "source": "https://ageart.ru/katalog/bergen-svetlo-kofeynyy",
       "description": "В нашем интернет-магазине вы можете купить Керамический гранит (керамогранит) Bergen светло-кофейный 200x1200 от Axima  с доставкой. Так же предоставляем услуги резки плитки в день заказа. Составим дизайн-проект бесплатно!",
       "pack_pieces": 6,
-      "surface": "полированная",
-      "thickness_mm": 10.0
+      "surface": "матовая",
+      "thickness_mm": 10,
+      "characteristic_evidence": {
+        "source_url": "https://ageart.ru/katalog/bergen-svetlo-kofeynyy",
+        "observed_utc": "2026-12-31T07:13:14.227548+00:00",
+        "source_h1": "Керамический гранит (керамогранит) Axima Bergen светло-кофейный, размер 200x1200 мм",
+        "page_sha256": "b136a40d43b0bfc90c5b007e1fa3e16781a943ecb81be986a6169d7017cc7d18",
+        "page_bytes": 67786,
+        "fields": {
+          "surface": {
+            "value": "матовая",
+            "source_row": "Поверхность Матовая",
+            "literal_value": "Матовая"
+          },
+          "thickness_mm": {
+            "value": 10,
+            "source_row": "Толщина, мм 10.00",
+            "literal_value": "10.00"
+          }
+        }
+      },
+      "surface_source": "AGE ART, характеристики карточки товара, 31.12.2026",
+      "thickness_source": "AGE ART, характеристики карточки товара, 31.12.2026"
     },
     {
       "brand": "AXIMA",
@@ -431,8 +494,29 @@
       "source": "https://ageart.ru/katalog/amsterdam-svetlo-bezhevyy-1710921538-1710921538",
       "description": "В нашем интернет-магазине вы можете купить Керамический гранит (керамогранит) Bergen светло-бежевый 200x1200 от Axima  с доставкой. Так же предоставляем услуги резки плитки в день заказа. Составим дизайн-проект бесплатно!",
       "pack_pieces": 6,
-      "surface": "полированная",
-      "thickness_mm": 10.0
+      "surface": "матовая",
+      "thickness_mm": 10,
+      "characteristic_evidence": {
+        "source_url": "https://ageart.ru/katalog/amsterdam-svetlo-bezhevyy-1710921538-1710921538",
+        "observed_utc": "2026-12-31T07:13:14.227548+00:00",
+        "source_h1": "Керамический гранит (керамогранит) Axima Bergen светло-бежевый, размер 200x1200 мм",
+        "page_sha256": "8fde79d07c415b6c5fa4c91cc4201d8a59aeea3bb159eda5e62b23d851543b56",
+        "page_bytes": 67725,
+        "fields": {
+          "surface": {
+            "value": "матовая",
+            "source_row": "Поверхность Матовая",
+            "literal_value": "Матовая"
+          },
+          "thickness_mm": {
+            "value": 10,
+            "source_row": "Толщина, мм 10.00",
+            "literal_value": "10.00"
+          }
+        }
+      },
+      "surface_source": "AGE ART, характеристики карточки товара, 31.12.2026",
+      "thickness_source": "AGE ART, характеристики карточки товара, 31.12.2026"
     },
     {
       "brand": "AXIMA",
@@ -475,8 +559,29 @@
       "source": "https://ageart.ru/katalog/geneva-bezhevaya",
       "description": "В нашем интернет-магазине вы можете купить Керамический гранит (керамогранит) Geneva бежевая 200x1200 от Axima  с доставкой. Так же предоставляем услуги резки плитки в день заказа. Составим дизайн-проект бесплатно!",
       "pack_pieces": 6,
-      "surface": "полированная",
-      "thickness_mm": 10.0
+      "surface": "матовая",
+      "thickness_mm": 10,
+      "characteristic_evidence": {
+        "source_url": "https://ageart.ru/katalog/geneva-bezhevaya",
+        "observed_utc": "2026-12-31T07:13:14.227548+00:00",
+        "source_h1": "Керамический гранит (керамогранит) Axima Geneva бежевая, размер 200x1200 мм",
+        "page_sha256": "ebc33d0f7f8dfccd84a592b4b7c9956235af78dae667a0caa47c06cdd2d37cc9",
+        "page_bytes": 65057,
+        "fields": {
+          "surface": {
+            "value": "матовая",
+            "source_row": "Поверхность Матовая",
+            "literal_value": "Матовая"
+          },
+          "thickness_mm": {
+            "value": 10,
+            "source_row": "Толщина, мм 10.00",
+            "literal_value": "10.00"
+          }
+        }
+      },
+      "surface_source": "AGE ART, характеристики карточки товара, 31.12.2026",
+      "thickness_source": "AGE ART, характеристики карточки товара, 31.12.2026"
     },
     {
       "brand": "AXIMA",
@@ -486,8 +591,29 @@
       "source": "https://ageart.ru/katalog/geneva-svetlo-seraya",
       "description": "В нашем интернет-магазине вы можете купить Керамический гранит (керамогранит) Geneva светло-серая 200x1200 от Axima  с доставкой. Так же предоставляем услуги резки плитки в день заказа. Составим дизайн-проект бесплатно!",
       "pack_pieces": 6,
-      "surface": "полированная",
-      "thickness_mm": 10.0
+      "surface": "матовая",
+      "thickness_mm": 10,
+      "characteristic_evidence": {
+        "source_url": "https://ageart.ru/katalog/geneva-svetlo-seraya",
+        "observed_utc": "2026-12-31T07:13:14.227548+00:00",
+        "source_h1": "Керамический гранит (керамогранит) Axima Geneva светло-серая, размер 200x1200 мм",
+        "page_sha256": "3c55c6bd4d31e5d41701b53044f48bc9c65d58f249528a85fe7cebe404f3106f",
+        "page_bytes": 65164,
+        "fields": {
+          "surface": {
+            "value": "матовая",
+            "source_row": "Поверхность Матовая",
+            "literal_value": "Матовая"
+          },
+          "thickness_mm": {
+            "value": 10,
+            "source_row": "Толщина, мм 10.00",
+            "literal_value": "10.00"
+          }
+        }
+      },
+      "surface_source": "AGE ART, характеристики карточки товара, 31.12.2026",
+      "thickness_source": "AGE ART, характеристики карточки товара, 31.12.2026"
     },
     {
       "brand": "AXIMA",

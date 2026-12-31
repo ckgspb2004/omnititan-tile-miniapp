@@ -876,7 +876,7 @@ function consultationReference(q,surface,comparison=false){
  return {items:selected.length?selected:dlg.lastProduct?[dlg.lastProduct]:[],explicit:false};
 }
 const spokenFact=(p,k)=>{
- if(k==="thickness")return Number.isFinite(Number(p.thickness_mm))&&Number(p.thickness_mm)>0?p.thickness_mm+" мм":"толщина не указана";
+ if(k==="thickness"){const c=p.thickness_conflict;if(c&&Number.isFinite(c.supplier_mm)&&Number.isFinite(c.manufacturer_mm))return c.supplier_mm+" мм по карточке поставщика, "+c.manufacturer_mm+" мм по заводскому прайсу; толщину конкретной партии нужно подтвердить";return Number.isFinite(Number(p.thickness_mm))&&Number(p.thickness_mm)>0?p.thickness_mm+" мм":"толщина не указана";}
  if(k==="format")return p.format||"формат не указан";
  if(k==="surface")return p.surface||"тип поверхности не подтверждён";
  if(k==="pack")return Number.isInteger(Number(p.pack_pieces))&&Number(p.pack_pieces)>0?p.pack_pieces+" шт. в упаковке":"фасовка не указана";

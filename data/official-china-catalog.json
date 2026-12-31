@@ -53,8 +53,24 @@
       "image": "assets/catalog/7e9200eaf295509637c4.jpg",
       "source": "https://ageart.ru/katalog/planks-grigio-aa21202w",
       "description": "В нашем интернет-магазине вы можете купить Керамический гранит (керамогранит) Planks Grigio AA21202W 1200x200 от AGE ART  с доставкой. Так же предоставляем услуги резки плитки в день заказа. Составим дизайн-проект бесплатно!",
-      "surface": "полированная",
-      "thickness_mm": 11.0
+      "surface": null,
+      "thickness_mm": 11,
+      "characteristic_evidence": {
+        "source_url": "https://ageart.ru/katalog/planks-grigio-aa21202w",
+        "observed_utc": "2026-12-31T07:13:14.227548+00:00",
+        "source_h1": "Керамический гранит (керамогранит) AGE ART Planks Grigio AA21202W, размер 1200x200 мм",
+        "page_sha256": "bcb51243e5fc5b1bb5ebac70390399adfa7f7b54ab641aa326e9277e23f892de",
+        "page_bytes": 68290,
+        "fields": {
+          "thickness_mm": {
+            "value": 11,
+            "source_row": "Толщина, мм 11.00",
+            "literal_value": "11.00"
+          }
+        }
+      },
+      "surface_source": "Тип поверхности не подтверждён по проверенной карточке",
+      "thickness_source": "AGE ART, характеристики карточки товара, 31.12.2026"
     },
     {
       "brand": "AGE ART",
@@ -87,7 +103,28 @@
       "description": "В нашем интернет-магазине вы можете купить Керамический гранит (керамогранит) Azul Fantastico АА120913Р 1200x600 от AGE ART  с доставкой. Так же предоставляем услуги резки плитки в день заказа. Составим дизайн-проект бесплатно!",
       "pack_pieces": 2,
       "surface": "полированная",
-      "thickness_mm": 11.0
+      "thickness_mm": 11,
+      "characteristic_evidence": {
+        "source_url": "https://ageart.ru/katalog/azul-fantastico",
+        "observed_utc": "2026-12-31T07:13:14.227548+00:00",
+        "source_h1": "Керамический гранит (керамогранит) AGE ART Azul Fantastico АА120913Р, размер 1200x600 мм",
+        "page_sha256": "27e9fe9f29997c46bfc85bd9c0988b148edadbd1a719a22dbf99538aa1595e74",
+        "page_bytes": 88709,
+        "fields": {
+          "surface": {
+            "value": "полированная",
+            "source_row": "Поверхность Полированная (глянцевая)",
+            "literal_value": "Полированная (глянцевая)"
+          },
+          "thickness_mm": {
+            "value": 11,
+            "source_row": "Толщина, мм 11.00",
+            "literal_value": "11.00"
+          }
+        }
+      },
+      "surface_source": "AGE ART, характеристики карточки товара, 31.12.2026",
+      "thickness_source": "AGE ART, характеристики карточки товара, 31.12.2026"
     },
     {
       "brand": "AGE ART",
@@ -119,8 +156,29 @@
       "source": "https://ageart.ru/katalog/travertino-ivory-aa120102t",
       "description": "В нашем интернет-магазине вы можете купить Керамический гранит (керамогранит) Travertino Ivory AA120102T 1200x600 от AGE ART  с доставкой. Так же предоставляем услуги резки плитки в день заказа. Составим дизайн-проект бесплатно!",
       "pack_pieces": 2,
-      "surface": "полированная",
-      "thickness_mm": 9.0
+      "surface": "матовая",
+      "thickness_mm": 9,
+      "characteristic_evidence": {
+        "source_url": "https://ageart.ru/katalog/travertino-ivory-aa120102t",
+        "observed_utc": "2026-12-31T07:13:14.227548+00:00",
+        "source_h1": "Керамический гранит (керамогранит) AGE ART Travertino Ivory AA120102T, размер 1200x600 мм",
+        "page_sha256": "71269c0747f9761dd5bc364298d4eefa2e55d43216f149ce302e156c06cc036b",
+        "page_bytes": 85661,
+        "fields": {
+          "surface": {
+            "value": "матовая",
+            "source_row": "Поверхность Матовая",
+            "literal_value": "Матовая"
+          },
+          "thickness_mm": {
+            "value": 9,
+            "source_row": "Толщина, мм 9.00",
+            "literal_value": "9.00"
+          }
+        }
+      },
+      "surface_source": "AGE ART, характеристики карточки товара, 31.12.2026",
+      "thickness_source": "AGE ART, характеристики карточки товара, 31.12.2026"
     },
     {
       "brand": "AGE ART",
@@ -153,7 +211,28 @@
       "description": "В нашем интернет-магазине вы можете купить Керамический гранит (керамогранит) Statuario Plus AA120903P 1200x600 от AGE ART  с доставкой. Так же предоставляем услуги резки плитки в день заказа. Составим дизайн-проект бесплатно!",
       "pack_pieces": 2,
       "surface": "полированная",
-      "thickness_mm": 9.0
+      "thickness_mm": 9,
+      "characteristic_evidence": {
+        "source_url": "https://ageart.ru/katalog/statuario-aa120903p",
+        "observed_utc": "2026-12-31T07:13:14.227548+00:00",
+        "source_h1": "Керамический гранит (керамогранит) AGE ART Statuario Plus AA120903P, размер 1200x600 мм",
+        "page_sha256": "1654adc21cb66f01d23d78f2077c7fc4c496c0639e2a67526d3728e16e787b60",
+        "page_bytes": 86547,
+        "fields": {
+          "surface": {
+            "value": "полированная",
+            "source_row": "Поверхность Полированная (глянцевая)",
+            "literal_value": "Полированная (глянцевая)"
+          },
+          "thickness_mm": {
+            "value": 9,
+            "source_row": "Толщина, мм 9.00",
+            "literal_value": "9.00"
+          }
+        }
+      },
+      "surface_source": "AGE ART, характеристики карточки товара, 31.12.2026",
+      "thickness_source": "AGE ART, характеристики карточки товара, 31.12.2026"
     },
     {
       "brand": "AGE ART",
