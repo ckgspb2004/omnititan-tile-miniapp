@@ -1,0 +1,52 @@
+name: Independent logistics dialog regression
+on:
+  push:
+    branches: [maria-logistics-qa-20261231]
+    paths: ['.github/workflows/maria-logistics-qa.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify current baseline and independent candidate, unchanged voice and Telegram
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 05718ba800f8feb904af4e598c79ebd9cfd1a9c0:maria.js)" = 746beaeaba60c92ea70a1e9bfddd016b023087cd
+          git show 05718ba800f8feb904af4e598c79ebd9cfd1a9c0:maria.js > /tmp/logistics-baseline.js
+          test "$(git hash-object /tmp/logistics-baseline.js)" = 746beaeaba60c92ea70a1e9bfddd016b023087cd
+          test "$(git hash-object maria.js)" = c93f3ecf7b3f840b1891562cc6a8ee7fe995318d
+          test "$(git hash-object index.html)" = 42328586e544739324a0f1784c956a7696eaab63
+          test "$(git hash-object maria-showroom-entry.js)" = b1c160044ade668a624e324343368e99ab5d2958
+          test "$(git hash-object maria.html)" = 76f03599ca246e95c189bd2696074efbaeb42dc1
+          test "$(git hash-object assets/telegram-shell.js)" = c9b2398cbac7766b6005f04ae3ac416a14d63b39
+          test "$(git hash-object assets/maria-live/live.js)" = f54bb8dbb2a65aca1fc4659eaa14a90167543a0f
+          test "$(git hash-object assets/maria-voice/maria-pico-server.mjs)" = 9dc0fe443a638c10b102ab64ba05e68e63a16488
+          node --check maria.js
+          node --check qa/logistics/test.cjs
+      - name: Existing standard public browser
+        run: |
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Actual baseline and logistics correction through mobile UI
+        env:
+          BROWSER: ${{ matrix.browser }}
+          BASELINE_PATH: /tmp/logistics-baseline.js
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-logistics-http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          timeout 140s node qa/logistics/test.cjs
