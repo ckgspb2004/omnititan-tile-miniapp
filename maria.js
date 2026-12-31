@@ -5,6 +5,7 @@ const salesEvent=kind=>{try{window.TileSales?.mark(kind)}catch{}};
 const formatNumber=(n,d=2)=>Number(n||0).toLocaleString("ru-RU",{minimumFractionDigits:d,maximumFractionDigits:d});
 const state={products:[],filtered:[],limit:12,tileSurfaceStatus:{},surface:"floor",selected:{floor:null,wall:null},textures:{floor:null,wall:null},scene:null,sceneSrc:"assets/demo-bathroom.svg",room:null,voiceEnabled:false,voiceOptedOut:false,voiceAbort:null,deviceUtterance:null,deviceWatchdog:0,deviceVoicePreferred:false,localVoicePreferred:true,audio:null,audioSource:null,audioContext:null,voiceRequest:0,readySpeech:null,lipFrame:0,speaking:false,shortlist:[],roomName:"",welcomeShown:false,userEngaged:false,lastReply:"",lastSpeech:"",lastAudioResult:"",catalogFocus:null,areaOverrides:{floor:null,wall:null},dialog:{activeSurface:null,shortlistSurface:null,pendingChoice:null,lastProduct:null,awaiting:null,preferences:{floor:{},wall:{}},unassigned:{}}};
 const voiceEndpoint=window.MARIA_SPEECH_ENDPOINT||"https://ageart.com.ru/omnititan-maria";
+const picoServerPreview=new URLSearchParams(location.search).get("voice")==="pico-server";
 const speechPanel=$("mariaPortraitBox"),soundBars=[...document.querySelectorAll("#soundBars i")];
 const imgCache=new Map();
 const UI_BUILD="20261230-physical-r3";
@@ -1529,11 +1530,19 @@ async function speak(text){
  }
  if(!state.voiceEnabled||!text)return;
  stopSpeech();state.readySpeech=null;state.activeSpeechText=text;const id=state.voiceRequest;unlockAudio();sayStatus("Мария готовит ответ…");
- if(!state.localVoicePreferred&&state.deviceVoicePreferred&&speakDevice(text,id))return;
+ if(!picoServerPreview&&!state.localVoicePreferred&&state.deviceVoicePreferred&&speakDevice(text,id))return;
  const controller=new AbortController();state.voiceAbort=controller;let timer=0;
  try{
   let data=null;
-  if(state.localVoicePreferred){
+  if(picoServerPreview){
+   try{
+    const {tryPicoServerSpeech}=await import("./assets/maria-voice/maria-pico-server.mjs?v=20261231-pico-preview-r1");
+    data=await tryPicoServerSpeech(text,{endpoint:voiceEndpoint+"/api/maria/speech",signal:controller.signal});
+   }catch(e){window.mariaVoiceFailure={stage:"pico-preview",code:"optional-unavailable"}}
+   if(controller.signal.aborted||id!==state.voiceRequest||!state.voiceEnabled)return;
+   if(!data)sayStatus("Пробный голос недоступен · включаю резервный звук…");
+  }
+  if(!data&&state.localVoicePreferred){
    try{
     const {synthesizeMariaVoice}=await import("./assets/maria-voice/voice-local.js?v=20261230-local-r2");
     data=await synthesizeMariaVoice(text,{signal:controller.signal,onStatus:message=>{if(id===state.voiceRequest&&state.voiceEnabled)sayStatus(message)}});
