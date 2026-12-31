@@ -689,7 +689,7 @@ function priorOffers(target,extra=new Set(),cross=true){
 }
 function finishEvidence(x){
  const label=/(?:^| )(?:matt|matte|матов[а-я]*)(?: |$)/.test(norm(x.name)),meta=norm(x.surface);
- return {matte:label||/матов/.test(meta),polished:!label&&/полирован/.test(meta),conflict:label&&/полирован/.test(meta)}
+ return {matte:/матов/.test(meta),polished:/полирован/.test(meta),conflict:label&&/полирован/.test(meta)}
 }
 function collectionFamily(x){
  const words=norm(x.name).split(" ").filter(t=>!/[0-9]/.test(t)&&!genericName.has(t)&&!/^(?:matt|matte|texture|light|dark|beige|white|grey|gray|сер[а-я]*|беж[а-я]*|светл[а-я]*|темн[а-я]*|кофейн[а-я]*|полирован[а-я]*)$/.test(t));
@@ -754,7 +754,7 @@ function recommendationReason(p,target){
  const evidence=finishEvidence(p),format=parseFormat(p),reasons=[];
  if(p.surface_photo_approximate)reasons.push("ориентировочная фотография с исправленной перспективой; точное лицо не подтверждено");else if(p.surface_photo)reasons.push("есть отдельное фото фактуры для сравнения; число лиц проверю при примерке");else reasons.push("фото самой поверхности пока не подтверждено");
  if(evidence.conflict)reasons.push("обозначение matt расходится с данными поверхности");
- else if(evidence.matte)reasons.push("матовое обозначение");
+ else if(evidence.matte)reasons.push("матовая поверхность по проверенному источнику");
  else if(evidence.polished)reasons.push("полированная поверхность по каталогу");
  if(format)reasons.push(format.a===format.b?"квадратный формат для сравнения раскладки":"прямоугольный формат для другого рисунка швов");
  return reasons.join("; ")
@@ -762,7 +762,7 @@ function recommendationReason(p,target){
 function showRecommendations(items,intro,target=null,pref={},options={}){
  clearBrowseHint();dlg.nextAction=null;dlg.starterOffer=Boolean(options.starter);state.shortlist=items.slice(0,5);const bucket=offerSeen[offerBucket(target)];for(const p of state.shortlist)bucket.add(productKey(p));dlg.shortlistSurface=target;dlg.pendingChoice=null;dlg.awaiting="choice";dlg.consultation={kind:"shortlist",products:[...state.shortlist],surface:target,field:null,pref:{...pref}};
  if(target==="floor"||target==="wall"){const retained=state.buyerJourney?buyerRetainedOffers(target):[];state.buyerOffer={kind:"alternatives",items:state.shortlist.slice(0,2).map(p=>({surface:target,product:p,reason:buyerOfferReason(p,target)})),retained}};
- if(!state.shortlist.length){state.catalogFocus=[];$("catalogSearch").value="";$("brandSelect").value="all";renderProducts();switchTo("catalogSection");reply(intro+" Новых точных вариантов с этими условиями больше нет. Можем изменить оттенок или формат, либо вернуться к уже показанным.");return}
+ if(!state.shortlist.length){state.catalogFocus=[];$("catalogSearch").value="";$("brandSelect").value="all";renderProducts();switchTo("catalogSection");reply(intro+(pref.finish?" Больше нет вариантов с подтверждённым типом поверхности по этим условиям. Остальные нужно сверить с источником.":" Новых точных вариантов с этими условиями больше нет.")+" Можем изменить оттенок или формат, либо вернуться к уже показанным.");return}
  const names=state.shortlist.map((p,i)=>(i+1)+". "+p.brand+" · "+p.name+" ("+(p.format||"формат уточняется")+") — "+recommendationReason(p,target)+".");
  const warning=recommendationContext(target,pref,options.starter,state.shortlist);
  const next=target?"Какой вариант примерим "+surfaceAction(target)+"? Можно назвать номер или попросить другой оттенок." :(state.roomName?"С чего начнём для "+state.roomName+": пол или стены? Какой оттенок вам ближе — светлый, серый или бежевый?":"Для какой комнаты подбираем? Начнём с пола или стен? Можно назвать оттенок или размер.");
@@ -878,7 +878,7 @@ function consultationReference(q,surface,comparison=false){
 const spokenFact=(p,k)=>{
  if(k==="thickness")return Number.isFinite(Number(p.thickness_mm))&&Number(p.thickness_mm)>0?p.thickness_mm+" мм":"толщина не указана";
  if(k==="format")return p.format||"формат не указан";
- if(k==="surface")return p.surface||"тип поверхности не указан";
+ if(k==="surface")return p.surface||"тип поверхности не подтверждён";
  if(k==="pack")return Number.isInteger(Number(p.pack_pieces))&&Number(p.pack_pieces)>0?p.pack_pieces+" шт. в упаковке":"фасовка не указана";
  if(k==="photo")return p.surface_photo_approximate?"есть только ориентировочный фрагмент фото с исправленной перспективой; точное заводское лицо не подтверждено":p.surface_photo?"есть подтверждённое отдельное фото поверхности":"подтверждённого фото поверхности нет";
  return "";
@@ -969,7 +969,7 @@ function buyerOfferReason(p,surface){
  const living=state.roomName==="гостиной";
  const title=tone?tone[0].toUpperCase()+tone.slice(1)+" тон по названию":"Фактура";
  const base=surface==="floor"?title+(living&&fmt&&fmt.a*fmt.b>=720000?": спокойная основа крупного формата. ":": спокойная основа. "):title+(living?": мягкое сочетание. ":": визуальный контраст. ");
- const finish=f.conflict?"Финиш уточним.":f.polished?"Полированная по каталогу.":f.matte?"Матовое обозначение.":"";
+ const finish=f.conflict?"Финиш уточним.":f.polished?"Полированная по каталогу.":f.matte?"Матовая поверхность по проверенному источнику.":"";
  return (p.surface_photo&&!p.surface_photo_approximate?"":"Точная фактура не подтверждена. ")+base+finish;
 }
 function buyerPhotoCandidates(surface,blocked=new Set(),limit=1){
@@ -1899,7 +1899,7 @@ async function init(){
  try{
   const files=["data/official-axima-catalog.json","data/official-china-catalog.json"];
   const data=await Promise.all(files.map(async url=>{const r=await fetch(url,{cache:"no-cache"});if(!r.ok)throw Error(url+" HTTP "+r.status);return r.json()}));
-  const all=data.flatMap(d=>Array.isArray(d.products)?d.products:[]);
+  const all=data.flatMap(d=>Array.isArray(d.products)?d.products:[]).map(p=>({...p,surface:window.MariaFinishEvidence?.verified(p)||null}));
   if(!all.length)throw Error("Пустой каталог");
   const tileInfo=await fetch("data/tile-surface-gallery.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null);
   const map=tileInfo?.products||{};
