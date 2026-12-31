@@ -1,0 +1,47 @@
+name: Exact mobile public deployment proof
+on:
+  push:
+    branches:
+      - 'ray/mobile-production-proof-20261231'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Match eight exact runtime files over HTTPS
+        shell: bash
+        run: |
+          set -eu
+          base='https://ckgspb2004.github.io/omnititan-tile-miniapp'
+          mkdir -p /tmp/mobile-public
+          cat > /tmp/mobile-expected <<'EOF'
+          43ca012b276b4ae39e8567a798846a021d287821 maria.html
+          e237b5888283bc004c0a90bf270605bcb9fe9330 maria.js
+          a2781029d783f78d7505a9a56097bc961f583465 maria-buyer-mobile.css
+          8ed0a9ef50eadaefb3e7bf3f9f4b6c8179e263e9 maria-buyer-mobile.js
+          d8f805ffaeedf823a1f6780616414f5988a1904d maria-showroom-entry.js
+          a3efa08e522145b6307f80c9eb88202ade8f22bc index.html
+          f54bb8dbb2a65aca1fc4659eaa14a90167543a0f assets/maria-live/live.js
+          9dc0fe443a638c10b102ab64ba05e68e63a16488 assets/maria-voice/maria-pico-server.mjs
+          EOF
+          for attempt in $(seq 1 22); do
+            ok=0
+            while read -r expected path; do
+              file="/tmp/mobile-public/$(printf '%s' "$path" | tr / _)"
+              status=$(curl -sS -L --max-time 15 -o "$file" -w '%{http_code}' "$base/$path?v=room-first-f93f20a-$attempt" || true)
+              actual=$(git hash-object "$file" 2>/dev/null || true)
+              if [[ "$actual" == "$expected" && "$status" == 200 ]]; then
+                echo "PUBLIC_PASS $path $status $actual"
+                ok=$((ok+1))
+              else
+                echo "PUBLIC_WAIT $path $status $actual expected $expected"
+              fi
+            done < /tmp/mobile-expected
+            echo "Matched $ok/8 exact runtime files on attempt $attempt"
+            if [[ "$ok" -eq 8 ]]; then exit 0; fi
+            sleep 10
+          done
+          exit 1
