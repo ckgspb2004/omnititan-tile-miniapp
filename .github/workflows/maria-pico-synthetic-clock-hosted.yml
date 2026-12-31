@@ -1,0 +1,47 @@
+name: Pico synthetic duration clock isolated proof
+on:
+  push:
+    branches: [maria-pico-synthetic-clock-hosted-20261231]
+    paths: ['.github/workflows/maria-pico-synthetic-clock-hosted.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic-clock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      PYTHONNOUSERSITE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact prior public model staging source
+        run: |
+          set -euo pipefail
+          test "$(git hash-object qa/pico-native-server/stage.py)" = f4b186c95aaf080d86d489360b2381db9da33804
+          test "$(git hash-object qa/pico-native-server/requirements.txt)" = 4ecd0d8fe350f4234c05f76286ff17ebe18e678c
+          python -m pip --isolated install --index-url https://pypi.org/simple --no-cache-dir --only-binary=:all: --require-hashes --no-deps --target /tmp/pico-native-deps -r qa/pico-native-server/requirements.txt
+          timeout 60s python3 -B qa/pico-native-server/stage.py
+      - name: Fresh synthetic generic speech, no user media
+        run: |
+          set -euo pipefail
+          PYTHONPATH=/tmp/pico-native-deps timeout 60s python3 -B qa/pico-duration-clock/duration.py --assets /tmp/pico-native --out /tmp/pico-duration-synthetic
+          h=$(sha256sum /tmp/pico-duration-synthetic/pico-duration-proof.json | cut -d' ' -f1)
+          python3 -B qa/pico-duration-clock/build.py --source /tmp/pico-duration-synthetic --source-sha "$h" --out /tmp/pico-clock-synthetic
+      - name: Existing hosted Chromium implementation
+        run: |
+          set -euo pipefail
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Actual playback, no external page requests
+        run: timeout 75s node qa/pico-duration-clock/test.cjs /tmp/pico-clock-synthetic/pico-mouth-clock-private.html
