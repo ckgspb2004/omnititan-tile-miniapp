@@ -1110,8 +1110,23 @@
       "review_note": "Exact first-party product gallery link (native page evidence 52922549504; native image QA 52935420636); actual visual preview is clear full flat 6:1 slab, raw JPEG retained; no independent additional factory face claim."
     },
     "AXIMA|Bergen светло-кофейный": {
-      "status": "no_surface_candidate",
-      "gallery_count": 2
+      "status": "gallery_surface_candidate",
+      "gallery_count": 2,
+      "path": "assets/tile-surfaces/14fa2af46f3eef23.jpg",
+      "source_image": "https://ageart.ru/catalog/101699_3.jpg",
+      "product_source": "https://ageart.ru/katalog/bergen-svetlo-kofeynyy",
+      "review": "visual-slab-photo",
+      "score": 0,
+      "source_kind": "factory_primary_photo",
+      "sha256": "14fa2af46f3eef23ccf486d2fefe1745fe36a1ac35cf0e611902eec33f056c77",
+      "source_sha256": "14fa2af46f3eef23ccf486d2fefe1745fe36a1ac35cf0e611902eec33f056c77",
+      "source_dimensions": [
+        1200,
+        200
+      ],
+      "face_count_verified": 1,
+      "rights": "approved-project-scope",
+      "review_note": "Exact first-party product gallery link (native page evidence 52922549504; compact image QA 52936071595); actual visual preview is clear full flat 6:1 slab, raw JPEG retained; rejected 101699_2 not reused; no independent additional factory face claim."
     },
     "AXIMA|Berlin антрацит": {
       "status": "gallery_surface_candidate",
