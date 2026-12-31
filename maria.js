@@ -994,8 +994,8 @@ function buyerOfferReason(p,surface){
  const finish=f.conflict?"Финиш уточним.":f.polished?"Полированная по каталогу.":f.matte?"Матовая поверхность по проверенному источнику.":"";
  return (p.surface_photo&&!p.surface_photo_approximate?"":"Точная фактура не подтверждена. ")+base+finish;
 }
-function buyerPhotoCandidates(surface,blocked=new Set(),limit=1){
- const pref=dlg.preferences[surface]||{},excluded=priorOffers(surface,blocked);
+function buyerPhotoCandidates(surface,blocked=new Set(),limit=1,includePreviouslySeen=false){
+ const pref=dlg.preferences[surface]||{},excluded=includePreviouslySeen?new Set(blocked):priorOffers(surface,blocked);
  const pool=eligibleProducts(pref,excluded).filter(p=>p.surface_photo&&!p.surface_photo_approximate&&parseFormat(p));
  const rank=p=>{
   const n=norm(p.name),f=finishEvidence(p),fmt=parseFormat(p);
@@ -1021,14 +1021,21 @@ function buyerOpenRoom(room){
  const blocked=new Set([state.selected.floor,state.selected.wall].filter(Boolean).map(productKey)),items=[];
  for(const surface of ["floor","wall"]){
   if(state.selected[surface])continue;
-  const p=buyerPhotoCandidates(surface,blocked,1)[0];if(!p)continue;
-  blocked.add(productKey(p));offerSeen[offerBucket(surface)].add(productKey(p));items.push({surface,product:p,reason:buyerOfferReason(p,surface)});
+  // Opening a room is not a request for another unseen product. If the
+  // exact preference pool is exhausted, explicitly revisit a previously
+  // shown matching photo rather than silently leave one surface empty.
+  let p=buyerPhotoCandidates(surface,blocked,1)[0],revisited=false;
+  if(!p){p=buyerPhotoCandidates(surface,blocked,1,true)[0];revisited=Boolean(p)}
+  if(!p)continue;
+  blocked.add(productKey(p));offerSeen[offerBucket(surface)].add(productKey(p));items.push({surface,product:p,revisited,reason:(revisited?"Этот подходящий вариант уже показывала. Новых совпадений с вашими условиями пока нет. ":"")+buyerOfferReason(p,surface)});
  }
  state.buyerOffer={kind:"pair",items};
  const prefix="Для "+demoRooms[room].gen;
- const text=items.length?prefix+" предлагаю "+items.map(x=>(x.surface==="floor"?"на пол ":"на стены ")+x.product.brand+" «"+x.product.name+"»").join("; ")+". "+(items.some(x=>x.surface==="floor")?"Пригодность для пола и противоскольжение подтвердит менеджер. ":"")+"Нажмите на любой вариант, чтобы примерить.":state.selected.floor&&state.selected.wall?"Все выбранные материалы сохранены. Можно перейти к расчёту или посмотреть другие варианты.":"С текущими условиями больше нет вариантов с подтверждёнными фото. Измените оттенок или откройте каталог.";
+ const revisitedSurfaces=items.filter(x=>x.revisited).map(x=>x.surface==="floor"?"пола":"стен");
+ const revisited=revisitedSurfaces.length>0;
+ const text=items.length?prefix+" предлагаю "+items.map(x=>(x.surface==="floor"?"на пол ":"на стены ")+x.product.brand+" «"+x.product.name+"»").join("; ")+". "+(revisited?"Для "+revisitedSurfaces.join(" и ")+" новых точных совпадений пока нет; повторно показываю ранее рассмотренные варианты. ":"")+(items.some(x=>x.surface==="floor")?"Пригодность для пола и противоскольжение подтвердит менеджер. ":"")+"Нажмите на любой вариант, чтобы примерить.":state.selected.floor&&state.selected.wall?"Все выбранные материалы сохранены. Можно перейти к расчёту или посмотреть другие варианты.":"С текущими условиями больше нет вариантов с подтверждёнными фото. Измените оттенок или откройте каталог.";
  reply(text,false);
- speak(items.length?prefix+" предлагаю "+(items.length===2?"сравнить два разных материала: один для пола, другой для стен. ":"вариант для оставшейся поверхности. ")+"Посмотрите фотографии и нажмите «Примерить». "+(items.some(x=>x.surface==="floor")?"Пригодность для пола уточним.":""):state.selected.floor&&state.selected.wall?"Выбранные материалы сохранены. Можем перейти к расчёту.":"Измените условия подбора или откройте каталог.");
+ speak(items.length?prefix+" предлагаю "+(items.length===2?"сравнить два разных материала: один для пола, другой для стен. ":"вариант для оставшейся поверхности. ")+(revisited?"Ранее показанный вариант можно примерить здесь. ":"")+"Посмотрите фотографии и нажмите «Примерить». "+(items.some(x=>x.surface==="floor")?"Пригодность для пола уточним.":""):state.selected.floor&&state.selected.wall?"Выбранные материалы сохранены. Можем перейти к расчёту.":"Измените условия подбора или откройте каталог.");
  if(state.selected.floor&&state.selected.wall)switchTo("roomSection");
 }
 function buyerMore(surface){
