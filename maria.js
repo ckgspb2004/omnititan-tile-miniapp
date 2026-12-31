@@ -1146,7 +1146,7 @@ function consultationAnswer(q,raw,surface,target){
   dlg.consultation={kind:"comparison",products:[...items],field:selectedField,surface:surface&&surface!=="both"?surface:null};
   reply("Сравним по каталогу:\n1. "+productLabel(items[0])+": "+facts(items[0])+".\n2. "+productLabel(items[1])+": "+facts(items[1])+".\n"+(selectedField?"":"Класс противоскольжения не подтверждён; розничные цены сверим отдельно. ")+"Выбор зависит от нужной поверхности. Назовите номер и поверхность для примерки.");return true
  }
- if(items.length!==1){reply("Уточните, о какой коллекции речь: "+items.slice(0,5).map((p,i)=>(i+1)+". "+productLabel(p)).join("; ")+".");return true}
+ if(items.length!==1){reply("Уточните, о какой позиции речь: "+items.slice(0,5).map((p,i)=>(i+1)+". "+productLabel(p)+" ("+(p.format||"формат уточняется")+")").join("; ")+". Выберите точную карточку в каталоге, чтобы не перепутать размеры.");return true}
  const p=items[0];
  if(suitability){
   dlg.consultation={kind:"fact",products:[p],referenceList:[...(ref.basis||items)],surface:target,field:"surface"};
