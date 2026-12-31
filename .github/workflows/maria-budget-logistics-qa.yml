@@ -1,0 +1,49 @@
+name: Independent budget seller regression
+on:
+  push:
+    branches: [maria-budget-after-logistics-qa-r2-20270101]
+    paths: ['.github/workflows/maria-budget-logistics-qa.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact combined candidate and unchanged voice and Telegram
+        run: |
+          set -euo pipefail
+          test "$(git hash-object maria-retail-preview.js)" = 90d65a07d6c9fdcaa75f25cf24949ead48f26687
+          test "$(git hash-object maria.js)" = b02566eb764f81c44ca0d60683e61ecf87571567
+          test "$(git hash-object index.html)" = be28da5a00b4a8295837bfc6bb9e97787ec5d839
+          test "$(git hash-object maria-showroom-entry.js)" = b0e80188bc21a1a5fed3f5041e70d5d89caff891
+          test "$(git hash-object maria.html)" = 1c3d9ecfd00bfd571e5edb85a957b25757520920
+          test "$(git hash-object assets/telegram-shell.js)" = c9b2398cbac7766b6005f04ae3ac416a14d63b39
+          test "$(git hash-object assets/maria-live/live.js)" = f54bb8dbb2a65aca1fc4659eaa14a90167543a0f
+          test "$(git hash-object assets/maria-voice/maria-pico-server.mjs)" = 9dc0fe443a638c10b102ab64ba05e68e63a16488
+          node --check maria.js
+          node --check maria-retail-preview.js
+          node --check qa/budget-logistics/test.cjs
+      - name: Existing standard public browser
+        run: |
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Actual budget recommendation and strict cap through mobile UI
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-budget-http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          timeout 160s node qa/budget-logistics/test.cjs
