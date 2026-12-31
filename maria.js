@@ -1681,10 +1681,27 @@ function setMariaWalkProgress(text,brief=text){
 // heuristic; never display a half-offscreen full-height recording.
 // Do not cover an active text input when Telegram's keyboard resizes only
 // the visual viewport (and sometimes reports viewport height separately).
+// The same-origin embedded consultant reads only this numeric viewport capability.
+function mariaViewportBridge(){
+ try{
+  if(window.parent!==window&&new URLSearchParams(location.search).get("embedded")==="1"&&window.parent.location.origin===location.origin&&window.frameElement?.tagName==="IFRAME"){
+   const b=window.parent.omniTitanTelegramViewport;if(typeof b?.getHeight==="function"&&typeof b?.subscribe==="function")return b
+  }
+ }catch{}
+ return null
+}
+function mariaTelegramHeight(){
+ try{
+  const bridge=mariaViewportBridge();
+  if(bridge){const h=bridge.getHeight(),offset=Math.max(0,window.frameElement.getBoundingClientRect().top);const available=Number.isFinite(h)?h-offset:null;return Number.isFinite(available)&&available>60?available:null}
+  const h=Number(window.Telegram?.WebApp?.viewportHeight);return Number.isFinite(h)&&h>60&&h<10000?h:null
+ }catch{return null}
+}
+function mariaTelegramViewportSource(){try{return mariaViewportBridge()?"parent-shell":window.Telegram?.WebApp?"local-sdk":"browser"}catch{return "browser"}}
 function layoutMariaWalk(){
  const overlay=$("mariaWalkOverlay"),portrait=$("portraitStage");if(!overlay||!portrait||!mariaWalkInline)return;
  const v=window.visualViewport,vx=v?.offsetLeft||0,vy=v?.offsetTop||0,vw=v?.width||innerWidth;
- const tg=window.Telegram?.WebApp,tgH=Number(tg?.viewportHeight),baseH=v?.height||innerHeight;
+ const tgH=mariaTelegramHeight(),baseH=v?.height||innerHeight;
  const vh=Number.isFinite(tgH)&&tgH>60?Math.min(baseH,tgH):baseH;
  const safe=8,r=portrait.getBoundingClientRect(),active=document.activeElement;
  const input=active instanceof HTMLElement&&active.matches("input:not([type=button]):not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]")?active:null;
@@ -1721,7 +1738,16 @@ function scheduleMariaWalkLayout(){layoutMariaWalk()}
 window.addEventListener("scroll",scheduleMariaWalkLayout,{passive:true,capture:true});window.addEventListener("resize",scheduleMariaWalkLayout,{passive:true});
 window.visualViewport?.addEventListener("resize",scheduleMariaWalkLayout,{passive:true});window.visualViewport?.addEventListener("scroll",scheduleMariaWalkLayout,{passive:true});
 document.addEventListener("focusin",scheduleMariaWalkLayout);document.addEventListener("focusout",()=>setTimeout(scheduleMariaWalkLayout,0));
-try{window.Telegram?.WebApp?.onEvent?.("viewportChanged",scheduleMariaWalkLayout)}catch{}
+let mariaTelegramViewportEvents=0,releaseMariaTelegramViewport=null;
+const onMariaTelegramViewport=()=>{mariaTelegramViewportEvents++;scheduleMariaWalkLayout()};
+try{
+ const bridge=mariaViewportBridge();
+ if(bridge)releaseMariaTelegramViewport=bridge.subscribe(onMariaTelegramViewport);
+ else{const tg=window.Telegram?.WebApp;tg?.onEvent?.("viewportChanged",onMariaTelegramViewport);releaseMariaTelegramViewport=()=>{try{tg?.offEvent?.("viewportChanged",onMariaTelegramViewport)}catch{}}}
+}catch{}
+function releaseMariaTelegramViewportBinding(){try{releaseMariaTelegramViewport?.()}catch{}releaseMariaTelegramViewport=null}
+window.addEventListener("pagehide",releaseMariaTelegramViewportBinding,{once:true});
+window.mariaTelegramViewportDiagnostics=Object.freeze({get source(){return mariaTelegramViewportSource()},get height(){return mariaTelegramHeight()},get events(){return mariaTelegramViewportEvents}});
 function setMariaWalkPresentation(inline){
  const overlay=$("mariaWalkOverlay");if(!overlay)return;
  if(overlay.parentElement!==mariaWalkHome)mariaWalkHome?.append(overlay);
@@ -1952,6 +1978,6 @@ async function init(){
   appendMessage("maria","Каталог пока не загрузился. Можно задать вопрос или попробовать обновить страницу.")
  }
 }
-window.mariaApp={state,switchTo,switchSurface,calculate,handleQuestion,stopSpeech,importShowroomSelection,buyerOpenRoom,buyerMore,buyerApplyOffer,buyerRemainingOffer,buyerDimensionApproval,buyerDimensionValid,buyerConfirmDimensions};
+window.mariaApp={state,switchTo,switchSurface,calculate,handleQuestion,stopSpeech,releaseTelegramViewport:releaseMariaTelegramViewportBinding,importShowroomSelection,buyerOpenRoom,buyerMore,buyerApplyOffer,buyerRemainingOffer,buyerDimensionApproval,buyerDimensionValid,buyerConfirmDimensions};
 setPortraitFull(true,false);syncVoiceButton();syncMariaMotionButtons();init();
 })();
