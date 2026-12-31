@@ -1,0 +1,144 @@
+name: R28 AA157008 public exact five-file and both mobile browser fit QA
+on:
+  push:
+    branches: ['qa/r28-aa157008-public-20261231']
+    paths: ['.github/workflows/r28-aa157008-public-qa.yml']
+permissions:
+  contents: read
+jobs:
+  verify-public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '782717871aaacac8b2656e33e554c4f124a154f6'
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps "$QA_ENGINE"
+      - name: Real public HTTPS exact hashes and disclosed aspect fit QA
+        run: |
+          test "$(git rev-parse HEAD)" = '782717871aaacac8b2656e33e554c4f124a154f6'
+          mkdir -p proof
+          python - <<'PY'
+          #!/usr/bin/env python3
+          """R28 AA157008 public acceptance: exact five Git blob hashes over real HTTPS, then live mobile browsers."""
+          import hashlib,json,os,time,urllib.request
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          BASE='https://ckgspb2004.github.io/omnititan-tile-miniapp'
+          RELEASE='782717871aaacac8b2656e33e554c4f124a154f6'
+          KEY='AGE ART|AA157008'
+          EXPECTED=[
+           ('ffd9ec079a6d9b8ff7ed9a8d93990765abe074a0f7bfad03cbfb148fe789e4a7',174031,'https://ageart.ru/catalog/101765_6.jpg'),
+           ('cc91b0a2f108a695dac9d9ecce3bd4ac9429ad17a1e2fd45bb3cfb0bda8c55f7',190655,'https://ageart.ru/catalog/101765_7.jpg')
+          ]
+          GIT={
+           'data/tile-surface-gallery.json':'653e297e2ce8c20a528437721d1c2acfb39dfc40',
+           'data/tile-gallery-reviewed.json':'c2665fbb6248c0a7aaa459551553a419c70f3a0e',
+           'data/tile-faces-reviewed.json':'f56180065db9a033c0bfc8f07aa0c1a3016ed202',
+           'assets/tile-surfaces/ffd9ec079a6d9b8f.jpg':'9ff2266ad9e3b6095af765bea57d357a5b692e9c',
+           'assets/tile-surfaces/cc91b0a2f108a695.jpg':'8efa83ebbbd8df445c4396286a13f278ffe051ef'
+          }
+          def fetch_exact():
+           out={}
+           for path,want in GIT.items():
+            u=BASE+'/'+path+'?r28='+RELEASE
+            req=urllib.request.Request(u,headers={'User-Agent':'OmniTitan R28 public read-only acceptance','Cache-Control':'no-cache','Accept-Encoding':'identity'})
+            with urllib.request.urlopen(req,timeout=8) as res:
+             assert res.status==200 and res.geturl()==u and res.headers.get('Content-Encoding','identity')=='identity'
+             raw=res.read(2_000_001);assert len(raw)<=2_000_000
+            git=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+            assert git==want,(path,git,want)
+            out[path]=raw
+           return out
+          # GitHub Pages may need a short propagation interval; only exact HTTP hash counts.
+          for attempt in range(12):
+           try:
+            live=fetch_exact();break
+           except (OSError,AssertionError) as e:
+            if attempt==11:raise
+            time.sleep(5)
+          for path,raw in live.items():print('R28_PUBLIC_HTTP_GIT_EXACT',path,GIT[path],len(raw),flush=True)
+          review=json.loads(live['data/tile-gallery-reviewed.json'])
+          manifest=json.loads(live['data/tile-faces-reviewed.json'])['products']
+          gallery=json.loads(live['data/tile-surface-gallery.json'])['products']
+          assert len(review['approved'])==167 and len(review['rejected'])==26 and KEY in review['approved'] and KEY not in review['rejected']
+          assert len(manifest)==35 and sum(len(p['faces']) for p in manifest.values())==130
+          assert all(f['sha256'] not in {x[0] for x in EXPECTED} for key,prod in manifest.items() if key!=KEY for f in prod['faces'])
+          assert gallery[KEY]['face_count_verified']==2
+          assert review['r28_revision']['renderer_fit']['total_short_dimension_trim_px']==8 and review['r28_revision']['renderer_fit']['source_unchanged'] is True
+          assert abs(review['r28_revision']['renderer_fit']['crop_factor_y']-540/548)<1e-8
+          assert gallery[KEY]['source_dimensions']==[548,1080] and gallery[KEY]['sha256']==EXPECTED[0][0]
+          for f,(sha,size,url) in zip(manifest[KEY]['faces'],EXPECTED):
+           assert f['sha256']==sha and f['source_image']==url and f['orientation']=='fixed'
+           assert f['path']==f'assets/tile-surfaces/{sha[:16]}.jpg'
+           raw=live[f['path']];assert len(raw)==size and hashlib.sha256(raw).hexdigest()==sha
+           print('R28_AA157008_RAW_EXACT',sha,len(raw),flush=True)
+          
+          for _ in range(20):
+           try:
+            urllib.request.urlopen(BASE+'/maria.html',timeout=1).close();break
+           except Exception:time.sleep(.25)
+          else:raise AssertionError('public maria page not ready')
+          Path('proof').mkdir(exist_ok=True)
+          with sync_playwright() as pw:
+           browser=getattr(pw,os.environ['QA_ENGINE']).launch()
+           context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=1)
+           page=context.new_page();errors=[];blocked=[]
+           page.on('pageerror',lambda e:errors.append(str(e)))
+           def route(r):
+            if r.request.url.startswith(BASE+'/') or r.request.url.startswith(('data:','blob:')):r.continue_()
+            else:blocked.append(r.request.url);r.abort()
+           page.route('**/*',route)
+           page.goto(BASE+'/maria.html?r28='+RELEASE,wait_until='domcontentloaded')
+           page.wait_for_function("window.mariaApp?.state.products.length===187",timeout=25000)
+           counts=page.evaluate("""()=>{const s=window.mariaApp.state;return [s.products.filter(p=>p.surface_photo).length,s.products.filter(p=>p.surface_photo_approximate).length]}""")
+           assert counts==[167,1],counts
+           page.locator('#buyerLiving').click()
+           page.wait_for_function("Boolean(window.mariaApp.state.scene)",timeout=20000)
+           def select(x):
+            before=page.evaluate('window.mariaApp.state.renderVersion||0')
+            page.evaluate('x=>window.mariaApp.importShowroomSelection(x)',x)
+            page.wait_for_function('a=>window.mariaApp.state.renderVersion>a[0]&&Object.keys(a[1]).every(k=>window.mariaApp.state.selected[k]?.name===a[1][k].split("|")[1]&&window.mariaApp.state.faceUsage?.[k]?.available===2)',arg=[before,x],timeout=30000)
+           def check_ps11(surface):
+            r=page.evaluate("""async t=>{const p=window.mariaApp.state.selected[t],m=p.format.match(/(\d{2,4})\s*[×xх*]\s*(\d{2,4})/i),fmt={a:Number(m[1]),b:Number(m[2])};const pack=await OmniRoomRenderer.loadVerifiedFaces(p.brand+"|"+p.name,p.surface_photo),im=new Image();im.src=p.surface_photo;await im.decode();const f=OmniRoomRenderer.sourceFit(im,fmt);return {usage:window.mariaApp.state.faceUsage[t],format:fmt,pack:pack.length,path:p.surface_photo,finish:p.surface||null,fit:f}}""",surface)
+            assert r['format']=={'a':1500,'b':750} and r['pack']==2 and r['usage']['available']==2 and r['usage']['used']==2,r
+            assert r['usage']['sourceAlignment']['cropped']==2 and r['usage']['sourceAlignment']['rotated']==2,r
+            assert not r['usage']['schematic'] and not r['usage']['approximate'] and r['finish'] is None,r
+            f=r['fit'];assert f['sourceWidth']==548 and f['sourceHeight']==1080 and f['rotate90'] and f['cropX']==1 and abs(f['cropY']-540/548)<1e-8,r
+            assert r['path']==gallery[KEY]['path'],r
+            print('R28_AA157008_RENDER',surface,json.dumps(r,ensure_ascii=False),flush=True)
+           other='AGE ART|Marmara White AA945007M'
+           select({'floor':KEY,'wall':other});check_ps11('floor')
+           page.screenshot(path='proof/r28-aa157008-floor.png')
+           page.evaluate("()=>{window.mariaApp.state.areaOverrides.floor=12;document.getElementById('reserve').value='10'}")
+           calc=page.evaluate('window.mariaApp.calculate()')
+           assert calc['floor']['pieces']==12 and calc['floor']['packages']==6 and calc['floor']['orderPieces']==12 and abs(calc['floor']['orderArea']-13.5)<1e-8,calc
+           page.evaluate('q=>window.mariaApp.handleQuestion(q)','Предложи раскладку на пол')
+           page.wait_for_function("window.mariaApp.state.faceUsage?.floor?.layout?.mode==='straight'",timeout=25000)
+           assert page.evaluate("window.mariaApp.state.selected.wall.name==='Marmara White AA945007M'"),'wall changed during floor layout'
+           select({'floor':other,'wall':KEY});check_ps11('wall')
+           assert page.evaluate("window.mariaApp.state.selected.floor.name==='Marmara White AA945007M'"),'floor changed during wall selection'
+           page.screenshot(path='proof/r28-aa157008-wall.png')
+           assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1')
+           assert not errors,errors
+           print('R28_PUBLIC_AA157008_EXACT_TWO_FACES_FLOOR_WALL_LAYOUT_ESTIMATE_PASS',os.environ['QA_ENGINE'],counts,len(blocked),flush=True)
+           browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r28-aa157008-public-proof-${{ matrix.engine }}
+          path: proof/
+          if-no-files-found: ignore
+          retention-days: 3
