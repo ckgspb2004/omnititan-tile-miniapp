@@ -2082,3 +2082,4 @@ async function init(){
 window.mariaApp={state,switchTo,switchSurface,calculate,handleQuestion,stopSpeech,releaseTelegramViewport:releaseMariaTelegramViewportBinding,importShowroomSelection,buyerOpenRoom,buyerMore,buyerApplyOffer,buyerRemainingOffer,buyerDimensionApproval,buyerDimensionValid,buyerConfirmDimensions};
 setPortraitFull(true,false);syncVoiceButton();syncMariaMotionButtons();init();
 })();
+// Release: verified photo upload surface identity and provenance.
