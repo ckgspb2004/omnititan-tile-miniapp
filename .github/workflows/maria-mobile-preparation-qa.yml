@@ -1,4 +1,4 @@
-name: Maria mobile bounded wait browser proof
+name: Maria mobile bounded wait browser proof (correct argument)
 on:
   push:
     branches: [maria-mobile-preparation-qa-20270101]
