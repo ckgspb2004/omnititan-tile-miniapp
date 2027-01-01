@@ -507,11 +507,32 @@ for(const room of Object.values(demoRooms))$("demo"+room.cap).addEventListener("
 $("backToCatalog").addEventListener("click",()=>switchTo("catalogSection"));
 $("roomChooseWall").addEventListener("click",()=>{switchSurface("wall");switchTo("catalogSection");renderProducts()});
 $("roomChooseFloor").addEventListener("click",()=>{switchSurface("floor");switchTo("catalogSection");renderProducts()});
-function areaPieces(p,area,reserve){
+// Convert already validated decimal input numbers to exact numerator/denominator.
+// Do not round a binary-float ratio just above an integer into an extra tile/box.
+// Equally, a genuine decimal fraction above that boundary must still round up.
+function quantityDecimal(value){
+ if(!Number.isFinite(value)||value<0)return null;
+ const m=String(value).match(/^(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i);if(!m)return null;
+ const frac=m[2]||"",shift=Number(m[3]||0)-frac.length,n=BigInt(m[1]+frac);
+ return shift>=0?[n*10n**BigInt(shift),1n]:[n,10n**BigInt(-shift)]
+}
+function quantityArea(d,surface){
+ if(surface==="floor"?d.floorDirect:d.wallDirect)return quantityDecimal(d[surface]);
+ const l=quantityDecimal(d.length),w=quantityDecimal(d.width);if(!l||!w)return null;
+ if(surface==="floor")return [l[0]*w[0],l[1]*w[1]];
+ const h=quantityDecimal(d.height),o=quantityDecimal(d.openings);if(!h||!o)return null;
+ const pn=2n*(l[0]*w[1]+w[0]*l[1]),pd=l[1]*w[1];
+ const n=pn*h[0]*o[1]-o[0]*pd*h[1],den=pd*h[1]*o[1];
+ return [n>0n?n:0n,den]
+}
+function areaPieces(p,area,reserve,exactArea){
  if(!p)return null;
- const fmt=parseFormat(p);if(!fmt)return null;
- const unit=fmt.a*fmt.b/1e6,required=area*(1+reserve/100);
- const pieces=Math.ceil(required/unit),pack=Number(p.pack_pieces||0);
+ const fmt=parseFormat(p),r=quantityDecimal(reserve);if(!fmt||!exactArea||!r||fmt.a<=0||fmt.b<=0)return null;
+ const unit=fmt.a*fmt.b/1e6,
+   n=exactArea[0]*(100n*r[1]+r[0])*1000000n,
+   den=exactArea[1]*100n*r[1]*BigInt(fmt.a*fmt.b);
+ const pieces=Number((n+den-1n)/den),pack=Number(p.pack_pieces||0);
+ if(!Number.isSafeInteger(pieces))return null;
  const packages=pack>0?Math.ceil(pieces/pack):null;
  return {format:fmt,unit,area,pieces,packages,orderPieces:packages?packages*pack:pieces,orderArea:(packages?packages*pack:pieces)*unit}
 }
@@ -530,7 +551,7 @@ function buyerDimensionValid(){
  for(const id of ["length","width","height","openings","reserve"]){
   const el=$(id),n=Number(el.value);if(!el.value.trim()||!Number.isFinite(n)||n<Number(el.min)||n>Number(el.max))return false
  }
- const d=dimensions();return d.floor>0&&(!state.selected.wall||d.wall>0)
+ const d=dimensions(),f=quantityArea(d,"floor"),w=quantityArea(d,"wall");return Boolean(f&&f[0]>0n&&(!state.selected.wall||w&&w[0]>0n))
 }
 function buyerDimensionApproval(){
  const a=state.buyerDimensionConsent;return state.buyerJourney&&a?.signature===buyerDimensionSignature()&&buyerDimensionValid()?a:null
@@ -555,7 +576,7 @@ function buyerRemainingOffer(){
  return missing?(state.buyerOffer?.items||[]).find(x=>x.surface===missing&&x.product&&(!state.selected.floor||productKey(x.product)!==productKey(state.selected.floor))&&(!state.selected.wall||productKey(x.product)!==productKey(state.selected.wall)))||null:null
 }
 function calculate(){
- const d=dimensions(),f=areaPieces(state.selected.floor,d.floor,d.reserve),w=areaPieces(state.selected.wall,d.wall,d.reserve);
+ const d=dimensions(),f=areaPieces(state.selected.floor,d.floor,d.reserve,quantityArea(d,"floor")),w=areaPieces(state.selected.wall,d.wall,d.reserve,quantityArea(d,"wall"));
  $("floorArea").textContent=formatNumber(d.floor)+" м²"+(d.floorDirect?" (задано)":"");
  $("wallArea").textContent=formatNumber(d.wall)+" м²"+(d.wallDirect?" (задано)":"");
  function label(res){
