@@ -1647,7 +1647,18 @@ async function speak(text){
  stopSpeech();state.readySpeech=null;state.activeSpeechText=text;const id=state.voiceRequest;unlockAudio();sayStatus(mobileSpeechPolicy()?"Ответ на экране · включаю звук…":"Мария готовит ответ…");
  window.mariaVoiceTiming={request:id,requestAt:performance.now(),mobile:mobileSpeechPolicy()};
  if(!picoServerPreview&&!state.localVoicePreferred&&state.deviceVoicePreferred&&speakDevice(text,id))return;
- const controller=new AbortController();state.voiceAbort=controller;let timer=0;
+ const controller=new AbortController();state.voiceAbort=controller;let timer=0,mobileWaitTimer=0,mobileWaitExpired=false;
+ // Bound the entire mobile *preparation* path, including cold worker startup,
+ // dynamic imports and both server routes. Text is already visible.
+ // Abort only this request: a slow older result may never start playback later.
+ if(mobileSpeechPolicy())mobileWaitTimer=setTimeout(()=>{
+  if(id!==state.voiceRequest||!state.voiceEnabled||controller.signal.aborted)return;
+  mobileWaitExpired=true;controller.abort();
+  if(state.voiceAbort===controller)state.voiceAbort=null;
+  window.mariaVoiceFailure={...window.mariaVoiceFailure,backup:"MOBILE_PREPARATION_TIMEOUT"};
+  state.deviceVoicePreferred=true;
+  if(!speakDevice(text,id))markAudioBlocked("Ответ уже на экране. Голос ещё не готов. Нажмите «Повторить звук».");
+ },8000);
  try{
   let data=mobileSpeechPolicy()?mobileSpeechCache.get(text)||null:null;
   if(!data&&picoServerPreview&&(!mobileSpeechPolicy()||performance.now()>=picoRetryAfter)){
@@ -1661,7 +1672,7 @@ async function speak(text){
   if(!data&&state.localVoicePreferred){
    try{
     const {synthesizeMariaVoice}=await import("./assets/maria-voice/voice-local.js?v=20261230-local-r2");
-    data=await synthesizeMariaVoice(text,{signal:controller.signal,onStatus:message=>{if(id===state.voiceRequest&&state.voiceEnabled)sayStatus(message)}});
+    data=await synthesizeMariaVoice(text,{signal:controller.signal,onStatus:message=>{if(!controller.signal.aborted&&id===state.voiceRequest&&state.voiceEnabled)sayStatus(message)}});
    }catch(e){
     if(controller.signal.aborted||id!==state.voiceRequest||!state.voiceEnabled)return;
     window.mariaVoiceFailure={stage:"local",code:String(e?.message||e).slice(0,120)};
@@ -1670,19 +1681,20 @@ async function speak(text){
   }
   if(controller.signal.aborted||id!==state.voiceRequest||!state.voiceEnabled)return;
   if(!data){
-   timer=setTimeout(()=>controller.abort(),20000);
+   if(!mobileWaitTimer)timer=setTimeout(()=>controller.abort(),20000);
    const res=await fetch(voiceEndpoint+"/api/maria/speech",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:String(text).slice(0,500)}),signal:controller.signal});
    if(!res.ok)throw Error("Speech HTTP "+res.status);
    data=await res.json();
    clearTimeout(timer);timer=0;
   }
+  if(controller.signal.aborted||id!==state.voiceRequest||!state.voiceEnabled)return;
   if(!data.audio||!Array.isArray(data.cues))throw Error("Invalid speech");
-  if(id!==state.voiceRequest||!state.voiceEnabled)return;
+  clearTimeout(mobileWaitTimer);mobileWaitTimer=0;
   state.readySpeech={data,text};
   if(mobileSpeechPolicy()){mobileSpeechCache.set(text,data);if(mobileSpeechCache.size>6)mobileSpeechCache.delete(mobileSpeechCache.keys().next().value)}
   try{await playReadyMariaAudio(data,id)}catch{if(id===state.voiceRequest&&state.voiceEnabled)markAudioBlocked("Ответ готов. Браузер не разрешил звук — нажмите «Повторить звук».")}
- }catch(e){if(id===state.voiceRequest){window.mariaVoiceFailure={...window.mariaVoiceFailure,backup:String(e?.message||e).slice(0,120)};state.deviceVoicePreferred=true;if(!speakDevice(text,id)){markAudioBlocked("Голос временно недоступен. Ответ доступен текстом; можно повторить звук.")}}}
- finally{clearTimeout(timer);if(state.voiceAbort===controller)state.voiceAbort=null}
+ }catch(e){if(!mobileWaitExpired&&id===state.voiceRequest&&state.voiceEnabled){window.mariaVoiceFailure={...window.mariaVoiceFailure,backup:String(e?.message||e).slice(0,120)};state.deviceVoicePreferred=true;if(!speakDevice(text,id)){markAudioBlocked("Голос временно недоступен. Ответ доступен текстом; можно повторить звук.")}}}
+ finally{clearTimeout(timer);clearTimeout(mobileWaitTimer);if(state.voiceAbort===controller)state.voiceAbort=null}
 }
 function toggleMariaVoice(){
  if(!state.voiceEnabled)salesEvent("consultation_started");
