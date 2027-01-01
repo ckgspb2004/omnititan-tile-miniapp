@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),cp=require('node:child_process'),{chromium,webkit}=require('playwright');
 const browserName=process.env.BROWSER==='webkit'?'webkit':'chromium',engine=browserName==='webkit'?webkit:chromium,base='http://127.0.0.1:8765/',version='20270101-mobile-wait-r1';
-const old=cp.execFileSync('git',['show','828c4140d9260b510254c201c2ff4609d89766f8:maria.js'],'utf8');
+const old=cp.execFileSync('git',['show','828c4140d9260b510254c201c2ff4609d89766f8:maria.js'],{encoding:'utf8'});
 function fixture(){const n=12000,w=Buffer.alloc(44+n*2);w.write('RIFF');w.writeUInt32LE(w.length-8,4);w.write('WAVEfmt ',8);w.writeUInt32LE(16,16);w.writeUInt16LE(1,20);w.writeUInt16LE(1,22);w.writeUInt32LE(24000,24);w.writeUInt32LE(48000,28);w.writeUInt16LE(2,32);w.writeUInt16LE(16,34);w.write('data',36);w.writeUInt32LE(n*2,40);for(let i=0;i<n;i++)w.writeInt16LE(Math.round(1800*Math.sin(i*2*Math.PI*190/24000)),44+i*2);return {audio:w.toString('base64'),cues:Array.from({length:13},()=>({open:.3})),engine:'tiny-voca-ru',sampleRate:24000,samples:n}}
 const wav=fixture(),mockModule=`const data=${JSON.stringify(wav)};export async function synthesizeMariaVoice(text,{signal,onStatus}){const m=window.__voiceMock??={calls:0,aborted:0,late:0,fast:false};m.calls++;signal.addEventListener('abort',()=>m.aborted++,{once:true});if(!m.fast){await new Promise(r=>m.release=r);m.late++;onStatus('OLD_LATE_WORKER_STATUS')}return data}`;
 const wait=(f,p,a=null,t=20000)=>f.waitForFunction(p,a,{timeout:t});
