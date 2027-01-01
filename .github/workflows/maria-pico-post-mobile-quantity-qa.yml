@@ -1,0 +1,62 @@
+name: Maria verified Pico mobile quantity combined browser proof
+on:
+  push:
+    branches: [maria-pico-post-mobile-quantity-qa-20270101]
+    paths: ['.github/workflows/maria-pico-post-mobile-quantity-qa.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 32
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact combined candidate and legacy fixture source pins
+        run: |
+          set -euo pipefail
+          test "$(git hash-object assets/maria-live/live.js)" = 23d9fc4ba6c653b19c8a145c57e5baf30e5b4246
+          test "$(git hash-object assets/maria-voice/maria-pico-server.mjs)" = ca302709452bd5b5e64d4d29748b4ee46c86ab55
+          test "$(git hash-object maria.js)" = a07fd5b938be90ad384ed8e05ed618ef953f8ab5
+          test "$(git hash-object maria.html)" = b787ad58d7651aae6d02f3977e2647213e5722f4
+          test "$(git hash-object index.html)" = 4347b96373b92fd51d5923a257e1fde49f804bba
+          test "$(git hash-object maria-showroom-entry.js)" = e7f7af4be21a1c62a47c0bdec2526d13923b0a10
+          test "$(git hash-object assets/telegram-shell.js)" = c9b2398cbac7766b6005f04ae3ac416a14d63b39
+          test "$(git hash-object assets/maria-live/rig.json)" = 26624d8d1ef02188de99ab53079914bbd62702fa
+          test "$(git hash-object maria-retail-preview.js)" = 90d65a07d6c9fdcaa75f25cf24949ead48f26687
+          test "$(git hash-object maria-retail-ui.js)" = 63a838bdd6e7e65483f73a54a14b917582efa5f6
+          test "$(git rev-parse 55a4e09779139c37e245d9e8c5750edffd430235:maria.js)" = 19c7dbad044b665c5f5ea4d02d31302759712d7d
+          test "$(git rev-parse 828c4140d9260b510254c201c2ff4609d89766f8:maria.js)" = b02566eb764f81c44ca0d60683e61ecf87571567
+          grep -q 'maria-retail-preview.js?v=20270101-retail-budget-r2' maria.html
+          grep -q 'maria-retail-ui.js?v=20270101-retail-budget-r2' maria.html
+          node --check maria.js
+          node --check maria-showroom-entry.js
+          node --check assets/maria-live/live.js
+          node --check assets/maria-voice/maria-pico-server.mjs
+          for file in qa/pico-mobpack/*.cjs; do node --check "$file"; done
+      - name: Standard public hosted browser only
+        run: |
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Real nested buyer budgets logistics, synthetic Pico audio, mobile and quantity
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/pico-mobpack-http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          timeout 120s node qa/pico-mobpack/budget.cjs
+          timeout 120s node qa/pico-mobpack/logistics.cjs
+          timeout 160s node qa/pico-mobpack/audio.cjs
+          timeout 150s node qa/pico-mobpack/mobile.cjs
+          timeout 120s node qa/pico-mobpack/quantity.cjs
