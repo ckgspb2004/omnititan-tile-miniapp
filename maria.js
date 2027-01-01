@@ -280,7 +280,7 @@ function selectTile(p,surface){
  salesEvent("consultation_started");
  hideMariaQuickOffer();clearBrowseHint();state.userEngaged=true;activateQuestionVoice();state.dialog.starterOffer=false;if(state.selected[surface]&&productKey(state.selected[surface])!==productKey(p)&&state.designLayouts)state.designLayouts[surface]=null;state.selected[surface]=p;state.dialog.lastProduct=p;state.dialog.activeSurface=surface;state.dialog.pendingChoice=null;state.dialog.awaiting=null;state.dialog.consultation={kind:"selected",products:[p],surface,field:null};state.dialog.nextAction=state.selected.floor&&state.selected.wall?"estimate":"remaining-surface";
  if(state.buyerJourney)$("quoteSection").hidden=true;
- const key=productKey(p);state.textures[surface]=null;
+ const key=productKey(p);++tileUploadGeneration[surface];state.textures[surface]=null;
  $("floorChosen").textContent=state.selected.floor?state.selected.floor.brand+" · "+state.selected.floor.name:"Не выбран";
  $("wallChosen").textContent=state.selected.wall?state.selected.wall.brand+" · "+state.selected.wall.name:"Не выбраны";
  switchSurface(surface);if($("designerTarget"))$("designerTarget").value=surface;syncDesignerControls();switchTo("roomSection");
@@ -295,6 +295,7 @@ function selectTile(p,surface){
 }
 // Preset-specific calibrated geometry; arbitrary photos require owner-marked corners.
 let roomLoadId=0,manualGeometry={floor:[],wall:[]},calibration=null;
+const tileUploadGeneration={floor:0,wall:0};
 const canvas=$("roomPreview");
 let roomRenderer=window.OmniRoomRenderer,rendererPromise=null;
 function ensureRoomRenderer(){
@@ -404,7 +405,7 @@ async function drawRoom(){
  if(!scene){previewMessage("Не удалось открыть фото комнаты. Выберите комнату ещё раз или загрузите свою фотографию.");return;}
  if(!engine){previewMessage("Плитка выбрана, но модуль примерки не загрузился. Обновите приложение или повторите выбор комнаты.");return;}
  const geometry=state.sceneSrc==="custom"?manualGeometry:engine.preset(state.sceneSrc);
- const layer=(type,image)=>({image,format:parseFormat(state.selected[type]),sku:state.selected[type]?productKey(state.selected[type]):type,faces:[],layout:state.designLayouts[type],approximate:Boolean(state.selected[type]?.surface_photo_approximate&&!state.textures[type])});
+ const layer=(type,image)=>({image,format:parseFormat(state.selected[type]),sku:state.selected[type]?productKey(state.selected[type]):type,faces:[],layout:state.designLayouts[type],userPhoto:Boolean(state.textures[type]),approximate:Boolean(state.selected[type]?.surface_photo_approximate&&!state.textures[type])});
  const layers={floor:layer("floor",floor),wall:layer("wall",wall)};
  for(const type of ["floor","wall"]){const l=layers[type],p=state.selected[type];if(!l.image&&p&&!p.surface_photo&&!state.textures[type]&&l.format&&l.layout){const c=document.createElement("canvas");c.width=64;c.height=64;const g=c.getContext("2d");g.fillStyle="#b8b8b8";g.fillRect(0,0,64,64);l.image=c;l.schematic=true;}}
  const schemaSurfaces=["floor","wall"].filter(t=>layers[t].schematic&&geometry?.[t]?.length),approxSurfaces=["floor","wall"].filter(t=>layers[t].approximate&&layers[t].image&&geometry?.[t]?.length);if($("schematicNotice")){const notices=[];if(schemaSurfaces.length)notices.push("Схема раскладки — точная фактура отсутствует ("+schemaSurfaces.map(t=>t==="floor"?"пол":"стены").join(", ")+"). Нейтральный фон не является цветом плитки.");if(approxSurfaces.length)notices.push("Ориентировочная фотография — перспектива исправлена ("+approxSurfaces.map(t=>t==="floor"?"пол":"стены").join(", ")+"). Цвет и точное заводское лицо не подтверждены.");$("schematicNotice").hidden=!notices.length;$("schematicNotice").textContent=notices.join(" ")}
@@ -429,7 +430,7 @@ async function drawRoom(){
  if(failed)previewMessage("Не удалось применить фактуру: исходное фото сохранено. Можно повторить выбор.");
  else if(missing.length)previewMessage("Плитка выбрана, но фото фактуры не загрузилось или не подтверждено: "+missing.join(" · ")+". Исходное фото сохранено.");
  else if(state.sceneSrc==="custom"&&!manualGeometry.floor.length&&!manualGeometry.wall.length)previewMessage("Фото открыто. Отметьте четыре угла поверхности перед нанесением плитки.");
- else {syncDesignerControls();const count=["floor","wall"].filter(t=>layers[t].image&&geometry?.[t]?.length).map(t=>{if(layers[t].schematic)return (t==="floor"?"Пол":"Стены")+": схема раскладки, 0 подтверждённых лиц";if(layers[t].approximate)return (t==="floor"?"Пол":"Стены")+": ориентировочная фотография с исправленной перспективой; 0 подтверждённых заводских лиц";const n=faceUsage?.[t]?.available||1,u=faceUsage?.[t]?.used||1;return (t==="floor"?"Пол":"Стены")+": "+(n>1?"проверено лиц — "+n+", в кадре — "+u :"1 фото фактуры; повтор рисунка")+(faceUsage?.[t]?.layout?" · дизайнерская раскладка":"")+(faceUsage?.[t]?.sourceAlignment?.rotated?" · фото согласовано с форматом":"")+(faceUsage?.[t]?.sourceAlignment?.cropped?" · пропорционально кадрировано":"")});previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Примерка готова."+(count.length?" "+count.join(" · ")+".":""):"Фото комнаты открыто. Выберите плитку.");state.faceUsage=faceUsage;if(selected.length&&((floor&&geometry?.floor?.length)||(wall&&geometry?.wall?.length)))salesEvent("visualization_completed")}
+ else {syncDesignerControls();const count=["floor","wall"].filter(t=>layers[t].image&&geometry?.[t]?.length).map(t=>{if(layers[t].schematic)return (t==="floor"?"Пол":"Стены")+": схема раскладки, 0 подтверждённых лиц";if(layers[t].userPhoto)return (t==="floor"?"Пол":"Стены")+": ваша фотография; соответствие артикулу и заводское лицо не подтверждены";if(layers[t].approximate)return (t==="floor"?"Пол":"Стены")+": ориентировочная фотография с исправленной перспективой; 0 подтверждённых заводских лиц";const n=faceUsage?.[t]?.available||1,u=faceUsage?.[t]?.used||1;return (t==="floor"?"Пол":"Стены")+": "+(n>1?"проверено лиц — "+n+", в кадре — "+u :"1 фото фактуры; повтор рисунка")+(faceUsage?.[t]?.layout?" · дизайнерская раскладка":"")+(faceUsage?.[t]?.sourceAlignment?.rotated?" · фото согласовано с форматом":"")+(faceUsage?.[t]?.sourceAlignment?.cropped?" · пропорционально кадрировано":"")});previewMessage(selected.length?"Выбрано: "+selected.join(" · ")+". Примерка готова."+(count.length?" "+count.join(" · ")+".":""):"Фото комнаты открыто. Выберите плитку.");state.faceUsage=faceUsage;if(selected.length&&((floor&&geometry?.floor?.length)||(wall&&geometry?.wall?.length)))salesEvent("visualization_completed")}
 }
 function startCalibration(kind,type){
  if(state.sceneSrc!=="custom")return;
@@ -502,7 +503,16 @@ async function loadUploadedImage(file,cb){
  }catch{appendMessage("maria","Не удалось прочитать файл фотографии. Попробуйте другое фото.")}
 }
 $("roomUpload").addEventListener("change",e=>{const id=++roomLoadId;loadUploadedImage(e.target.files?.[0],im=>{if(id!==roomLoadId)return;state.sceneSrc="custom";state.scene=im;manualGeometry={floor:[],wall:[]};calibration=null;setRoomControls();drawRoom();appendMessage("maria","Фотография комнаты добавлена. Отметьте углы пола или стены; без ручной разметки ничего не накладываю.")})});
-$("tileUpload").addEventListener("change",e=>loadUploadedImage(e.target.files?.[0],im=>{state.textures[state.surface]=im;drawRoom();appendMessage("maria","Добавила вашу фотографию поверхности плитки на "+(state.surface==="floor"?"пол":"стену")+". Это предварительная визуализация.")}));
+$("tileUpload").addEventListener("change",e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ const surface=state.surface;if(surface!=="floor"&&surface!=="wall")return;
+ const id=++tileUploadGeneration[surface];
+ loadUploadedImage(file,im=>{
+  if(id!==tileUploadGeneration[surface])return;
+  state.textures[surface]=im;drawRoom();
+  appendMessage("maria","Добавила вашу фотографию поверхности плитки на "+(surface==="floor"?"пол":"стену")+". Это предварительная визуализация, не подтверждённое заводское фото выбранного артикула.");
+ })
+});
 for(const room of Object.values(demoRooms))$("demo"+room.cap).addEventListener("click",()=>chooseDemoRoom(room.id));
 $("backToCatalog").addEventListener("click",()=>switchTo("catalogSection"));
 $("roomChooseWall").addEventListener("click",()=>{switchSurface("wall");switchTo("catalogSection");renderProducts()});
@@ -2024,7 +2034,7 @@ function importShowroomSelection(input){
  const surfaces=["floor","wall"];
  for(const type of surfaces){const key=input[type];if(typeof key!=="string"||key.length>250)continue;
   const product=state.products.find(p=>productKey(p)===key);if(!product)continue;
-  if(state.selected[type]&&productKey(state.selected[type])!==key)state.designLayouts[type]=null;state.selected[type]=product;state.textures[type]=null;
+  if(state.selected[type]&&productKey(state.selected[type])!==key)state.designLayouts[type]=null;state.selected[type]=product;++tileUploadGeneration[type];state.textures[type]=null;
  }
  const allowed={length:[.1,100],width:[.1,100],height:[.1,20],openings:[0,300],reserve:[0,50]};
  for(const [id,[min,max]] of Object.entries(allowed)){const raw=input.dimensions?.[id];if(typeof raw!=="string"||!raw.trim())continue;const n=Number(raw);if(Number.isFinite(n)&&n>=min&&n<=max)$(id).value=String(n)}
