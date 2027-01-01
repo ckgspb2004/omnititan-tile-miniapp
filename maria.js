@@ -1484,7 +1484,7 @@ function loadMariaLive(ctx){
    const p=$("mariaPortraitBox"),canvas=document.createElement("canvas");canvas.id="mariaLiveCanvas";canvas.width=720;canvas.height=1047;
    canvas.style.cssText="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:1";p.appendChild(canvas);
    try{
-    const m=await import("./assets/maria-live/live.js?v=20261231-mobile-smooth-r1");
+    const m=await import("./assets/maria-live/live.js?v=20270101-pico-duration-r3");
     const avatar=await m.mountMariaAvatar(canvas,{gentle:mobileSpeechPolicy(),onContextLost:()=>{
      window.mariaAvatarLastError={name:"Error",message:"WEBGL_CONTEXT_LOST"};window.mariaLiveDiagnostics=null;mariaLiveInit=null;canvas.remove();if(typeof state.activeAudioFaceLost==="function")state.activeAudioFaceLost(canvas);setAvatarTalking(false);setAvatarStatus(avatarUnavailableLabel())
     }});
@@ -1599,19 +1599,23 @@ async function playReadyMariaAudio(data,id){
   if(id!==state.voiceRequest||!state.voiceEnabled)return;
   if(ctx.state!=="running")throw Error("AUDIO_CONTEXT_LOCKED");
   const source=ctx.createBufferSource();source.buffer=buffer;
-  let route=null,direct=false;
+  let route=null,direct=false,start=ctx.currentTime;
+  // The Pico client has already verified optional timing against exact WAV bytes.
+  // Same audible clock and request lifecycle, no extra audio route or model.
+  const durationTiming=data.engine==='kitten-pico-olga-native'&&data.durationCues?data.durationCues:null;
+  const durationClock=()=>({audibleTime:ctx.currentTime-start-(route?.delay||0),active:id===state.voiceRequest&&state.voiceEnabled&&state.audioSource===source&&state.speaking,contextRunning:ctx.state==='running',voiceRequest:state.voiceRequest,expectedVoiceRequest:id});
   const attachReady=(a,full)=>{
    if(!a?.isUsable())return null;
-   if(full&&a.isPrepared()){try{return a.connect(source)}catch(e){window.mariaLipLastError={name:String(e?.name||"Error"),message:String(e?.message||e).slice(0,180)}}}
-   try{return a.connectBasic(source,ctx)}catch{return null}
+   const canUseTiming=Boolean(durationTiming&&a.canUsePicoDuration?.());
+   if(!canUseTiming&&full&&a.isPrepared()){try{return a.connect(source)}catch(e){window.mariaLipLastError={name:String(e?.name||"Error"),message:String(e?.message||e).slice(0,180)}}}
+   try{return a.connectBasic(source,ctx,canUseTiming?{timing:durationTiming,clock:durationClock}:null)}catch{return null}
   };
   route=attachReady(avatar,!phone);
   if(!route){source.connect(ctx.destination);direct=true}
   state.liveAvatarRoute=route;state.audioSource=source;state.speaking=true;
-  setAvatarStatus(route?.mode==="full"?"Живая мимика · синхронно с речью":route?.mode==="basic"?"Лёгкая мимика по звуку · не точная артикуляция":faceWait==="timeout"?"Голос без мимики · лицо не успело загрузиться":avatarUnavailableLabel());
+  setAvatarStatus(route?.timingEligible?"Мимика по длительностям речи · эксперимент, резерв по звуку":route?.mode==="full"?"Живая мимика · синхронно с речью":route?.mode==="basic"?"Лёгкая мимика по звуку · не точная артикуляция":faceWait==="timeout"?"Голос без мимики · лицо не успело загрузиться":avatarUnavailableLabel());
   setAvatarTalking(Boolean(route));
-  let start=ctx.currentTime;
-  window.mariaAudioPlaybackDiagnostics={status:"playing",contextState:ctx.state,engine:data.engine||"server",samples:buffer.length,sampleRate:buffer.sampleRate,route:route?.mode||"direct",faceWait,faceWaitMs:Math.round(performance.now()-faceStarted),startedAt:performance.now()};
+  window.mariaAudioPlaybackDiagnostics={status:"playing",contextState:ctx.state,engine:data.engine||"server",samples:buffer.length,sampleRate:buffer.sampleRate,route:route?.mode||"direct",durationTimingEligible:Boolean(route?.timingEligible),faceWait,faceWaitMs:Math.round(performance.now()-faceStarted),startedAt:performance.now()};
    if(window.mariaVoiceTiming?.request===id)window.mariaVoiceTiming={...window.mariaVoiceTiming,startedMs:Math.round(performance.now()-window.mariaVoiceTiming.requestAt),engine:data.engine||"server",faceWait};
   state.activeAudioFaceCanvas=route?$("mariaLiveCanvas"):null;
   state.activeAudioFaceLost=canvas=>{
@@ -1623,7 +1627,7 @@ async function playReadyMariaAudio(data,id){
    window.mariaAudioPlaybackDiagnostics={...window.mariaAudioPlaybackDiagnostics,route:"direct-context-lost",faceWait:"context-lost"};sayStatus("Мария говорит · без мимики");
   };
   source.onended=()=>{
-   const finish=()=>{if(id===state.voiceRequest&&state.audioSource===source){setMariaBodySpeech(false);state.activeAudioFaceLost=null;state.activeAudioFaceCanvas=null;stopSpeechRoute();state.audioSource=null;state.speaking=false;setAvatarTalking(false);if(window.mariaLiveDiagnostics)setAvatarStatus(avatarReadyLabel());sayStatus("Ответ завершён");window.mariaAudioPlaybackDiagnostics={...window.mariaAudioPlaybackDiagnostics,status:"ended"};for(const b of soundBars)b.style.height="4px";if(avatar&&!avatar.isPrepared())setTimeout(()=>{if(id===state.voiceRequest&&!state.speaking)warmMariaHeavy(avatar,ctx)},150)}};
+   const finish=()=>{if(id===state.voiceRequest&&state.audioSource===source){setMariaBodySpeech(false);state.activeAudioFaceLost=null;state.activeAudioFaceCanvas=null;stopSpeechRoute();state.audioSource=null;state.speaking=false;setAvatarTalking(false);if(window.mariaLiveDiagnostics)setAvatarStatus(avatarReadyLabel());sayStatus("Ответ завершён");window.mariaAudioPlaybackDiagnostics={...window.mariaAudioPlaybackDiagnostics,status:"ended"};for(const b of soundBars)b.style.height="4px";if(avatar&&!avatar.isPrepared()&&!route?.timingEligible)setTimeout(()=>{if(id===state.voiceRequest&&!state.speaking)warmMariaHeavy(avatar,ctx)},150)}};
    if(route?.delay)state.liveAvatarFinish=setTimeout(finish,Math.ceil(route.delay*1000)+80);else finish()
   };
   try{start=ctx.currentTime;source.start(start)}catch(e){stopSpeechRoute();state.audioSource=null;state.speaking=false;throw e}
@@ -1641,8 +1645,8 @@ async function playReadyMariaAudio(data,id){
    const a=outcome.avatar;avatar=a;const next=attachReady(a,false);
    if(!next)return;
    if(direct){try{source.disconnect(ctx.destination);direct=false}catch{next.stop();return}}
-   route=next;state.liveAvatarRoute=route;state.activeAudioFaceCanvas=$("mariaLiveCanvas");setAvatarTalking(true);setAvatarStatus("Лёгкая мимика по звуку · не точная артикуляция");
-   window.mariaAudioPlaybackDiagnostics={...window.mariaAudioPlaybackDiagnostics,route:route.mode};sayStatus("Мария говорит · мимика по звуку")
+   route=next;state.liveAvatarRoute=route;state.activeAudioFaceCanvas=$("mariaLiveCanvas");setAvatarTalking(true);setAvatarStatus(route.timingEligible?"Мимика по длительностям речи · эксперимент, резерв по звуку":"Лёгкая мимика по звуку · не точная артикуляция");
+   window.mariaAudioPlaybackDiagnostics={...window.mariaAudioPlaybackDiagnostics,route:route.mode,durationTimingEligible:Boolean(route.timingEligible)};sayStatus("Мария говорит · мимика по звуку")
   }).catch(()=>{if(id===state.voiceRequest&&state.speaking)setAvatarStatus(avatarUnavailableLabel())});
   const animate=()=>{if(id!==state.voiceRequest||state.audioSource!==source)return;const t=Math.max(0,ctx.currentTime-start-(route?.delay||0));const cue=data.cues[Math.min(data.cues.length-1,Math.max(0,Math.floor(t/.04)))];const openness=Number(cue?.open||0);soundBars.forEach((b,i)=>b.style.height=(4+Math.round(openness*(11+(i%3)*2)))+"px");state.lipFrame=requestAnimationFrame(animate)};
   animate();sayStatus(route?(isLocal?"Мария говорит резервным голосом":"Мария говорит"):"Мария говорит · без мимики")
@@ -1684,7 +1688,7 @@ async function speak(text){
   let data=mobileSpeechPolicy()?mobileSpeechCache.get(text)||null:null;
   if(!data&&picoServerPreview&&(!mobileSpeechPolicy()||performance.now()>=picoRetryAfter)){
    try{
-    const {tryPicoServerSpeech}=await import("./assets/maria-voice/maria-pico-server.mjs?v=20261231-pico-preview-r1");
+    const {tryPicoServerSpeech}=await import("./assets/maria-voice/maria-pico-server.mjs?v=20270101-pico-duration-r3");
     data=await tryPicoServerSpeech(text,{endpoint:voiceEndpoint+"/api/maria/speech",signal:controller.signal,timeoutMs:mobileSpeechPolicy()?5000:15000});
    }catch(e){window.mariaVoiceFailure={stage:"pico-preview",code:"optional-unavailable"}}
    if(controller.signal.aborted||id!==state.voiceRequest||!state.voiceEnabled)return;
