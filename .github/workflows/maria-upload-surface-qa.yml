@@ -1,0 +1,75 @@
+name: Maria photo upload race isolated browser proof
+on:
+  push:
+    branches: [maria-upload-surface-qa-20270101]
+    paths: ['.github/workflows/maria-upload-surface-qa.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 16
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact runtime pin
+        run: |
+          test "$(git hash-object maria.js)" = e4a42b216f1b09899cb462bf938fcd6576b56cff
+          node --check maria.js
+      - run: |
+          npm install --no-save playwright@1.60.0
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Browser upload proof
+        env:
+          ENGINE: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/maria-http.log 2>&1 &
+          trap 'kill $!' EXIT
+          cat > .maria-upload-qa.cjs <<'JS'
+          const {chromium,webkit}=require('playwright');
+          const assert=require('node:assert/strict'),fs=require('node:fs');
+          const {execFileSync}=require('node:child_process');
+          const old=execFileSync('git',['show','26ccb8b257b8c7c31948688d2b8dbc3f2ad1bfae:maria.js']);
+          const base='http://127.0.0.1:8765/';
+          (async()=>{
+           const browser=await ({chromium,webkit}[process.env.ENGINE]).launch({headless:true});
+           const make=async legacy=>{
+            const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+            let blocked=0,errors=[];
+            page.on('pageerror',e=>errors.push(String(e)));
+            await page.route('**/*',r=>{let u=r.request().url(); if(!u.startsWith(base)||r.request().method()!=='GET'){blocked++;return r.abort();}if(legacy&&u.includes('/maria.js?'))return r.fulfill({contentType:'application/javascript',body:old});return r.continue()});
+            await page.addInitScript(()=>{const read=FileReader.prototype.readAsDataURL;const waits=[];window.__uploadReadQueue=waits;FileReader.prototype.readAsDataURL=function(blob){waits.push(()=>read.call(this,blob));};});
+            await page.goto(base+'?guide=off',{waitUntil:'domcontentloaded'});
+            await page.locator('#guideLaunch').click();
+            const f=page.frameLocator('#mariaConsultDialog iframe');await f.locator('#chatQuestion').waitFor();
+            const fr=await page.locator('#mariaConsultDialog iframe').elementHandle().then(x=>x.contentFrame());
+            await fr.waitForFunction(()=>window.mariaApp?.state?.products?.length===187);
+            const state=()=>fr.evaluate(()=>{let s=window.mariaApp.state;return {floor:s.textures.floor?.src||null,wall:s.textures.wall?.src||null,selectedFloor:s.selected.floor?.name,selectedWall:s.selected.wall?.name,approval:window.mariaApp.buyerDimensionApproval(),estimate:window.mariaApp.calculate().dimensions}});
+            const upload=async (path)=>{await f.locator('#tileUpload').setInputFiles(path);await fr.waitForFunction(()=>window.__uploadReadQueue.length>0)};
+            const release=async (i=0)=>fr.evaluate(i=>window.__uploadReadQueue.splice(i,1)[0](),i);
+            const select=async(index=0)=>{await fr.evaluate(()=>window.mariaApp.switchTo("catalogSection"));await f.locator('#products .tile-card button').nth(index).click()};
+            await select(0);
+            return {page,f,fr,state,upload,release,select,errors,get blocked(){return blocked}}
+           };
+           const a=await make(true);await a.upload('assets/tile-grey.webp');await a.f.locator('#roomChooseWall').click();await a.release();await a.fr.waitForFunction(()=>window.mariaApp.state.textures.wall);let oldState=await a.state();assert(!oldState.floor&&oldState.wall);console.log('ACTUAL_BASELINE_WRONG_SURFACE_REPRODUCED');await a.page.close();
+           const b=await make(false);
+           const before=await b.state();await b.upload('assets/tile-grey.webp');await b.f.locator('#roomChooseWall').click();await b.release();await b.fr.waitForFunction(()=>window.mariaApp.state.textures.floor);let after=await b.state();assert(after.floor&&!after.wall);assert.equal(after.selectedFloor,before.selectedFloor);assert.deepEqual(after.estimate,before.estimate);assert.deepEqual(after.approval,before.approval);
+           await b.fr.evaluate(()=>window.mariaApp.switchTo("roomSection"));await b.fr.waitForFunction(()=>document.getElementById("previewStatus")?.textContent.includes("ваша фотография")||document.body.innerText.includes("соответствие артикулу и заводское лицо не подтверждены"),{timeout:15000});
+           await b.f.locator('#roomChooseFloor').click();await b.upload('assets/bathroom-preview.webp');await b.select(1);let sku=await b.state();assert.notEqual(sku.selectedFloor,before.selectedFloor);assert.equal(sku.floor,null);await b.release();await b.fr.waitForTimeout(500);assert.equal((await b.state()).floor,null);
+           await b.upload('assets/tile-grey.webp');await b.upload('assets/bathroom-preview.webp');await b.fr.waitForFunction(()=>window.__uploadReadQueue.length===2);await b.release(1);await b.fr.waitForFunction(()=>window.mariaApp.state.textures.floor);let newest=(await b.state()).floor;await b.release(0);await b.fr.waitForTimeout(500);assert.equal((await b.state()).floor,newest);
+           assert.equal((await b.state()).selectedFloor,sku.selectedFloor);assert.deepEqual((await b.state()).estimate,sku.estimate);assert.deepEqual((await b.state()).approval,sku.approval);assert.equal(b.errors.length,0);
+           console.log('ACTUAL_UPLOAD_SURFACE_SKU_REVISION_PROVENANCE_PASS',process.env.ENGINE,JSON.stringify({noWrongWall:true,sameSku:false,newestWins:true,estimateUnchanged:true,approvalUnchanged:true,externalBlocked:b.blocked,pageErrors:b.errors.length}));
+           await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node .maria-upload-qa.cjs
