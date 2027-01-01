@@ -1,3 +1,75 @@
+// Pinned Pico source-duration resolver; only fixed canonical channels. No model data.
+// Caller passes the existing audible audio clock (already route-delay corrected) and
+// actual renderer-supported morph names. Never send arbitrary model-provided morph keys.
+const KEYS=["jawOpen","mouthClose","mouthPucker","mouthFunnel","mouthStretch_L","mouthStretch_R","mouthPress_L","mouthPress_R","mouthRollLower","mouthUpperUp_L","mouthUpperUp_R"];
+const TARGET={
+ MBP:{mouthClose:.30,mouthPress_L:.36,mouthPress_R:.36},
+ FV:{jawOpen:.075,mouthRollLower:.30,mouthPress_L:.10,mouthPress_R:.10},
+ O_ROUND:{jawOpen:.23,mouthPucker:.25,mouthFunnel:.34},
+ U_ROUND:{jawOpen:.12,mouthPucker:.42,mouthFunnel:.22},
+ OPEN_VOWEL:{jawOpen:.37,mouthStretch_L:.08,mouthStretch_R:.08,mouthUpperUp_L:.07,mouthUpperUp_R:.07},
+ MID_VOWEL:{jawOpen:.17,mouthStretch_L:.08,mouthStretch_R:.08},
+ SPREAD_OR_NEUTRAL_VOWEL:{jawOpen:.15,mouthStretch_L:.27,mouthStretch_R:.27},
+ OTHER_CONSONANT:{jawOpen:.08,mouthStretch_L:.05,mouthStretch_R:.05},
+ REST_OR_BOUNDARY:{},
+ MODIFIER_UNASSIGNED:{}
+};
+function zeroFor(supported){
+ if(!Array.isArray(supported))return {};
+ const set=new Set(supported.filter(x=>typeof x==="string"));return Object.fromEntries(KEYS.filter(k=>set.has(k)).map(k=>[k,0]));
+}
+export function clearPicoDurationCue(supportedMorphs,reason="CANCELLED"){
+ return {mode:"clear",reason,sourceSample:null,weights:zeroFor(supportedMorphs)};
+}
+export function resolvePicoDurationCue(timing,{audibleTime,active,contextRunning,voiceRequest,expectedVoiceRequest,supportedMorphs}={}){
+ const weights=zeroFor(supportedMorphs);
+ if(active!==true||contextRunning!==true||!Number.isSafeInteger(voiceRequest)||voiceRequest!==expectedVoiceRequest||!Number.isFinite(audibleTime)||audibleTime<0)return {mode:"clear",reason:"CLOCK_INACTIVE_OR_CANCELLED",sourceSample:null,weights};
+ if(!Object.keys(weights).length)return {mode:"fallback",reason:"NO_SUPPORTED_MORPHS",sourceSample:null,weights};
+ if(!timing||timing.version!=="pico-duration-v1"||timing.sampleRate!==24000||timing.hopSamples!==600||!Number.isInteger(timing.sampleCount)||timing.sampleCount<=2400||timing.sampleCount>=480000||timing.sampleCount%600||!Array.isArray(timing.segments)||!timing.segments.length||timing.segments.length>350||!Array.isArray(timing.rmsQ)||!Array.isArray(timing.quiet))return {mode:"fallback",reason:"TIMING_UNAVAILABLE",sourceSample:null,weights};
+ const sample=Math.floor(audibleTime*24000);
+ if(sample>=timing.sampleCount)return {mode:"clear",reason:"AUDIO_ENDED",sourceSample:null,weights};
+ let lo=0,hi=timing.segments.length-1;
+ while(lo<hi){const m=(lo+hi)>>1;if(timing.segments[m]?.[1]<=sample)lo=m+1;else hi=m}
+ const g=timing.segments[lo],e=Math.floor(sample/600),rms=timing.rmsQ[e],quiet=timing.quiet[e];
+ if(!Array.isArray(g)||g.length!==3||!Number.isInteger(g[0])||!Number.isInteger(g[1])||g[0]>sample||g[1]<=sample||!Object.prototype.hasOwnProperty.call(TARGET,g[2])||!Number.isInteger(rms)||rms<0||rms>1000||typeof quiet!=="boolean")return {mode:"fallback",reason:"BAD_CUE",sourceSample:null,weights};
+ const cls=g[2];let target=TARGET[cls],label=cls;
+ if(cls==="REST_OR_BOUNDARY"||cls==="MODIFIER_UNASSIGNED"){
+  if(quiet){label="MEASURED_SILENCE";target={}}
+  else{label="BOUNDARY_AUDIO_ACTIVE_UNRESOLVED";target={jawOpen:Math.max(0,Math.min(.12,rms/1000*1.2))}}
+ }
+ for(const [k,x] of Object.entries(target))if(Object.prototype.hasOwnProperty.call(weights,k))weights[k]=x;
+ // If the renderer lacks every significant target channel for this non-neutral cue,
+ // leave the existing RMS route responsible, rather than claiming articulation.
+ if(Object.values(target).some(x=>x>0)&&!Object.values(weights).some(x=>x>0))return {mode:"fallback",reason:"CUE_MORPHS_UNSUPPORTED",sourceSample:sample,weights};
+ return {mode:"model-token-timing",label,predictedClass:cls,sourceSample:sample,rmsQ:rms,quiet,weights};
+}
+
+
+// Map the exact candidate canonical channels onto the existing 68-name GNM rig.
+// Use solely the real ARKit alias map already used by the heavy renderer.
+const PICO_TO_ARKIT={jawOpen:"jawOpen",mouthClose:"mouthClose",mouthPucker:"mouthPucker",mouthFunnel:"mouthFunnel",mouthStretch_L:"mouthStretchLeft",mouthStretch_R:"mouthStretchRight",mouthPress_L:"mouthPressLeft",mouthPress_R:"mouthPressRight",mouthRollLower:"mouthRollLower",mouthUpperUp_L:"mouthUpperUpLeft",mouthUpperUp_R:"mouthUpperUpRight"};
+export function picoRigTargets(aliasMap,supportedNames){
+ const supported=new Set(supportedNames),out={};
+ for(const [key,alias] of Object.entries(PICO_TO_ARKIT)){
+  const names=aliasMap[alias];
+  if(Array.isArray(names)&&names.length&&names.every(n=>supported.has(n)))out[key]=names.slice()
+ }
+ return out
+}
+export function picoRigWeights(cue,channels,gentle=false){
+ const out={};
+ if(!cue||cue.mode!=="model-token-timing")return out;
+ for(const [key,names] of Object.entries(channels)){
+  const x=cue.weights[key];if(!Number.isFinite(x)||x<=0)continue;
+  for(const n of names){
+   // Same scale as existing ARKit route, with mobile jaw cap unchanged.
+   const value=n==="jaw_drop"?Math.min(gentle?.17:.36,x*.55):Math.min(.30,x*.52);
+   out[n]=Math.max(out[n]||0,value)
+  }
+ }
+ return out
+}
+
 export async function mountMariaAvatar(canvas,options={}){
 const base=new URL(options.base||'./',import.meta.url);
 const file=n=>new URL(n,base).href;
@@ -27,7 +99,7 @@ gl.uniform2fv(u('uF'),m.focal);gl.uniform2fv(u('uC'),m.principal);gl.uniform2f(u
 async function texture(file,unit,name){const img=new Image();img.src=new URL(file,base).href;await img.decode();const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.uniform1i(u(name),unit);return t}
 await texture('approved.webp',0,'uPhoto');await texture('reference-mouth.webp',1,'uMouth');await texture('reference-eyes.webp',2,'uEyes');
 gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.clearColor(0,0,0,0);
-const weights=new Float32Array(68),nameIdx=Object.fromEntries(m.names.map((n,i)=>[n,i])),stats={frames:0,animatedFrames:0,jawMax:0,renderMs:[],audioFrames:0,basicAudioFrames:0,basicSignalFrames:0,basicEnergyMax:0,basicJawMax:0,networkErrors:0,mode:'idle',heavyState:'not-started',rigMounted:true};
+const weights=new Float32Array(68),nameIdx=Object.fromEntries(m.names.map((n,i)=>[n,i])),stats={frames:0,animatedFrames:0,jawMax:0,renderMs:[],audioFrames:0,basicAudioFrames:0,basicSignalFrames:0,basicEnergyMax:0,basicJawMax:0,networkErrors:0,mode:'idle',heavyState:'not-started',rigMounted:true,durationFrames:0,durationFallbackFrames:0,durationClearFrames:0,durationActiveBoundaryFrames:0,durationClassHits:{},durationLastClass:null};
 function setWeights(obj){weights.fill(0);for(const [n,k] of Object.entries(obj)){if(nameIdx[n]!==undefined)weights[nameIdx[n]]=Math.max(0,Math.min(1,k))}}
 function render(){const t=performance.now();v.set(pos);let active=0;for(let j=0;j<68;j++){const w=weights[j];if(w<.005)continue;active++;const off=j*L;for(let k=0;k<L;k++)v[k]+=morph[off+k]*w;}
 const oral=new Float32Array(12);for(let j=0;j<3;j++){oral[j*4]=10000;oral[j*4+1]=10000;oral[j*4+2]=-10000;oral[j*4+3]=-10000}for(let i=0;i<N;i++){let g=groups[i]|0;if(g<3)continue;let j=(g-3)*4,z=v[i*3+2],xp=m.focal[0]*v[i*3]/z+m.principal[0],yp=m.focal[1]*v[i*3+1]/z+m.principal[1];oral[j]=Math.min(oral[j],xp);oral[j+1]=Math.min(oral[j+1],yp);oral[j+2]=Math.max(oral[j+2],xp);oral[j+3]=Math.max(oral[j+3],yp);}
@@ -66,7 +138,7 @@ function stop(){
   try{lip.halt()}catch{}
   try{lip.output.disconnect(ctx.destination)}catch{}
  }
- setWeights({});if(!gl.isContextLost())render();stats.mode='idle';canvas.dataset.live='idle';canvas.dataset.mode='idle';
+ setWeights({});if(!gl.isContextLost())render();stats.durationLastClass=null;stats.mode='idle';canvas.dataset.live='idle';canvas.dataset.mode='idle';
 }
 function connect(source){
  if(!lip||!ctx)throw Error('AVATAR_NOT_PREPARED');
@@ -78,13 +150,15 @@ function connect(source){
 }
 // True waveform-driven lightweight morphs, not phoneme or viseme recognition.
 // The actual audible AudioBufferSource passes through the same analyser once.
-function connectBasic(source,audioContext){
+function connectBasic(source,audioContext,timingOptions=null){
  useContext(audioContext);
  if(gl.isContextLost())throw Error('WEBGL_CONTEXT_LOST');
  stop();
  const analyser=audioContext.createAnalyser();analyser.fftSize=512;
  const samples=new Float32Array(analyser.fftSize),byteSamples=new Uint8Array(analyser.fftSize);
  try{source.connect(analyser);analyser.connect(audioContext.destination)}catch(e){try{source.disconnect(analyser)}catch{}try{analyser.disconnect(audioContext.destination)}catch{}throw e}
+ const supported=picoRigTargets(map,m.names),durationKeys=Object.keys(supported);
+ const timingEligible=Boolean(timingOptions?.timing&&typeof timingOptions.clock==='function'&&durationKeys.length===Object.keys(PICO_TO_ARKIT).length);
  const token={source,analyser,mode:'basic'};active=token;stats.mode='basic';canvas.dataset.live='speaking';canvas.dataset.mode='basic';
  let envelope=0,lastFrame=0;
  function loop(now){
@@ -102,12 +176,22 @@ function connectBasic(source,audioContext){
   const rms=Math.sqrt(power/samples.length),target=Math.max(0,Math.min(options.gentle?.17:.32,(rms-.012)*(options.gentle?1.35:2.35)));
   envelope+=(target-envelope)*(options.gentle?(1-Math.exp(-dt/(target>envelope?110:155))):(target>envelope?.46:.24));
   const jaw=envelope<.008?0:envelope;
-  setWeights({jaw_drop:jaw,lower_lip_depressor_l:jaw*.07,lower_lip_depressor_r:jaw*.07});
+  let cue=null;
+  if(timingEligible){
+   try{cue=resolvePicoDurationCue(timingOptions.timing,{...timingOptions.clock(),supportedMorphs:durationKeys})}catch{}
+  }
+  if(cue?.mode==='model-token-timing'){
+   setWeights(picoRigWeights(cue,supported,Boolean(options.gentle)));stats.durationFrames++;stats.durationLastClass=cue.label;stats.durationClassHits[cue.label]=(stats.durationClassHits[cue.label]||0)+1;if(cue.label==='BOUNDARY_AUDIO_ACTIVE_UNRESOLVED')stats.durationActiveBoundaryFrames++;canvas.dataset.mode='duration';stats.mode='duration';
+  }else if(cue?.mode==='clear'){
+   setWeights({});stats.durationClearFrames++;stats.durationLastClass=null;canvas.dataset.mode='duration-clear';stats.mode='duration-clear';
+  }else{
+   setWeights({jaw_drop:jaw,lower_lip_depressor_l:jaw*.07,lower_lip_depressor_r:jaw*.07});if(timingEligible)stats.durationFallbackFrames++;stats.durationLastClass=null;canvas.dataset.mode='basic';stats.mode='basic';
+  }
   stats.basicAudioFrames++;if(rms>.012)stats.basicSignalFrames++;stats.basicEnergyMax=Math.max(stats.basicEnergyMax,rms);stats.basicJawMax=Math.max(stats.basicJawMax,jaw);
   render();raf=requestAnimationFrame(loop)
  }
  raf=requestAnimationFrame(loop);
- return {delay:0,mode:'basic',stop:()=>{if(active===token)stop()}};
+ return {delay:0,mode:'basic',timingEligible,stop:()=>{if(active===token)stop()}};
 }
 canvas.addEventListener('webglcontextlost',event=>{
  event.preventDefault();const source=active?.source;stop();stats.rigMounted=false;canvas.dataset.live='unavailable';
@@ -116,5 +200,5 @@ canvas.addEventListener('webglcontextlost',event=>{
  if(typeof options.onContextLost==='function')options.onContextLost();
 });
 render();canvas.dataset.live='idle';canvas.dataset.mode='idle';
-return {prepare,connect,connectBasic,stop,isPrepared:()=>Boolean(lip)&&!gl.isContextLost(),isUsable:()=>!gl.isContextLost(),stats,gl:()=>({error:gl.getError(),renderer:gl.getParameter(gl.RENDERER)})}
+return {prepare,connect,connectBasic,stop,canUsePicoDuration:()=>Object.keys(picoRigTargets(map,m.names)).length===Object.keys(PICO_TO_ARKIT).length,isPrepared:()=>Boolean(lip)&&!gl.isContextLost(),isUsable:()=>!gl.isContextLost(),stats,gl:()=>({error:gl.getError(),renderer:gl.getParameter(gl.RENDERER)})}
 }
