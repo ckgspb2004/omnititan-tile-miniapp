@@ -26,7 +26,7 @@ jobs:
           test "$(git hash-object maria.js)" = e4a42b216f1b09899cb462bf938fcd6576b56cff
           node --check maria.js
       - run: |
-          npm install --no-save playwright@1.60.0
+          npm install --no-save playwright@1.62.1
           npx playwright install --with-deps ${{ matrix.browser }}
       - name: Browser upload proof
         env:
