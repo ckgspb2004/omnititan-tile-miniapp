@@ -1,0 +1,50 @@
+name: Maria mobile bounded wait browser proof
+on:
+  push:
+    branches: [maria-mobile-preparation-qa-20270101]
+    paths: ['.github/workflows/maria-mobile-preparation-qa.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate, old baseline, unchanged retail and speech assets
+        run: |
+          set -euo pipefail
+          test "$(git hash-object maria.js)" = 19c7dbad044b665c5f5ea4d02d31302759712d7d
+          test "$(git hash-object maria.html)" = 86be8139bb35ebe437625d35139d010ad125cd50
+          test "$(git hash-object maria-showroom-entry.js)" = cb859ddffdc19ee5bf2b841240a971b113d6133c
+          test "$(git hash-object index.html)" = 3ff921fc6f4359e0b1c145e90f15e3fa3b39aab8
+          test "$(git rev-parse 828c4140d9260b510254c201c2ff4609d89766f8:maria.js)" = b02566eb764f81c44ca0d60683e61ecf87571567
+          test "$(git hash-object assets/telegram-shell.js)" = c9b2398cbac7766b6005f04ae3ac416a14d63b39
+          test "$(git hash-object maria-retail-preview.js)" = 90d65a07d6c9fdcaa75f25cf24949ead48f26687
+          test "$(git hash-object maria-retail-ui.js)" = 63a838bdd6e7e65483f73a54a14b917582efa5f6
+          node --check maria.js
+          node --check maria-showroom-entry.js
+          node --check qa/mobile-wait/browser.cjs
+      - name: Standard public hosted browser only
+        run: |
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Actual nested mobile voice behavior, purely mocked speech
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/maria-mobile-wait-http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          timeout 160s node qa/mobile-wait/browser.cjs
